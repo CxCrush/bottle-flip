@@ -1,0 +1,4061 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="疯狂立水瓶" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="description" content="上滑转瓶，挑战经典四榜、星轨六关和限时冲刺，或在双人跑酷里与电脑和好友同场竞速。" />
+  <title>疯狂立水瓶 · 天台挑战</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍼</text></svg>" />
+  <style>
+    :root {
+      --bg: #f5f5f4;
+      --fg: #1c1917;
+      --card: #ffffff;
+      --card-alpha: rgba(255, 255, 255, 0.88);
+      --border: #d6d3d1;
+      --primary: #0284c7;
+      --primary-fg: #ffffff;
+      --primary-soft: rgba(2, 132, 199, 0.14);
+      --secondary: #e7e5e4;
+      --secondary-fg: #292524;
+      --muted: #57534e;
+      --accent: #fde68a;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+    html.dark {
+      --bg: #0b1120;
+      --fg: #f1f5f9;
+      --card: #131c31;
+      --card-alpha: rgba(19, 28, 49, 0.88);
+      --border: #26334d;
+      --primary: #0ea5e9;
+      --primary-fg: #ffffff;
+      --primary-soft: rgba(14, 165, 233, 0.18);
+      --secondary: #1e293b;
+      --secondary-fg: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #78350f;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding-top: max(8px, env(safe-area-inset-top));
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+      padding-left: max(8px, env(safe-area-inset-left));
+      padding-right: max(8px, env(safe-area-inset-right));
+      gap: 8px;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      flex-shrink: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .brand-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: var(--primary-fg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-weight: 800;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .hearts-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 13px;
+    }
+    .heart-slot { display:block; width:1.28em; color:#ff536b; }
+    .heart-slot svg { display:block; width:100%; fill:currentColor; stroke:#ffada1; stroke-width:1.4; }
+    .heart-shine { stroke:#fff4eb; stroke-linecap:round; stroke-width:2; fill:none; }
+    .heart-lost svg { fill:#8494ae30; stroke:var(--muted); }
+    .heart-lost .heart-shine { display:none; }
+    .bonus-slot.heart-lost svg { fill:#ffbd3520; stroke:var(--fire); }
+    .hearts-row.last-heart { border-color:#fb637c; box-shadow:0 0 12px #ff44512e; }
+    .hearts-row .heart-arrived { color:#ffbf27; filter:drop-shadow(0 0 4px #ffd448); }
+    .streak-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--fg);
+      white-space: nowrap;
+    }
+
+    .score-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .score-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+    .score-label {
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .score-val {
+      font-size: 16px;
+      font-weight: 900;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--secondary);
+      color: var(--secondary-fg);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn:active {
+      transform: scale(0.95);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+
+    /* Main Workspace Grid (Mobile 1-col full height, Desktop 2-col) */
+    .main-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 10px;
+    }
+    .stage-col {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .canvas-card {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .canvas-hud-top {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .live-pill {
+      background: var(--card-alpha);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      max-width: 78%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .quick-reset-btn {
+      pointer-events: auto;
+      background: var(--card-alpha);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Bottom Dock (Vessels + Water Slider) */
+    .bottom-dock {
+      flex-shrink: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .vessel-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .vessel-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      border-radius: 9px;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .vessel-btn.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .slider-title {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .water-range {
+      flex: 1;
+      height: 6px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .water-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      min-width: 102px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    /* Leaderboard Panel (Desktop Right Side / Mobile Bottom Sheet) */
+    .leader-backdrop {
+      display: none;
+    }
+    .leader-panel {
+      width: 320px;
+      flex-shrink: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .leader-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .tab-group {
+      display:grid;
+      grid-template-columns:3.3fr 6.2fr 3.3fr 5.2fr;
+      gap:3px;
+      background:var(--bg);
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:3px;
+      margin-top:12px;
+    }
+    .tab-btn {
+      border:none;
+      background:transparent;
+      color:var(--muted);
+      font-size:12px;
+      font-weight:700;
+      min-height:36px;
+      padding:6px 2px;
+      border-radius:9px;
+      white-space:nowrap;
+      cursor:pointer;
+    }
+    .tab-btn.active { background:var(--mode); color:var(--card); }
+
+    .nick-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 10px;
+    }
+    .nick-label {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .nick-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--fg);
+      font-size: 16px; /* >=16px prevents iOS Safari auto-zoom on focus! */
+      font-weight: 700;
+    }
+
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 12px;
+    }
+    .rank-row.me {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      font-weight: 800;
+    }
+    .rank-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .rank-medal {
+      width: 20px;
+      text-align: center;
+      font-family: ui-monospace, monospace;
+      flex-shrink: 0;
+    }
+    .rank-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rank-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      flex-shrink: 0;
+    }
+    .rank-sub {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .rules-card {
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .rules-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      font-family: ui-monospace, monospace;
+      margin: 4px 0;
+    }
+
+    /* Modals (Round Over & QR Code) */
+    .overlay-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 25;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 340px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+    }
+    .stats-grid3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      margin: 12px 0;
+      font-family: ui-monospace, monospace;
+    }
+    .stat-k { font-size: 10px; color: var(--muted); }
+    .stat-v { font-size: 15px; font-weight: 900; margin-top: 2px; }
+
+    .mobile-only { display: none; }
+    .desktop-only { display: inline-flex; }
+    .close-sheet-btn { display: none; }
+    .hidden { display: none !important; }
+
+    /* Mobile / Portrait Layout (< 900px) */
+    @media (max-width: 900px) {
+      .mobile-only { display: inline-flex; }
+      .desktop-only { display: none !important; }
+      .brand-title { display: none; }
+
+      .bottom-dock {
+        flex-direction: column;
+      }
+
+      .leader-backdrop.open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+        z-index: 45;
+      }
+      .leader-panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-height: 82dvh;
+        border-radius: 22px 22px 0 0;
+        padding: 14px 16px max(18px, env(safe-area-inset-bottom));
+        z-index: 50;
+        transform: translateY(105%);
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.4);
+      }
+      .leader-panel.open {
+        transform: translateY(0);
+      }
+      .close-sheet-btn {
+        display: inline-flex;
+      }
+    }
+
+    @media (min-width: 901px) {
+      .bottom-dock {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .slider-row {
+        min-width: 280px;
+      }
+      .vessel-grid {
+        min-width: 360px;
+      }
+    }
+    /* Mode controls and in-game feedback */
+    :root { --mode:#0369a1; --mode-wash:#e0f2fe; --ice:#0369a1; --fire:#c2410c; }
+    html.dark { --mode:#57ddff; --mode-wash:#103553; --ice:#6ee7ff; --fire:#ffac79; --bg:#080f20; --card:#111d34; --border:#263754; }
+    html[data-mode="trail"] { --mode:#8656d8; --mode-wash:#f4edff; }
+    html.dark[data-mode="trail"] { --mode:#ccb0ff; --mode-wash:#332859; }
+    html[data-mode="rush"] { --mode:#ab4804; --mode-wash:#ffefde; }
+    html.dark[data-mode="rush"] { --mode:#ffba7d; --mode-wash:#45293a; }
+    html[data-mode="duel"] { --mode:#087f74; --mode-wash:#dcf8ee; }
+    html.dark[data-mode="duel"] { --mode:#63efce; --mode-wash:#143a45; }
+    body { background:radial-gradient(ellipse at top, var(--mode-wash), transparent 78%),var(--bg); }
+    button { font-family:inherit; touch-action:manipulation; }
+    button:focus-visible { outline:2px solid var(--mode); outline-offset:2px; }
+    .app-shell { max-width:1340px; padding: max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); gap:12px; }
+    .top-bar { background:transparent; border:0; padding:0 2px; }
+    .brand-icon { background:var(--mode); color:var(--card); width:36px; height:36px; border-radius:12px; }
+    .brand-title { font-size:19px; margin-right:12px; letter-spacing:0.04em; }
+    #editNameTopBtn { min-width:0; font-weight:600; color:var(--muted); background:var(--card); }
+    #topNameText { max-width:100px; overflow:hidden; text-overflow:ellipsis; }
+    .score-cluster { gap:20px; }
+    .score-box { align-items:center; min-width:72px; gap:2px; }
+    .score-label { font-size:11px; font-weight:600; }
+    .score-val { font-size:20px; color:var(--mode); }
+    #bestFlipText { color:var(--fg); }
+    [data-mode="duel"] #scoreText { color:var(--ice); }
+    [data-mode="duel"] #bestFlipText { color:var(--fire); }
+    .top-actions button { min-height:34px; }
+    .main-area,.stage-col { gap:12px; }
+    .modes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); flex:none; gap:6px; }
+    .modes button {
+      display:flex; align-items:center; justify-content:center; position:relative;
+      gap:7px; border:1px solid var(--border); border-radius:12px; padding:11px 2px;
+      font-size:14px; font-weight:750; cursor:pointer; color:var(--muted); background:var(--card);
+      transition:background .15s, color .15s;
+    }
+    .modes button:hover { color:var(--fg); }
+    .modes button[aria-pressed="true"] { color:var(--mode); background:var(--mode-wash); border-color:var(--mode); }
+    .modes svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+    .canvas-card { isolation:isolate; border-color:var(--border); }
+    .canvas-hud-top { display:block; top:14px; left:14px; right:14px; transition:opacity .18s; }
+    .status-line { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .hearts-row,.live-pill,.quick-reset-btn { font-size:13px; font-weight:700; border-radius:11px; }
+    .hearts-row { color:var(--mode); padding:6px 10px; white-space:nowrap; background:var(--card-alpha); border:1px solid var(--border); gap:4px; font-variant-numeric:tabular-nums; }
+    .hearts-row.urgent { color:var(--danger); animation:pulse .65s infinite alternate; }
+    @keyframes pulse { to { transform:scale(1.09); } }
+    .live-pill { min-width:0; margin-right:auto; padding:7px 11px; font-weight:600; }
+    .last-heart + .live-pill { color:var(--fire); font-weight:750; }
+    .quick-reset-btn { padding:7px 11px; white-space:nowrap; }
+    .stage-track { display:flex; align-items:center; justify-content:center; gap:8px; margin:10px auto 0; }
+    .stage-track button {
+      width:46px; height:42px; color:var(--fg); background:var(--card-alpha); border-radius:10px;
+      border:1px solid var(--border); line-height:1.1; font:800 13px ui-monospace,monospace;
+      cursor:pointer; pointer-events:auto; padding:2px;
+    }
+    .stage-track button.active { background:var(--mode-wash); border-color:var(--mode); color:var(--mode); }
+    .stage-track button:disabled { color:var(--muted); opacity:.62; cursor:default; }
+    .stage-track small { display:block; color:#fcad25; margin-top:2px; font-size:10px; letter-spacing:.3px; }
+    #timeBar { margin-top:10px; height:5px; border-radius:4px; overflow:hidden; background:var(--border); }
+    #timeBar i { display:block; height:100%; background:linear-gradient(90deg,#fb7185,#ffcc63); transform-origin:left; }
+    .in-air .stage-track { opacity:0; }
+    .in-air .live-pill { opacity:.8; }
+    .in-air .stage-track button { pointer-events:none; }
+    .play-hint {
+      position:absolute; bottom:3%; left:50%; transform:translateX(-50%); width:max-content; max-width:97%;
+      font-size:13px; font-weight:650; line-height:1.5; letter-spacing:.02em; color:#dbeafe;
+      pointer-events:none; text-align:center; text-shadow:0 1px 3px #071224;
+    }
+    html.light .play-hint { color:#23334f; text-shadow:0 1px 3px #ffffffb3; }
+    .play-hint.ready-brake { border-radius:12px; padding:4px 14px; background:#a7f3d0; color:#064e3b; text-shadow:none; }
+    .play-hint.clutch-window {
+      background:#ffdf83; color:#492a00; padding:4px 12px; border-radius:12px;
+      box-shadow:0 0 18px #ffb32154; text-shadow:none;
+    }
+    #brakeHelp h2 { font-size:18px; margin:0 0 6px; }
+    #brakeHelp p { margin:6px 0 10px; color:var(--muted); font-size:13px; line-height:1.55; }
+    [data-heart-rule] { white-space:pre-line; }
+    .brake-guide { background:var(--bg); border-radius:12px; padding:5px 13px; text-align:left; }
+    .brake-guide div { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 0; font-size:13px; }
+    .brake-guide div + div { border-top:1px solid var(--border); }
+    .brake-guide b { color:var(--mode); font-variant-numeric:tabular-nums; }
+    .brake-guide i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
+    #brakeHelp .clutch-note { font-size:13px; font-weight:700; color:var(--fire); margin:12px 0; }
+    #closeBrakeHelp { width:100%; padding:10px; }
+    .result-stack {
+      position:absolute; left:50%; top:max(30%,104px); transform:translate(-50%,-50%); width:96%;
+      display:flex; flex-direction:column; align-items:center; pointer-events:none; gap:9px;
+    }
+    .result-stack.with-podium { top:max(31%,151px); }
+    .turn-toast {
+      background:var(--card-alpha);
+      color:var(--fg); border:1px solid var(--border); border-radius:16px; padding:12px 20px;
+      font-size:16px; font-weight:800; text-align:center; white-space:normal; pointer-events:none; width:max-content;
+      box-shadow:0 6px 26px #050b2029; max-width:min(100%,490px); text-wrap:balance;
+    }
+    .turn-toast small { display:block; margin-top:5px; color:var(--muted); font-size:12px; }
+    #turnToast.clutch-win {
+      color:#ffe69a; background:#251b32f5; border-color:#ffce58;
+      box-shadow:0 0 32px #ffbc3866, inset 0 0 16px #ffa5281f;
+    }
+    #turnToast.clutch-win small { color:#fff0d0; }
+    #turnToast small { line-height:1.5; }
+    #turnToast.life-win {
+      background:linear-gradient(155deg,#412331fa,#211931f7); color:#fff1cb; border-color:#ffc150;
+      box-shadow:0 0 28px #ffbc383b,inset 0 1px 12px #ffe5811c;
+    }
+    #turnToast.life-win small { color:#ffdfb0; }
+    .life-title { display:block; font-size:1.25em; font-weight:900; color:#ffdb67; margin-bottom:5px; }
+    #turnToast.rebirth {
+      background:linear-gradient(155deg,#7c2519,#361327 80%); border-color:#ff934e;
+      box-shadow:0 0 32px #ff570b6b,inset 0 0 16px #ff812332;
+    }
+    .rebirth .life-title { color:#fff598; text-shadow:0 1px 10px #ff6b13; }
+    #rewardCanvas { position:absolute; inset:0; pointer-events:none; }
+    #podium {
+      position:relative; overflow:hidden; border:1px solid #ffda72; border-radius:16px; padding:7px 19px 9px;
+      background:radial-gradient(ellipse at 50% -40%,#94512d,#352140 65%,#191833);
+      box-shadow:0 0 28px #ffb71d63,inset 0 0 12px #ffcc661c; color:#fff3c0; text-align:center;
+      font-size:13px; min-width:187px; max-width:100%; line-height:1.3;
+    }
+    .crown-ribbon { display:flex; justify-content:center; align-items:center; gap:7px; margin-bottom:2px; }
+    .crown-ribbon b {
+      font:italic 1000 28px/1.1 system-ui,sans-serif; padding-right:4px; letter-spacing:-.04em;
+      color:#ffd764; background:linear-gradient(#fffed4 20%,#ffe78b 47%,#ffb934 60%,#fff59d);
+      -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+    }
+    .crown-ribbon::before,.crown-ribbon::after {
+      content:''; width:23px; height:8px; transform:skewX(32deg);
+      background:linear-gradient(#ffc95c 36%,transparent 36% 63%,#ffda746b 63%);
+    }
+    .crown-ribbon::after { transform:skewX(-32deg); }
+    #podiumBoards { display:block; text-wrap:balance; word-break:keep-all; }
+    .short-stage .result-stack { gap:5px; top:max(30%,96px); }
+    .short-stage .result-stack.with-podium { top:max(28%,112px); }
+    .short-stage #turnToast { padding:6px 9px; font-size:13px; line-height:1.25; }
+    .short-stage #turnToast small { font-size:11px; margin-top:3px; line-height:1.3; }
+    .short-stage .life-title { margin-bottom:3px; }
+    .short-stage #podium { padding:5px 12px; font-size:12px; }
+    .short-stage .crown-ribbon b { font-size:23px; }
+    .short-stage .crown-ribbon svg { width:28px; height:23px; }
+    .short-stage:not(.wide-stage) #podium {
+      display:flex; align-items:center; justify-content:center; gap:9px; font-size:11px; padding:4px 10px;
+    }
+    .short-stage:not(.wide-stage) .crown-ribbon { margin:0; gap:4px; }
+    .short-stage:not(.wide-stage) .crown-ribbon::before,
+    .short-stage:not(.wide-stage) .crown-ribbon::after { display:none; }
+    .short-stage:not(.wide-stage) .crown-ribbon b { font-size:18px; }
+    .short-stage:not(.wide-stage) .crown-ribbon svg { width:21px; height:20px; }
+    .wide-stage .result-stack,.wide-stage .result-stack.with-podium {
+      top:max(29%,76px); flex-direction:row; justify-content:center; gap:10px;
+    }
+    .wide-stage #turnToast { max-width:55%; }
+    .wide-stage .result-stack.with-podium #podium { flex-shrink:0; max-width:41%; }
+    .wide-stage.tiny-stage .result-stack { top:52%; justify-content:space-between; }
+    .wide-stage.tiny-stage #podium,.wide-stage.tiny-stage #turnToast { width:33%; min-width:0; font-size:11px; padding:5px; }
+    .wide-stage.tiny-stage #turnToast small { font-size:10px; }
+    .rank-row.first-place { border-color:#ffbc3f88; background:linear-gradient(115deg,#ffbb341d,transparent 86%),var(--bg); }
+    .first-place .rank-medal { width:26px; }
+    .first-place .rank-medal::after { content:'No.1'; display:block; color:var(--fire); font:italic 900 10px/1.2 system-ui,sans-serif; }
+    @media (prefers-reduced-motion:no-preference) {
+      .clutch-win,.life-win,#podium { animation:clutch-pop .28s ease-out; }
+      .last-heart .heart-slot:first-child { animation:pulse .55s ease-in-out infinite alternate; }
+      .heart-arrived { animation:heart-catch .52s ease-out; }
+      #podium::after {
+        content:''; position:absolute; inset:0; transform:translateX(-120%);
+        background:linear-gradient(110deg,transparent 35%,#fff8cc60 50%,transparent 65%);
+        animation:crown-shine .78s .18s ease-in-out 2;
+      }
+      @keyframes crown-shine { to { transform:translateX(120%); } }
+      @keyframes heart-catch { 0% { transform:scale(.8); } 35% { transform:scale(1.6); } to { transform:none; } }
+      @keyframes clutch-pop {
+        from { transform:scale(.86); opacity:0; }
+        70% { transform:scale(1.04); }
+      }
+    }
+    .blue { color:var(--ice); } .orange { color:var(--fire); }
+    .bottom-dock { padding:12px; gap:14px; }
+    .vessel-grid { flex:1; min-width:0; }
+    .vessel-btn { display:flex; justify-content:center; align-items:center; gap:5px; padding:9px 2px; font-size:12px; }
+    .vessel-btn span { display:block; font-size:10px; line-height:1.1; color:var(--muted); }
+    .vessel-btn.active { border-color:var(--mode); background:var(--mode-wash); color:var(--mode); }
+    .vessel-btn[disabled]:not(.active),.water-range[disabled] { opacity:.58; cursor:default; }
+    .mini-bottle { height:26px; width:14px; flex-shrink:0; }
+    .water-range { min-width:40px; height:20px; accent-color:var(--mode); }
+    .water-readout { min-width:89px; }
+    .leader-panel { width:315px; padding:16px; gap:14px; }
+    .board-nav { position:sticky; top:-16px; z-index:1; margin:-16px -16px -4px; padding:16px 16px 4px; background:var(--card); }
+    .board-actions { display:flex; align-items:center; gap:6px; }
+    .board-actions .btn { min-width:34px; min-height:34px; justify-content:center; padding:4px; }
+    .single-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; line-height:1.55; color:var(--muted); }
+    .single-summary strong { display:block; color:var(--fg); font-size:13px; }
+    .single-summary b { white-space:nowrap; color:var(--mode); font-size:17px; font-variant-numeric:tabular-nums; }
+    .rank-throw { display:grid; min-width:0; gap:3px; }
+    .rank-throw .rank-sub { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .rank-points { color:var(--mode); font-size:14px; font-weight:750; }
+    .rank-points small { font-size:11px; color:var(--muted); }
+    .rules-card { font-size:12px; line-height:1.8; }
+    .rules-grid { margin:8px 0; }
+    .rank-row { min-height:42px; font-size:13px; }
+    .rank-row.me { border-color:var(--mode); background:var(--mode-wash); }
+    .rank-medal { font-size:15px; }
+    .rank-left { gap:10px; }
+    .panel-title { font-weight:850; font-size:16px; }
+    #challengePanel { display:grid; gap:14px; }
+    #challengePanel h3 { font-size:15px; margin:0 0 6px; }
+    #challengePanel p { color:var(--muted); font-size:13px; line-height:1.7; margin:0; }
+    .personal-best { display:flex; align-items:center; justify-content:space-between; padding:14px; font-size:13px; color:var(--mode); background:var(--mode-wash); border-radius:12px; }
+    .personal-best b { font-size:20px; font-variant-numeric:tabular-nums; }
+    .record-line { display:flex; gap:10px; align-items:center; justify-content:space-between; font-size:13px; border-bottom:1px solid var(--border); padding:11px 2px; font-variant-numeric:tabular-nums; }
+    .record-line b { min-width:48px; text-align:right; }
+    .record-line .stars { letter-spacing:2px; color:#f6ae2d; }
+    .overlay-modal { overflow:auto; }
+    .modal-box { margin:auto; max-width:365px; }
+    .stat-k { font-family:-apple-system,sans-serif; font-size:12px; }
+    .stat-v { overflow-wrap:anywhere; }
+    #modalBadge { color:#ffba39; letter-spacing:4px; }
+    #modalRankMsg { white-space:pre-line; }
+    @media (max-height:670px) and (max-width:900px) {
+      .overlay-modal { padding:7px; }
+      .modal-box { padding:11px; }
+      .stats-grid3 { margin:7px 0; padding:7px 4px; }
+    }
+    @media (max-height:625px) {
+      #brakeHelp .modal-box { padding:11px 13px; }
+      #brakeHelp h2 { margin-bottom:4px; font-size:16px; }
+      #brakeHelp p { margin:5px 0; font-size:12px; line-height:1.4; }
+      #brakeHelp .brake-guide div { padding:4px 0; font-size:12px; }
+      #brakeHelp .clutch-note { margin:7px 0; }
+      #closeBrakeHelp { padding:8px; }
+      #roundModal .modal-box { padding:8px; }
+    }
+    @media (min-width:520px) and (max-height:360px) {
+      #brakeHelp .modal-box,#roundModal .modal-box { max-width:494px; }
+      #brakeHelp .brake-guide { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+      #brakeHelp .brake-guide div:nth-child(2) { border-top:0; }
+      #roundModal #modalBadge { display:none; }
+      #roundModal #modalTitle { margin:2px auto !important; font-size:16px !important; }
+      #roundModal .btn { padding-block:6px !important; }
+      #roundModal #roundStats { padding-block:5px; margin:4px 0; }
+    }
+    #retryLevel { margin-top:8px; padding:9px; width:100%; }
+    @media (min-width:901px) and (max-width:1070px) {
+      .bottom-dock { flex-direction:column; gap:6px; }
+      .vessel-grid,.slider-row { width:100%; }
+    }
+    @media (max-width:900px) {
+      .app-shell { padding:max(7px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left)); gap:7px; }
+      .stage-col { gap:7px; }
+      .leader-panel { width:auto; max-height:88dvh; padding-bottom:max(16px,env(safe-area-inset-bottom)); }
+      .top-bar,.top-actions,.brand-group { gap:4px; }
+      .top-bar .btn { font-size:12px; padding:6px; min-height:32px; }
+      .brand-icon { display:none; }
+      #topNameText { max-width:65px; }
+      .score-cluster { gap:8px; }
+      .score-box { min-width:42px; }
+      .score-label { font-size:10px; }
+      .score-val { font-size:15px; }
+      .streak-pill { display:none; }
+      .modes { gap:4px; }
+      .modes button { font-size:12px; gap:4px; border-radius:10px; padding:10px 1px; }
+      .modes svg { width:15px; height:15px; }
+      .canvas-hud-top { top:9px; left:8px; right:8px; }
+      .hearts-row,.live-pill,.quick-reset-btn { font-size:11px; padding:6px; }
+      .status-line { gap:5px; }
+      .live-pill { white-space:normal; line-height:1.35; }
+      .stage-track { gap:5px; margin-top:7px; }
+      .stage-track button { width:40px; height:37px; }
+      .bottom-dock { gap:6px; padding:7px; }
+      .vessel-btn { font-size:11px; padding:6px 1px; gap:3px; }
+      .play-hint { font-size:12px; bottom:4%; }
+      .turn-toast { font-size:14px; padding:10px; }
+    }
+    @media (max-width:370px) {
+      .modes svg,.mini-bottle { display:none; }
+      .hearts-row { gap:2px; }
+      .live-pill { padding-inline:4px; }
+      .top-actions button { padding:5px 4px !important; }
+      #topNameText { max-width:37px; }
+      .score-val { font-size:13px; }
+      .vessel-btn { font-size:10px; }
+      .score-cluster { gap:5px; }
+      .play-hint { font-size:11px; }
+    }
+    @media (max-height:565px) {
+      .overlay-modal { position:fixed; }
+      .canvas-card { isolation:auto; }
+      .app-shell,.stage-col { gap:4px; }
+      .modes button { padding:6px 2px; }
+      .play-hint { font-size:10px; bottom:1%; }
+      .canvas-hud-top { top:4px; }
+      .stage-track { margin-top:4px; gap:3px; }
+      .stage-track button { height:27px; width:29px; padding:0; }
+      .stage-track small { display:none; }
+      .live-pill,.hearts-row,.quick-reset-btn { padding:4px 6px; font-size:11px; }
+    }
+    @media (max-height:565px) and (min-width:590px) and (max-width:900px) {
+      .leader-panel { max-height:94dvh; gap:9px; }
+      .board-nav { display:grid; grid-template-columns:1fr auto; align-items:center; gap:10px; padding-block:8px; }
+      .tab-group { margin:0; min-width:260px; }
+      .single-summary strong { display:inline-block; margin-right:10px; }
+    }
+    @media (max-height:565px) and (min-width:520px) {
+      .bottom-dock { flex-direction:row; align-items:center; gap:6px; padding:5px; }
+      .slider-row { width:40%; gap:2px; }
+      .vessel-btn { padding:3px 0; }
+      .stage-track { justify-content:flex-end; }
+      .stage-track button { height:26px; width:28px; }
+      .mini-bottle { height:20px; }
+    }
+
+  </style>
+  <link rel="stylesheet" href="./src/race.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="brand-icon"><svg viewBox="0 0 32 32" width="27" height="27" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><g transform="rotate(28 16 16)"><path d="M13 4h6m-5 3h4v3c0 2 4 3 4 6v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-9c0-3 4-4 4-6Z"/><path d="M12 20c3 1 5-2 8-1v6h-8Z" fill="currentColor" stroke="none"/></g><path d="M5 15a11 11 0 0 1 6-9M27 17a11 11 0 0 1-6 9"/></svg></span>
+        <span class="brand-title">疯狂立水瓶</span>
+        <button id="editNameTopBtn" class="btn" title="修改昵称"><span id="topNameText">挑战者</span> ✎</button>
+      </div>
+      <div class="score-cluster">
+        <span id="streakBadge" class="streak-pill hidden"></span>
+        <div class="score-box">
+          <span class="score-label" id="scoreLabel">本局得分</span>
+          <span id="scoreText" class="score-val">0</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label" id="flipLabel">最高圈数</span>
+          <span id="bestFlipText" class="score-val">0圈</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="openRankBtn" class="btn mobile-only">榜单</button>
+        <button id="qrBtn" class="btn desktop-only">分享链接</button>
+        <button id="themeBtn" class="btn" title="切换亮暗主题" aria-label="切换亮暗主题">☀️</button>
+        <button id="soundBtn" class="btn" title="音效开关" aria-label="音效开关">🔊</button>
+      </div>
+    </header>
+
+    <div class="main-area">
+      <div class="stage-col">
+        <nav class="modes" aria-label="游戏模式">
+          <button data-mode="classic" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0ZM7 6H3q0 7 5 6m9-6h4q0 7-5 6m-4 3v5m-4 0h8"/></svg>经典冲榜</button>
+          <button data-mode="trail" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 3 6 6.6 1-4.8 4.7 1.2 6.6-6-3.1-6 3.1 1.2-6.6L2.4 9 9 8Z"/></svg>星轨闯关</button>
+          <button data-mode="rush" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 14l3-4m-5-8h4m-2 0v3m7 2 2-2"/></svg>限时冲刺</button>
+          <button data-mode="duel" aria-label="双人对战 · 双人跑酷" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 22V3m0 1c5-5 9 4 15-1v11c-6 5-10-4-15 1m5-12v10m5-8v10M5 9c5-5 9 4 15-1"/></svg>双人跑酷</button>
+        </nav>
+        <div id="stageWrap" class="canvas-card">
+          <canvas id="gameCanvas" aria-label="向上滑动或按住空格再松开，空中轻点画面或再按空格可刹车一次"></canvas>
+          <div class="canvas-hud-top" id="gameHud">
+            <div class="status-line">
+              <div id="heartsDisplay" class="hearts-row"></div>
+              <div id="liveRankPill" class="live-pill"></div>
+              <button id="brakeHelpBtn" class="quick-reset-btn" aria-haspopup="dialog" aria-controls="brakeHelp">玩法</button>
+              <button id="pauseBtn" class="quick-reset-btn hidden" title="暂停冲刺 (P)">暂停</button>
+              <button id="newRunBtn" class="quick-reset-btn" title="重新开始">↻ 重开</button>
+            </div>
+            <div id="stageTrack" class="stage-track hidden" aria-label="选择关卡"></div>
+            <div id="timeBar" class="hidden"><i></i></div>
+          </div>
+          <div id="playHint" class="play-hint"></div>
+          <div id="resultStack" class="result-stack">
+            <div id="podium" class="hidden" role="status">
+              <div class="crown-ribbon">
+                <svg viewBox="0 0 48 37" width="34" height="27" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="crownGold" x2="0" y2="1">
+                      <stop stop-color="#fffad5"/><stop offset=".46" stop-color="#ffda54"/><stop offset="1" stop-color="#fa8c18"/>
+                    </linearGradient>
+                  </defs>
+                  <g fill="url(#crownGold)" stroke="#fff1a6" stroke-linejoin="round">
+                    <path d="M3 10l12 8 9-14 9 14 12-8-5 18H8Z"/>
+                    <rect x="8" y="30" width="32" height="4" rx="2"/>
+                    <circle cx="3" cy="9" r="2.4"/><circle cx="45" cy="9" r="2.4"/><circle cx="24" cy="4" r="2.7"/>
+                  </g>
+                  <path fill="#da4739" stroke="#fffbd6" d="M24 14l4 5-4 6-4-6Z"/>
+                </svg>
+                <b>No.1</b>
+              </div>
+              <strong id="podiumBoards"></strong>
+            </div>
+            <div id="turnToast" role="status" class="turn-toast hidden"></div>
+          </div>
+          <canvas id="rewardCanvas" class="hidden" aria-hidden="true" width="1" height="1"></canvas>
+
+          <div id="raceStage" aria-label="双人跑酷，上方是对手，下方是你。按住上滑瞄准，松手翻瓶。">
+            <div class="race-lane" id="raceUpper"></div>
+            <div class="race-lane" id="raceLower"></div>
+            <div id="raceVersus" aria-hidden="true">VS</div>
+            <div id="raceCount" class="hidden" role="status"></div>
+            <div id="raceNetwork" class="hidden" role="status"></div>
+          </div>
+          <div id="raceModal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="raceHeading">
+            <div class="modal-box" id="raceDialog"></div>
+          </div>
+
+          <div id="brakeHelp" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="brakeTitle">
+            <div class="modal-box">
+              <h2 id="brakeTitle">经典冲榜 · 刹车与续命</h2>
+              <p>向上滑动出手，或按住空格再松开。<br>空中轻点画面或再按空格，每投可刹车一次。</p>
+              <div class="brake-guide">
+                <div><span>不刹车，自然立住</span><b>×1.5</b></div>
+                <div><span><i style="background:#20d999"></i>白点进绿区，完美正立</span><b>×1.2</b></div>
+                <div><span><i style="background:#6cc5ff"></i>蓝区辅助，普通刹车立住</span><b>×1.0</b></div>
+                <div><span><i style="background:#f9bd28"></i>白点进金区，瓶盖倒立</span><b>×3.0</b></div>
+              </div>
+              <p class="clutch-note">极限绝杀 · 触桌前 0.2 秒内在绿区刹车并正立，额外加 50%。</p>
+              <p><b>高分续命</b> · 开局 3 颗心，倒地扣 1 颗。<br><span data-heart-rule></span></p>
+              <button id="closeBrakeHelp" class="btn btn-primary">继续游戏</button>
+            </div>
+          </div>
+          <div id="pauseModal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+            <div class="modal-box">
+              <h3 id="pauseTitle">冲刺已暂停</h3>
+              <p id="pauseInfo" style="font-size:14px;color:var(--muted)"></p>
+              <button class="btn btn-primary" style="padding:10px 28px;" id="resumeRush">继续冲刺</button>
+            </div>
+          </div>
+          <div id="switchModal" class="overlay-modal hidden" style="z-index:37" role="dialog" aria-modal="true" aria-labelledby="switchTitle">
+            <div class="modal-box">
+              <h3 id="switchTitle"></h3><p id="switchDescription" style="font-size:13px;color:var(--muted)"></p>
+              <button class="btn" id="cancelSwitch">继续本局</button>
+              <button class="btn btn-primary" id="confirmSwitch">切换玩法</button>
+            </div>
+          </div>
+          <!-- Round Over Summary Modal -->
+          <div id="roundModal" class="overlay-modal hidden">
+            <div class="modal-box">
+              <div id="modalBadge" style="font-size:34px;">🏆🍼</div>
+              <h2 id="modalTitle" style="margin:6px 0 4px; font-size:18px;">本局挑战结束！</h2>
+              <p id="modalRankMsg" style="margin:0; font-size:12px; color:var(--muted); line-height:1.4;"></p>
+
+              <div id="roundStats" class="stats-grid3"></div>
+              <div id="roundNick" class="nick-box" style="margin-bottom:10px;">
+                <span class="nick-label">✏️ 大名:</span>
+                <input id="modalNameInput" class="nick-input" type="text" maxlength="12" placeholder="输入昵称留名全网榜" />
+                <button id="modalDiceBtn" class="btn" style="padding:3px 7px; font-size:12px;" title="随机生成名字">🎲</button>
+              </div>
+
+              <div style="display:flex; gap:7px; margin-bottom:8px;">
+                <button id="shareScoreBtn" class="btn" style="flex:1; padding:10px;">📣 晒战绩约战</button>
+                <button id="modalRankBtn" class="btn mobile-only" style="flex:1; padding:10px;">🏆 看全网榜</button>
+              </div>
+              <button id="playAgainBtn" class="btn btn-primary" style="width:100%; padding:11px; font-size:13px;">
+                再来一局
+              </button>
+              <button id="retryLevel" class="btn hidden">重玩本关</button>
+            </div>
+          </div>
+          <!-- Welcome / Username Setup Modal (Unlocks Audio + Custom/Random Nickname!) -->
+          <div id="welcomeModal" class="overlay-modal hidden" style="z-index:35;">
+            <div class="modal-box">
+              <div style="font-size:34px;">🍼🏆</div>
+              <h2 style="margin:6px 0 4px; font-size:18px;">修改玩家昵称</h2>
+              <p style="margin:0 0 12px; font-size:12px; color:var(--muted); line-height:1.45;">
+                这个名字会显示在排行榜和双人跑酷中。
+              </p>
+              <div class="nick-box" style="margin-bottom:12px; padding:7px 10px;">
+                <input id="welcomeNameInput" class="nick-input" type="text" maxlength="12" placeholder="输入你的昵称 (最多12字)" />
+                <button id="clearWelcomeNameBtn" class="btn" style="padding:4px 7px; font-size:11px;" title="清空重新输入">✕</button>
+                <button id="randomWelcomeNameBtn" class="btn" style="padding:4px 9px; font-size:12px;" title="随机换一个名字">🎲 随机</button>
+              </div>
+              <button id="confirmWelcomeBtn" class="btn btn-primary" style="width:100%; padding:12px; font-size:14px;">
+                保存昵称
+              </button>
+            </div>
+          </div>
+
+          <!-- Phone QR Modal (Desktop) -->
+          <div id="qrModal" class="overlay-modal hidden">
+            <div class="modal-box">
+              <div style="font-size:26px;">📱</div>
+              <h3 style="margin:6px 0 4px; font-size:16px;">分享游戏</h3>
+              <p style="margin:0 0 10px; font-size:12px; color:var(--muted);">
+                复制当前版本的链接，邀请好友一起挑战。
+              </p>
+              <div id="lanUrlText" style="font-family:ui-monospace,monospace; font-weight:800; font-size:13px; padding:10px; border-radius:10px; background:var(--bg); border:1px solid var(--border); margin-bottom:12px; word-break:break-all; user-select:text; -webkit-user-select:text;"></div>
+              <div style="display:flex; gap:8px;">
+                <button id="copyUrlBtn" class="btn btn-primary" style="flex:1; padding:9px;">复制链接</button>
+                <button id="closeQrBtn" class="btn" style="padding:9px 14px;">关闭</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="raceDock">
+          <div id="raceLobby">
+            <div class="race-tip"><span>上滑调高度，左右斜滑调距离</span><button id="raceRules" type="button">玩法与计分</button></div>
+            <div class="race-buttons">
+              <button id="raceSolo" class="race-button race-primary">
+                <svg viewBox="0 0 24 24"><path d="M12 4v4M3 13H1m20 0h2"/><circle cx="12" cy="3" r="1"/><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M8 12v2m8-2v2m-6 3h4"/></svg>
+                人机对战
+              </button>
+              <button id="raceOnline" class="race-button race-secondary">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-6 6-6 12 0 18 6-6 6-12 0-18Z"/></svg>
+                联网对战
+              </button>
+            </div>
+          </div>
+          <div id="racePlaying" class="hidden">
+            <div class="race-tip"><span id="raceTip">按住上滑瞄准，松手翻瓶</span><b id="raceLimit">限时 90 秒</b></div>
+            <div class="race-buttons">
+              <button id="raceJump" class="race-button race-primary">
+                <svg viewBox="0 0 24 24"><path d="m5 18 7-6 7 6M5 11l7-6 7 6"/></svg>
+                <span id="raceAction">从这里向上滑</span>
+              </button>
+              <button id="racePause" class="race-button">暂停</button>
+            </div>
+          </div>
+        </div>
+        <!-- Thumb-Friendly Bottom Control Dock -->
+        <div class="bottom-dock">
+          <div id="bottlePicker" class="vessel-grid"></div>
+          <div class="slider-row">
+            <span class="slider-title">💧 水量</span>
+            <input id="waterSlider" class="water-range" type="range" min="10" max="80" value="35" />
+            <span id="waterLabel" class="water-readout">35% ★黄金重心</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Sheet Backdrop -->
+      <div id="sheetBackdrop" class="leader-backdrop"></div>
+
+      <!-- Leaderboard (Right Panel on Desktop, Slide-up Sheet on Mobile) -->
+      <aside id="leaderPanel" class="leader-panel">
+        <div class="board-nav">
+          <div class="leader-header">
+            <div>
+              <div class="panel-title" id="boardTitle">经典排行榜</div>
+              <div id="onlineStatusText" style="font-size:10px; color:var(--muted); margin-top:1px;">🌐 正在连接云端排行榜...</div>
+            </div>
+            <div class="board-actions">
+              <button id="refreshBoardBtn" class="btn" aria-label="刷新全网排行" title="刷新全网排行">↻</button>
+              <button id="closeSheetBtn" class="btn close-sheet-btn" aria-label="关闭排行榜">✕</button>
+            </div>
+          </div>
+          <div id="boardTabs" class="tab-group" role="group" aria-label="选择排行榜">
+            <button id="tabTotalBtn" data-board="total" class="tab-btn active" aria-pressed="true">总分榜</button>
+            <button id="tabSingleBtn" data-board="single" class="tab-btn" aria-pressed="false">单次最高分榜</button>
+            <button id="tabSpinBtn" data-board="spin" class="tab-btn" aria-pressed="false">圈数榜</button>
+            <button id="tabStreakBtn" data-board="streak" class="tab-btn" aria-pressed="false">最长连立榜</button>
+          </div>
+        </div>
+
+        <div id="challengePanel" class="hidden"></div>
+        <div id="boardNick" class="nick-box">
+          <span class="nick-label">昵称:</span>
+          <input id="playerNameInput" class="nick-input" type="text" maxlength="12" value="挑战者" placeholder="输入上榜昵称" />
+          <button id="boardDiceBtn" class="btn" style="padding:4px 7px; font-size:12px;" title="随机生成名字">🎲</button>
+          <button id="inviteBtn" class="btn" style="padding:4px 8px; font-size:11px;">📣 约战</button>
+        </div>
+
+        <div id="singleSummary" class="single-summary hidden">
+          <div><strong id="singleTitle">每人只取最高一投</strong><span id="boardTieRule"></span></div>
+          <b id="myThrowScore"></b>
+        </div>
+        <div id="leaderboardList" class="rank-list"></div>
+
+        <div id="classicRules" class="rules-card">
+          <div style="font-weight:700; color:var(--fg);">翻转计分</div>
+          <div class="rules-grid">
+            <span>• 1圈: 100分</span>
+            <span>• 2圈: 300分</span>
+            <span>• 3圈: 800分</span>
+            <span>• 4圈: 1,800分</span>
+            <span>• 5圈: 3,600分</span>
+            <span>• 6+圈: 6,000+</span>
+          </div>
+          <div>自然立住 ×1.5 · 绿区刹车 ×1.2 · 倒立 ×3</div>
+          <div>最后 0.2 秒绿区刹车并立住，再加 50%。</div>
+          <div>金色杯垫 ×1.5 · 极限不倒 +40% · 秒稳 +30%</div>
+          <div data-heart-rule></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="./src/race-core.js"></script>
+  <script src="./src/race-art.js"></script>
+  <script src="./src/race-client.js"></script>
+  <script>
+  (() => {
+    // =========================================================================
+    // 1. FOLEY AUDIO + MOBILE HAPTICS + iOS SAFARI AUDIO UNLOCK
+    // =========================================================================
+    function createSilentWavUrl() {
+      // Pure JS 1-sample 8kHz mono PCM WAV Blob (unlocks iOS WKWebView AVAudioSession Playback category without base64)
+      const b = new Uint8Array([
+        82,73,70,70, 38,0,0,0, 87,65,86,69, 102,109,116,32,
+        16,0,0,0, 1,0, 1,0, 64,31,0,0, 128,62,0,0, 2,0, 16,0,
+        100,97,116,97, 2,0,0,0, 0,0
+      ]);
+      return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+    }
+
+    class BottleAudio {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.htmlAudio = null;
+        this._unlocking = false;
+      }
+      isReady() {
+        return !!(this.ctx && this.ctx.state === 'running');
+      }
+      // MUST be called inside a discrete tap/click/keydown event on iOS Safari & WeChat!
+      unlockSync(playFeedback = true) {
+        if (!this.enabled || this._unlocking) return false;
+        this._unlocking = true;
+        setTimeout(() => { this._unlocking = false; }, 60);
+
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (e) {}
+
+        // Trigger HTML5 <audio> silent WAV to switch iOS WKWebView out of Ambient mute mode
+        try {
+          if (!this.htmlAudio) {
+            this.htmlAudio = new Audio(createSilentWavUrl());
+            this.htmlAudio.setAttribute('playsinline', 'true');
+            this.htmlAudio.volume = 0.01;
+          }
+          const ap = this.htmlAudio.play();
+          if (ap && typeof ap.catch === 'function') ap.catch(() => {});
+        } catch (e) {}
+
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+              this.ctx = new AC();
+              this.ctx.onstatechange = () => {
+                if (this.enabled && this.ctx && this.ctx.state !== 'running') {
+                  checkAudioGateNeeded();
+                }
+              };
+            }
+          }
+          if (!this.ctx) return false;
+
+          // Synchronous 1-sample silent buffer start in the exact click stack frame (required by WebKit UserGestureIndicator!)
+          try {
+            const buf = this.ctx.createBuffer(1, 1, 22050);
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(this.ctx.destination);
+            src.start(0);
+          } catch (e) {}
+
+          const playPopNow = () => {
+            if (!playFeedback || !this.ctx || !this.enabled) return;
+            try {
+              const t = this.ctx.currentTime + 0.01;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(420, t);
+              osc.frequency.exponentialRampToValueAtTime(780, t + 0.08);
+              gain.gain.setValueAtTime(0.13, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+              osc.connect(gain).connect(this.ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.1);
+            } catch (e) {}
+          };
+
+          if (this.ctx.state === 'running') {
+            playPopNow();
+          } else {
+            const p = this.ctx.resume();
+            if (p && typeof p.then === 'function') {
+              p.then(playPopNow).catch(() => {});
+            } else {
+              playPopNow();
+            }
+          }
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+      init() {
+        if (!this.enabled || !this.ctx) return;
+        if (this.ctx.state !== 'running') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      withReady(fn) {
+        if (!this.enabled || !this.ctx) return;
+        if (this.ctx.state === 'running') {
+          try { fn(this.ctx); } catch (e) {}
+          return;
+        }
+        try {
+          const p = this.ctx.resume();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              if (this.ctx && this.ctx.state === 'running' && this.enabled) {
+                try { fn(this.ctx); } catch (e) {}
+              }
+            }).catch(() => {});
+          }
+        } catch (e) {}
+      }
+      haptic(pattern) {
+        try {
+          if (navigator.vibrate) navigator.vibrate(pattern);
+        } catch (e) {}
+      }
+      playWelcomePop() {
+        if (!this.ctx || this.ctx.state !== 'running') {
+          this.unlockSync();
+          return;
+        }
+        this.withReady((c) => {
+          const t = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, t);
+          osc.frequency.exponentialRampToValueAtTime(760, t + 0.07);
+          gain.gain.setValueAtTime(0.11, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+          osc.connect(gain).connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.085);
+        });
+      }
+      playThrow(spinPower = 0.5) {
+        this.withReady((c) => {
+          const t = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(160, t);
+          osc.frequency.exponentialRampToValueAtTime(340 + spinPower * 260, t + 0.11);
+          gain.gain.setValueAtTime(0.13, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          osc.connect(gain).connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.13);
+        });
+      }
+      playSpinTick(turnCount) {
+        this.haptic(10);
+        this.withReady((c) => {
+          const t = c.currentTime;
+          const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.5, 1567.98];
+          const freq = notes[Math.min(notes.length - 1, Math.max(0, turnCount - 1))];
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.06, t + 0.065);
+          gain.gain.setValueAtTime(0.13, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+          osc.connect(gain).connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.08);
+        });
+      }
+      playImpact(intensity = 1, upright = true) {
+        this.haptic(16);
+        this.withReady((c) => {
+          const t = c.currentTime;
+          const vol = Math.min(0.4, Math.max(0.05, intensity * 0.3));
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(upright ? 125 : 190, t);
+          osc.frequency.exponentialRampToValueAtTime(upright ? 48 : 85, t + 0.09);
+          gain.gain.setValueAtTime(vol, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+          osc.connect(gain).connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.1);
+
+          const ping = c.createOscillator();
+          const pGain = c.createGain();
+          ping.type = 'triangle';
+          ping.frequency.setValueAtTime(upright ? 410 : 620, t);
+          ping.frequency.exponentialRampToValueAtTime(220, t + 0.045);
+          pGain.gain.setValueAtTime(vol * 0.45, t);
+          pGain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+          ping.connect(pGain).connect(c.destination);
+          ping.start(t);
+          ping.stop(t + 0.055);
+        });
+      }
+      playStickFanfare(flips = 1, isCap = false) {
+        this.haptic([25, 35, 45]);
+        this.withReady((c) => {
+          const t = c.currentTime;
+          const chord = isCap
+            ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+            : (flips >= 3 ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25, 783.99]);
+          chord.forEach((f, i) => {
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, t + i * 0.045);
+            gain.gain.setValueAtTime(0.15, t + i * 0.045);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + 0.24);
+            osc.connect(gain).connect(c.destination);
+            osc.start(t + i * 0.045);
+            osc.stop(t + i * 0.045 + 0.25);
+          });
+        });
+      }
+      playFail() {
+        this.haptic(30);
+        this.withReady((c) => {
+          const t = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(210, t);
+          osc.frequency.exponentialRampToValueAtTime(115, t + 0.18);
+          gain.gain.setValueAtTime(0.08, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+          osc.connect(gain).connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.2);
+        });
+      }
+    }
+
+    const sfx = new BottleAudio();
+    // Only unlock AudioContext on discrete click / keydown (NEVER create AudioContext inside touchstart/pointerdown on iOS WebKit!)
+    ['click', 'keydown'].forEach((evt) => {
+      window.addEventListener(evt, () => {
+        if (sfx.enabled && !sfx.isReady()) sfx.unlockSync(false);
+      }, { capture: true });
+    });
+
+    // =========================================================================
+    // 2. VESSELS & PERSISTENT LEADERBOARD
+    // =========================================================================
+    const VESSELS = [
+      {
+        id: 'mineral', name: '矿泉水', badge: '×1.0', mult: 1.0,
+        H: 136, rBase: 26, rWaist: 21, rShoulder: 24, rCap: 13, mShell: 0.22,
+        liquidColor: 'rgba(56, 189, 248, 0.74)', liquidTop: '#7dd3fc', capColor: '#0284c7', labelColor: '#0ea5e9', labelText: 'AQUA'
+      },
+      {
+        id: 'icetea', name: '冰红茶', badge: '×1.2', mult: 1.2,
+        H: 152, rBase: 26, rWaist: 24, rShoulder: 25, rCap: 13.5, mShell: 0.26,
+        liquidColor: 'rgba(180, 83, 9, 0.80)', liquidTop: '#fbbf24', capColor: '#dc2626', labelColor: '#eab308', labelText: 'ICE TEA'
+      },
+      {
+        id: 'can', name: '易拉罐', badge: '×1.15', mult: 1.15,
+        H: 108, rBase: 25, rWaist: 26, rShoulder: 25, rCap: 21, mShell: 0.18, isCan: true,
+        liquidColor: 'rgba(220, 38, 38, 0.76)', liquidTop: '#fca5a5', capColor: '#cbd5e1', labelColor: '#ef4444', labelText: 'COLA'
+      },
+      {
+        id: 'flask', name: '保温杯', badge: '×1.5', mult: 1.5,
+        H: 148, rBase: 21.5, rWaist: 21.5, rShoulder: 21.5, rCap: 14, mShell: 0.30, isFlask: true,
+        liquidColor: 'rgba(16, 185, 129, 0.74)', liquidTop: '#6ee7b7', capColor: '#334155', labelColor: '#10b981', labelText: 'PRO'
+      }
+    ];
+
+    const NPC_TOTAL_LEADERS = [
+      { playerId: 'npc-warmup-1', name: '早读课偷练选手', score: 850, maxFlips: 3 },
+      { playerId: 'npc-warmup-2', name: '小卖部冰红茶王', score: 420, maxFlips: 2 },
+      { playerId: 'npc-warmup-3', name: '手滑打翻水杯侠', score: 130, maxFlips: 1 },
+    ];
+
+    const NPC_SPIN_LEADERS = [
+      { playerId: 'npc-warmup-1', name: '早读课偷练选手', flips: 3, singleScore: 800, note: '3圈正立' },
+      { playerId: 'npc-warmup-2', name: '小卖部冰红茶王', flips: 2, singleScore: 300, note: '2圈正立' },
+      { playerId: 'npc-warmup-3', name: '手滑打翻水杯侠', flips: 1, singleScore: 130, note: '1圈正立' },
+    ];
+
+    const STORAGE_KEY = 'bottle_flip_records_v2';
+
+    const NAME_PREFIXES = ['后排', '课间', '早自习', '单手', '蒙眼', '黄金手', '微醺', '淡定', '狂暴', '秋名山', '寝室', '天选', '满水', '倒立', '闪电', '佛系'];
+    const NAME_NOUNS = ['转瓶王', '立瓶神', '甩瓶侠', '水瓶怪', '课代表', '大魔王', '扫地僧', '小天才', '显眼包', '老司机', '锦鲤', '狙击手'];
+
+    function generateRandomNickname() {
+      const p = NAME_PREFIXES[Math.floor(Math.random() * NAME_PREFIXES.length)];
+      const n = NAME_NOUNS[Math.floor(Math.random() * NAME_NOUNS.length)];
+      const num = Math.floor(10 + Math.random() * 89);
+      return `${p}${n}${num}`;
+    }
+
+    function generatePlayerId() {
+      try {
+        if (crypto && crypto.randomUUID) return 'p_' + crypto.randomUUID().replace(/-/g, '');
+      } catch (e) {}
+      return 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    }
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('bottle_flip_records_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!parsed.playerId) parsed.playerId = generatePlayerId();
+          if (!parsed.playerName || parsed.playerName === '挑战者') {
+            parsed.playerName = generateRandomNickname();
+          }
+          return parsed;
+        }
+      } catch (e) {}
+      return {
+        playerId: generatePlayerId(),
+        playerName: generateRandomNickname(),
+        nameConfirmed: false,
+        bestTotalScore: 0,
+        bestRunFlips: 0,
+        bestStreak: 0,
+        bestSingleFlips: 0,
+        bestSingleScore: 0,
+        bestSingleNote: '暂无记录'
+      };
+    }
+
+    function saveRecords() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (e) {}
+    }
+
+    const records = loadRecords();
+    // Legacy bestSingleScore belongs to the most flips, even when a shorter
+    // throw was worth more. Track points independently from now on.
+    for (const key of ['bestTotalScore','bestRunFlips','bestStreak','bestSingleFlips','bestSingleScore']) {
+      if (!Number.isFinite(records[key])) records[key] = 0;
+    }
+    function rememberThrow(score, flips, note) {
+      if (!Number.isFinite(score) || score <= 0 || !Number.isFinite(flips) || flips <= 0) return false;
+      const prev = records.bestThrow;
+      if (prev && (prev.score > score || (prev.score === score && prev.flips >= flips))) return false;
+      records.bestThrow = { score, flips, note: note || flips + '圈' };
+      return true;
+    }
+    const savedThrow = records.bestThrow;
+    records.bestThrow = null;
+    rememberThrow(savedThrow?.score, savedThrow?.flips, savedThrow?.note);
+    rememberThrow(records.bestSingleScore, records.bestSingleFlips, records.bestSingleNote);
+    saveRecords();
+
+    // Cloud Multiplayer Leaderboard State
+    const cloud = {
+      online: false,
+      totalBoard: [],
+      spinBoard: [],
+      singleBoard: [],
+      streakBoard: [],
+      submitting: 0,
+      stats: { totalPlayers: 0, totalGames: 0 },
+      me: null
+    };
+
+    const isHosted = /^https?:$/.test(location.protocol);
+    function applyLeaderboard(data) {
+      if (!data?.ok) return;
+      cloud.online = true;
+      cloud.totalBoard = data.totalBoard || [];
+      cloud.spinBoard = data.spinBoard || [];
+      cloud.streakBoard = data.streakBoard || cloud.totalBoard.map(r => ({...r, streak:r.maxStreak}));
+      cloud.singleBoard = data.singleBoard || cloud.spinBoard.map(row => ({
+        ...row, score:row.singleScore, achievedAt:row.updatedAt
+      }));
+      cloud.stats = data.stats || { totalPlayers: 0, totalGames: 0 };
+      cloud.me = data.me || null;
+
+      // The renderers draw our row from the local record. Keep the better result
+      // when the same player's saved score and the cloud ranking disagree.
+      const total = cloud.totalBoard.find(row => row.playerId === records.playerId);
+      const spin = cloud.spinBoard.find(row => row.playerId === records.playerId) || {
+        flips:cloud.me?.bestSingleFlips, singleScore:cloud.me?.bestSingleScore, note:cloud.me?.bestSingleNote
+      };
+      const bestThrow = cloud.me?.bestThrow || cloud.singleBoard.find(row => row.playerId === records.playerId);
+      records.bestTotalScore = Math.max(records.bestTotalScore, total?.score || 0, cloud.me?.bestScore || 0);
+      records.bestRunFlips = Math.max(records.bestRunFlips, total?.maxFlips || 0);
+      records.bestStreak = Math.max(records.bestStreak, total?.maxStreak || 0, cloud.me?.bestStreak || 0);
+      if (cloud.me?.bestStreak >= records.bestStreak) records.streakPending = false;
+      if (spin.flips > records.bestSingleFlips ||
+          (spin.flips === records.bestSingleFlips && spin.singleScore > records.bestSingleScore)) {
+        records.bestSingleFlips = spin.flips;
+        records.bestSingleScore = spin.singleScore;
+        records.bestSingleNote = spin.note;
+      }
+      rememberThrow(bestThrow?.score, bestThrow?.flips, bestThrow?.note);
+      rememberThrow(spin.singleScore, spin.flips, spin.note);
+      if (bestThrow && bestThrow.score === records.bestThrow?.score && bestThrow.flips === records.bestThrow.flips) {
+        records.throwPending = false;
+      }
+      saveRecords();
+      if (mode === 'classic') {
+        $('bestFlipText').textContent = records.bestSingleFlips + '圈';
+        renderLeaderboard();
+      }
+    }
+
+    async function fetchCloudLeaderboard() {
+      if (mode === 'duel') return race.refresh();
+      if (!isHosted || mode !== 'classic') return;
+      try {
+        const res = await fetch(`/api/leaderboard?playerId=${encodeURIComponent(records.playerId)}`, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!res.ok) return;
+        applyLeaderboard(await res.json());
+        // Retry a personal record that was set while offline on the next refresh.
+        const missingStreak = cloud.me && records.bestStreak > cloud.me.bestStreak;
+        if ((records.throwPending || records.streakPending || missingStreak) && !cloud.submitting) {
+          const me = cloud.me;
+          const updateAll = !me || records.bestTotalScore > me.bestScore ||
+            records.bestSingleFlips > me.bestSingleFlips ||
+            (records.bestSingleFlips === me.bestSingleFlips && records.bestSingleScore > me.bestSingleScore);
+          syncScoreToCloud(false, !updateAll);
+        }
+      } catch (e) {
+        // Offline / local static server fallback
+      }
+    }
+
+    async function syncScoreToCloud(onlyRename = false, throwOnly = false, improved = null) {
+      if (!isHosted || (mode !== 'classic' && !onlyRename)) return;
+      const session = run.session;
+      cloud.submitting++;
+      try {
+        const payload = {
+          playerId: records.playerId,
+          nickname: (records.playerName || '挑战者').trim() || '挑战者',
+          onlyRename,
+          throwOnly,
+          bestThrow: records.bestThrow,
+          score: Math.max(run.score, records.bestTotalScore),
+          runFlips: Math.max(run.maxFlipsInRun, records.bestRunFlips),
+          streak: Math.max(run.maxStreak, records.bestStreak || 0),
+          singleFlips: records.bestSingleFlips,
+          singleScore: records.bestSingleScore,
+          singleNote: records.bestSingleNote
+        };
+        const res = await fetch('/api/leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        applyLeaderboard(data);
+        // Only a live scoring submission can celebrate. A refresh, reconnect,
+        // rename or a late reply from a previous game never replays the award.
+        if (improved && data.ok && session === run.session) celebrateFirst(improved, data, payload);
+      } catch (e) {
+        // Keep a pending throw in local storage until the server confirms it.
+      } finally {
+        cloud.submitting--;
+      }
+    }
+
+    // =========================================================================
+    // 3. ADAPTIVE PORTRAIT / LANDSCAPE WORLD GEOMETRY
+    // =========================================================================
+    const GRAVITY = 1420;
+    const world = {
+      isPortrait: false,
+      w: 760,
+      h: 480,
+      tableY: 392,
+      deskLeft: 46,
+      deskRight: 714,
+      launchX: 185,
+      coasterMin: 340,
+      coasterMax: 600,
+      horizScale: 1.0
+    };
+
+    let currentVessel = VESSELS[0];
+    let fillLevel = 0.35;
+    let activeTab = 'total';
+    let isLightTheme = false;
+
+    const START_HEARTS = 3, MAX_HEARTS = 5;
+    const HEART_THRESHOLD = 30_000, REBIRTH_THRESHOLD = 20_000;
+    const heartTarget = `${HEART_THRESHOLD / 10_000} 万`;
+    const rebirthTarget = `${REBIRTH_THRESHOLD / 10_000} 万`;
+    const heartRule = `单投超 ${heartTarget}分加 1 颗心，最多 ${MAX_HEARTS} 颗，可反复赚。\n仅剩 1 颗时，单投超 ${rebirthTarget}分触发「绝境重生」。`;
+    const HEART_ARRIVAL = 1.02;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const run = {
+      hearts: START_HEARTS,
+      score: 0,
+      streak: 0,
+      maxStreak: 0,
+      maxFlipsInRun: 0,
+      coasterX: 460,
+      coasterHalfW: 52,
+      over: false
+    };
+
+    const bottle = {
+      x: 185, y: 340, vx: 0, vy: 0, angle: 0, omega: 0,
+      waterPos: 0, waterVel: 0, surfaceTilt: 0, surfaceVel: 0,
+      state: 'ready', airSpin: 0, announcedTurns: 0, passedApex: false,
+      firstImpactDone: false, postImpactTimer: 0, stillTimer: 0, sideTimer: 0,
+      maxWobbleDeg: 0, resetTimer: 0, trail: []
+    };
+
+    const fx = { confetti: [], floatTexts: [], ripples: [], shake: 0, slowMo: 1.0, camZoom: 1.0,
+      clutchBurst: null, life: null, podium: null };
+    const input = {
+      dragging: false,
+      startX: 0,
+      startY: 0,
+      curX: 0,
+      curY: 0,
+      recentFlickSpeed: 0,
+      lastMoveTime: 0,
+      history: [],
+      spaceCharging: false,
+      spaceCharge: 0,
+      spaceDir: 1
+    };
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const stageWrap = document.getElementById('stageWrap');
+    const view = { w: 400, h: 600, dpr: 1, scale: 1, ox: 0, oy: 0 };
+
+    // Challenge modes share the bottle simulation, never the classic high scores.
+    const $ = id => document.getElementById(id);
+    const MODES = { classic: '经典冲榜', trail: '星轨闯关', rush: '限时冲刺', duel: '双人跑酷' };
+    const LEVELS = [
+      { name: '初次起飞', goal: '翻转后立住', target: .12 },
+      { name: '双圈飞跃', goal: '转满 2 圈再立住', turns: 2, target: .32 },
+      { name: '靶心猎手', goal: '在金色杯垫上立住', pad: true, target: .28 },
+      { name: '摘星之旅', goal: '碰到星星再立住', star: true, target: .48 },
+      { name: '移动靶场', goal: '在移动杯垫上立住', pad: true, moving: true },
+      { name: '星月合击', goal: '摘星并立在移动杯垫上', star: true, pad: true, moving: true }
+    ];
+    const RUSH_SECONDS = 45, MAX_BONUSES = 5;
+    const CLUTCH_SECONDS = .2;
+    const GREEN_ARC = 40, GOLD_ARC = 16, ASSIST_ARC = 60;
+    if (!records.challenges || typeof records.challenges !== 'object') records.challenges = {};
+    const progress = records.challenges;
+    progress.stars = LEVELS.map((_, i) => [1,2,3].includes(progress.stars?.[i]) ? progress.stars[i] : 0);
+    if (!Number.isFinite(progress.rushBest)) progress.rushBest = 0;
+    const unlockedLevel = () => {
+      const first = progress.stars.indexOf(0);
+      return first < 0 ? LEVELS.length - 1 : first;
+    };
+    const starsText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+    const startingMode = new URLSearchParams(location.search).get('mode');
+    let mode = Object.hasOwn(MODES, startingMode) ? startingMode : 'classic';
+    const level = () => mode === 'trail' ? LEVELS[run.level] : null;
+    const formatScore = score => score.toLocaleString();
+    function resetModeState(levelIndex) {
+      Object.assign(run, {
+        hearts: START_HEARTS, heartsEarned: 0, rebirths: 0, session: Symbol(), pendingBoards: [],
+        score: 0, streak: 0, maxStreak: 0, maxFlipsInRun: 0, bestThrowScore: 0,
+        over: false, attempts: 0, sticks: 0, hits: 0, started: false, history: [], clutches: 0,
+        level: Math.min(levelIndex, unlockedLevel()), earned: 0, phase: 0, target: .55,
+        seconds: RUSH_SECONDS, bonuses: 0, rushRecord: false, clockAt: 0
+      });
+      pickTarget(true);
+    }
+
+    function positionTarget() {
+      // Same relative targets on the tall phone stage and wide desktop stage.
+      run.coasterHalfW = level()?.moving ? (world.isPortrait ? 35 : 46) : (world.isPortrait ? 44 : 54);
+      const t = level()?.moving ? .46 + Math.sin(run.phase) * .42 : run.target;
+      run.coasterX = Math.round(world.coasterMin + (world.coasterMax - world.coasterMin) * t);
+    }
+
+    function pickTarget(first = false) {
+      run.target = level()?.target ?? (first ? .55 : .05 + Math.random() * .9);
+      positionTarget();
+    }
+
+    function starLocation() {
+      // Close enough to reach with a middle-strength throw, above the resting bottle.
+      return { x: world.launchX + (world.isPortrait ? 108 : 135), y: world.tableY - 232 };
+    }
+
+    function collectStar(comH) {
+      if (!level()?.star || bottle.star || bottle.firstImpactDone) return;
+      const pos = starLocation(), dx = pos.x - bottle.x, dy = pos.y - bottle.y;
+      const c = Math.cos(bottle.angle), s = Math.sin(bottle.angle);
+      const x = dx*c + dy*s, y = dy*c - dx*s;
+      const nearestY = Math.min(comH - 13, Math.max(comH - currentVessel.H + 13, y));
+      if (Math.hypot(x, y - nearestY) > currentVessel.rWaist + 19) return;
+      bottle.star = true;
+      spawnConfetti(pos.x, pos.y, 12);
+      addFloatText(pos.x, pos.y - 20, '★ 摘到了！', '#fbbf24', true);
+      sfx.playSpinTick(4);
+      updateModeHUD();
+    }
+
+    function brakeWindow() {
+      const { upDeg, capDeg } = getOrientationErrors();
+      if (Math.abs(bottle.airSpin) < .38 * Math.PI * 2) return '';
+      if (upDeg <= GREEN_ARC) return 'upright';
+      if (capDeg <= GOLD_ARC) return 'cap';
+      return '';
+    }
+
+    // Preview an upright landing from the current height. Only actual contact decides the bonus.
+    function clutchWindow() {
+      if (mode !== 'classic' || bottle.state !== 'air' || bottle.braked || bottle.vy <= 0) return false;
+      const distance = world.tableY - bottle.y - getMassProps().comH;
+      return distance >= 0 && distance <= bottle.vy * CLUTCH_SECONDS + .5 * GRAVITY * CLUTCH_SECONDS ** 2;
+    }
+
+    function brake() {
+      if (bottle.state !== 'air' || bottle.firstImpactDone || bottle.braked || run.over || blocked()) return;
+      const timing = brakeWindow();
+      bottle.lateLock = timing === 'upright' && clutchWindow();
+      bottle.braked = true;
+      if (timing) {
+        // A small wrist correction in the timing window. Keep actual travel and impact physics.
+        bottle.angle = Math.round(bottle.angle / Math.PI) * Math.PI;
+        bottle.airSpin = bottle.angle;
+        sfx.playSpinTick(timing === 'cap' ? 5 : 2);
+      } else if (mode === 'classic' && Math.abs(bottle.airSpin) > Math.PI &&
+                 getOrientationErrors().upDeg <= ASSIST_ARC) {
+        // Near the green arc a wrist correction softens the tilt, without locking
+        // the bottle upright or granting a perfect or last-moment bonus.
+        const upright = Math.round(bottle.angle / (2 * Math.PI)) * 2 * Math.PI;
+        bottle.angle += (upright - bottle.angle) * .5;
+      }
+      bottle.omega = 0;
+      bottle.surfaceVel += 2.5;
+      bottle.locked = timing;
+      addFloatText(Math.max(54,Math.min(world.w-54,bottle.x)), bottle.y - 83,
+        timing === 'cap' ? '倒立锁定' : timing ? '完美锁转' : '已刹车',
+        timing === 'cap' ? '#ffe27e' : timing ? '#5eead4' : '#fda4af', true);
+      sfx.haptic(12);
+      updatePlayHint();
+    }
+
+    function clearInput() {
+      input.dragging = input.spaceCharging = false;
+      input.pointer = null;
+      input.aimLeft = input.aimRight = false;
+      input.aim = 0;
+    }
+
+    function blocked() {
+      return document.hidden || $('leaderPanel').classList.contains('open') ||
+        !!stageWrap.querySelector('.overlay-modal:not(.hidden)');
+    }
+
+    $('brakeHelpBtn').onclick = () => {
+      if (blocked() || mode !== 'classic') return;
+      clearInput();
+      $('brakeHelp').classList.remove('hidden');
+      $('closeBrakeHelp').focus({preventScroll:true});
+    };
+    $('closeBrakeHelp').onclick = () => {
+      $('brakeHelp').classList.add('hidden');
+      $('brakeHelpBtn').focus({preventScroll:true});
+    };
+
+    function lockGear(lock) {
+      $('waterSlider').disabled = lock;
+      for (const btn of $('bottlePicker').children) btn.disabled = lock;
+    }
+
+    function updateClockHUD() {
+      const meter = $('heartsDisplay');
+      const text = run.seconds <= 0 ? '0.0 s' : run.seconds.toFixed(1) + ' s';
+      if (meter.textContent !== text) meter.textContent = text;
+      meter.classList.toggle('urgent', run.seconds <= 8 && run.seconds > 0 && !run.over);
+      $('timeBar').firstElementChild.style.transform = `scaleX(${Math.min(1,run.seconds/RUSH_SECONDS)})`;
+    }
+
+    function pauseRush() {
+      if (mode !== 'rush' || !run.started || run.over || blocked()) return;
+      tickClock(performance.now());
+      if (run.over) return;
+      clearInput();
+      $('pauseInfo').textContent = `剩余 ${run.seconds.toFixed(1)} 秒 · 本局 ${formatScore(run.score)} 分`;
+      $('pauseModal').classList.remove('hidden');
+      $('resumeRush').focus({ preventScroll: true });
+    }
+
+    function resumeRush() {
+      lastTime = run.clockAt = performance.now();
+      $('pauseModal').classList.add('hidden');
+    }
+
+    $('pauseBtn').onclick = pauseRush;
+    $('resumeRush').onclick = resumeRush;
+
+    function finishRush() {
+      if (run.over) return;
+      clearInput();
+      run.over = true;
+      if (bottle.state === 'celebrating') return;
+      showRoundOverModal();
+    }
+
+    function tickClock(now) {
+      if (mode !== 'rush' || !run.started || run.over) return;
+      const elapsed = Math.max(0, now - run.clockAt);
+      run.clockAt = Math.max(run.clockAt, now);
+      if (blocked()) return;
+      run.seconds = Math.max(0, run.seconds - elapsed / 1000);
+      updateClockHUD();
+      // A throw released before zero always finishes. A last-second pad can save the run.
+      if (!run.seconds && !['air','settling'].includes(bottle.state)) finishRush();
+    }
+
+    function completeThrow() {
+      if (run.over) {
+        showRoundOverModal();
+        return;
+      }
+      $('turnToast').classList.add('hidden');
+      if (mode === 'rush' && bottle.scored) pickTarget();
+      placeBottleReady();
+      updateHUD();
+      renderLeaderboard();
+    }
+
+    function gradeChallenge(stuck, turns, onPad, points, tags, reason) {
+      run.attempts++;
+      if (mode === 'trail') run.lastTurns = turns;
+      if (stuck) {
+        run.sticks++;
+        if (onPad) run.hits++;
+      }
+      bottle.scored = stuck;
+      const mission = level();
+      let headline = stuck ? `${turns} 圈  +${formatScore(points)}` : (reason || '没站稳');
+      let detail = stuck ? tags.join(' · ') : '试着在瓶身竖直时再点一次';
+      if (mode === 'trail') {
+        const missing = [];
+        if (mission.turns && turns < mission.turns) missing.push(`还需转满 ${mission.turns} 圈`);
+        if (mission.star && !bottle.star) missing.push('还没摘到星');
+        if (mission.pad && !onPad) missing.push('还没落在杯垫上');
+        if (stuck && missing.length) {
+          headline = '立住了，再试一次';
+          detail = missing.join(' · ');
+        } else if (stuck) {
+          run.earned = run.attempts === 1 ? 3 : run.attempts <= 3 ? 2 : 1;
+          progress.stars[run.level] = Math.max(progress.stars[run.level], run.earned);
+          run.over = true;
+          headline = `${mission.name} · 过关！`;
+          detail = starsText(run.earned);
+          saveRecords();
+          spawnConfetti(bottle.x, world.tableY - 90, 42);
+        }
+      } else if (mode === 'rush') {
+        if (stuck && onPad && run.bonuses < MAX_BONUSES) {
+          run.seconds += 3;
+          run.bonuses++;
+          headline += '   +3 秒';
+        }
+        if (run.score > progress.rushBest) {
+          progress.rushBest = run.score;
+          run.rushRecord = true;
+          saveRecords();
+        }
+        run.history.unshift({ points, turns, onPad: stuck && onPad });
+        if (run.seconds <= 0) run.over = true;
+      }
+      showThrowResult(headline, detail);
+      bottle.resetTimer = mode === 'rush' ? .58 : .95;
+      updateHUD();
+      renderLeaderboard();
+    }
+
+    function showThrowResult(headline, detail, clutch = false, life = null) {
+      const toast = $('turnToast');
+      toast.classList.toggle('clutch-win', clutch);
+      toast.classList.toggle('life-win', !!life);
+      toast.classList.toggle('rebirth', !!life?.rebirth);
+      toast.replaceChildren(headline);
+      if (life) {
+        const title = document.createElement('strong');
+        title.className = 'life-title';
+        title.textContent = life.rebirth ? '🔥 绝境重生  ♥ +1' : '♥ 高分续命 +1';
+        toast.prepend(title);
+      }
+      const sub = document.createElement('small');
+      sub.textContent = detail;
+      toast.append(sub);
+      toast.classList.remove('hidden');
+    }
+
+    function awardClassicHeart(points) {
+      const rebirth = run.hearts === 1;
+      const threshold = rebirth ? REBIRTH_THRESHOLD : HEART_THRESHOLD;
+      if (mode !== 'classic' || run.over || run.hearts < 1 || run.hearts >= MAX_HEARTS ||
+          points <= threshold) return null;
+      // Apply the gain now, even if the player skips the celebration.
+      run.hearts++;
+      run.heartsEarned++;
+      if (rebirth) run.rebirths++;
+      fx.life = { age:0, rebirth, slot:run.hearts - 1, arrived:reducedMotion.matches };
+      return fx.life;
+    }
+
+    const BOARD_LABELS = { total:'总分榜', single:'单次最高分榜', spin:'圈数榜', streak:'最长连立榜' };
+    function celebrateFirst(improved, data, submitted = null) {
+      if (mode !== 'classic' || run.over) return;
+      // The server returns each board in its final order, including tie breaks.
+      for (const key of Object.keys(BOARD_LABELS)) {
+        const top = data[key + 'Board']?.[0];
+        if (!improved[key] || top?.playerId !== records.playerId) continue;
+        if (submitted) {
+          if (key === 'total' && top.score !== submitted.score) continue;
+          if (key === 'single' && (top.score !== submitted.bestThrow?.score || top.flips !== submitted.bestThrow.flips)) continue;
+          if (key === 'spin' && (top.flips !== submitted.singleFlips || top.singleScore !== submitted.singleScore)) continue;
+          if (key === 'streak' && (top.streak !== submitted.streak || top.score !== submitted.score)) continue;
+        }
+        if (!run.pendingBoards.includes(key)) run.pendingBoards.push(key);
+      }
+      if (bottle.state === 'air' || bottle.state === 'settling') return;
+      showPendingFirst();
+    }
+
+    function showPendingFirst() {
+      if (!run.pendingBoards.length || run.over) return;
+      const boards = [...new Set([...(fx.podium?.boards || []), ...run.pendingBoards])];
+      run.pendingBoards.length = 0;
+      fx.podium = { age:0, boards };
+      $('podiumBoards').textContent = (isHosted ? '' : '本地 · ') + boards.map(k => BOARD_LABELS[k]).join(' · ');
+      $('podium').classList.remove('hidden');
+      $('resultStack').classList.add('with-podium');
+      if (bottle.state === 'celebrating') bottle.resetTimer = Math.max(2.1, bottle.resetTimer);
+    }
+
+    function recordClassic(turns, points, cap, clutch) {
+      run.bestThrowScore = Math.max(run.bestThrowScore, points);
+      const best = run.score > records.bestTotalScore;
+      const newStreak = run.maxStreak > records.bestStreak;
+      const previousLeader = cloud.online ? cloud.streakBoard[0] : getActiveStreakBoard()[0];
+      const winsTie = best && previousLeader && previousLeader.playerId !== records.playerId &&
+        previousLeader.streak === records.bestStreak && run.score >= previousLeader.score;
+      if (best) {
+        records.bestTotalScore = run.score;
+        records.bestRunFlips = Math.max(records.bestRunFlips, run.maxFlipsInRun);
+      }
+      records.bestStreak = Math.max(records.bestStreak || 0, run.maxStreak);
+      if (newStreak) records.streakPending = true;
+      const spin = turns > records.bestSingleFlips || (turns === records.bestSingleFlips && points > records.bestSingleScore);
+      const note = `${turns}圈${cap ? '倒立' : '正立'}${clutch ? '·绝杀' : ''}`;
+      if (spin) {
+        records.bestSingleFlips = turns;
+        records.bestSingleScore = points;
+        records.bestSingleNote = note;
+      }
+      const high = rememberThrow(points, turns, note);
+      if (high) records.throwPending = true;
+      saveRecords();
+      if (best || spin || high || newStreak) {
+        const improved = { total:best, single:high, spin, streak:newStreak || winsTie };
+        if (isHosted) syncScoreToCloud(false, !best && !spin, improved);
+        else celebrateFirst(improved, {
+          totalBoard:getActiveTotalBoard(), singleBoard:getActiveSingleBoard(), spinBoard:getActiveSpinBoard(),
+          streakBoard:getActiveStreakBoard()
+        });
+      }
+      return high ? '单投新高' : best ? '总分新高' : '';
+    }
+
+
+    function updateWorldLayout() {
+      const rect = canvas.getBoundingClientRect();
+      const resized = Math.abs(rect.width - view.w) > 1 || Math.abs(rect.height - view.h) > 1;
+      view.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      view.w = Math.max(280, rect.width);
+      view.h = Math.max(120, rect.height);
+      canvas.width = Math.round(view.w * view.dpr);
+      canvas.height = Math.round(view.h * view.dpr);
+
+      const oldScale = world.horizScale, oldTable = world.tableY, oldLaunch = world.launchX;
+      world.isPortrait = view.h > view.w * 1.02;
+
+      if (world.isPortrait) {
+        // Tall Portrait Mobile World: fills phone screen edge-to-edge!
+        world.w = 430;
+        world.h = Math.max(540, Math.min(840, Math.round(430 * (view.h / view.w))));
+        world.tableY = world.h - 122;
+        world.deskLeft = 18;
+        world.deskRight = world.w - 18;
+        world.launchX = 104;
+        world.coasterMin = 212;
+        world.coasterMax = 352;
+        world.horizScale = 0.56;
+      } else {
+        // Wide Landscape / Desktop World
+        world.w = 760;
+        world.h = 480;
+        world.tableY = 392;
+        world.deskLeft = 46;
+        world.deskRight = 714;
+        world.launchX = 185;
+        world.coasterMin = 350;
+        world.coasterMax = 605;
+        world.horizScale = 1.0;
+      }
+
+      view.scale = Math.min(view.w / world.w, view.h / world.h);
+      view.ox = (view.w - world.w * view.scale) * 0.5;
+      view.oy = (view.h - world.h * view.scale) * 0.5;
+      stageWrap.classList.toggle('short-stage', view.h < 520);
+      stageWrap.classList.toggle('wide-stage', view.w >= 495 && view.h < 410);
+      stageWrap.classList.toggle('tiny-stage', view.h < 210);
+      if (fx.life) fx.life.target = null;
+      if (fx.podium) fx.podium.center = null;
+
+      if (run.target != null) positionTarget();
+      if (bottle.state === 'ready') {
+        bottle.x = world.launchX;
+        bottle.y = world.tableY - getMassProps().comH;
+      } else {
+        const ratio = world.horizScale / oldScale;
+        bottle.x = world.launchX + (bottle.x-oldLaunch)*ratio;
+        bottle.vx *= ratio;
+        bottle.y += world.tableY-oldTable;
+        bottle.trail = [];
+      }
+      if (resized && input.dragging) clearInput();
+    }
+
+    function getMassProps() {
+      const v = currentVessel;
+      const mWater = fillLevel * 1.25;
+      const totalM = v.mShell + mWater;
+      const shellCom = v.H * 0.48;
+      const minW = v.H * Math.max(0.11, fillLevel * 0.40);
+      const maxW = v.H * (1 - Math.max(0.12, fillLevel * 0.35));
+      const waterCom = minW + bottle.waterPos * (maxW - minW);
+      const comH = (v.mShell * shellCom + mWater * waterCom) / totalM;
+
+      const iShell = v.mShell * (v.H * v.H * 0.09) + v.mShell * Math.pow(shellCom - comH, 2);
+      const iWater = mWater * (v.rBase * v.rBase * 0.35 + Math.pow(v.H * fillLevel * 0.22, 2)) + mWater * Math.pow(waterCom - comH, 2);
+      return { totalM, mWater, comH, I: iShell + iWater };
+    }
+
+    function getHullVertices(comH) {
+      const v = currentVessel;
+      const yBase = comH;
+      const yHip = comH - v.H * 0.68;
+      const yNeck = comH - v.H * 0.88;
+      const yCap = comH - v.H;
+      const local = [
+        [-v.rBase, yBase], [ v.rBase, yBase], [ v.rShoulder, yHip], [ v.rCap + 2, yNeck],
+        [ v.rCap, yCap], [-v.rCap, yCap], [-v.rCap - 2, yNeck], [-v.rShoulder, yHip]
+      ];
+      const c = Math.cos(bottle.angle);
+      const s = Math.sin(bottle.angle);
+      return local.map(([lx, ly]) => {
+        const rx = lx * c - ly * s;
+        const ry = lx * s + ly * c;
+        return { rx, ry, wx: bottle.x + rx, wy: bottle.y + ry };
+      });
+    }
+
+    function placeBottleReady() {
+      bottle.vx = 0; bottle.vy = 0; bottle.angle = 0; bottle.omega = 0;
+      bottle.waterPos = 0; bottle.waterVel = 0; bottle.surfaceTilt = 0; bottle.surfaceVel = 0;
+      bottle.state = 'ready'; bottle.airSpin = 0; bottle.announcedTurns = 0;
+      bottle.passedApex = false; bottle.firstImpactDone = false;
+      bottle.postImpactTimer = 0; bottle.stillTimer = 0; bottle.sideTimer = 0;
+      bottle.maxWobbleDeg = 0; bottle.trail = [];
+      bottle.braked = bottle.star = bottle.scored = false;
+      bottle.locked = '';
+      bottle.brakeAge = 0;
+      bottle.lateLock = false;
+      fx.clutchBurst = null;
+      clearRewards();
+      lockGear(false);
+      bottle.x = world.launchX;
+      bottle.y = world.tableY - getMassProps().comH;
+    }
+
+    new ResizeObserver(updateWorldLayout).observe(stageWrap);
+    updateWorldLayout();
+
+    // =========================================================================
+    // 4. PHYSICS STEPPER & SCORING
+    // =========================================================================
+    function launchBottle(vx, vyUp, omega) {
+      if (run.over || blocked() || bottle.state !== 'ready') return;
+      const now = performance.now();
+      tickClock(now);
+      if (run.over) return;
+      run.started = true;
+      run.clockAt = now;
+      placeBottleReady();
+      lockGear(true);
+      $('gameHud').classList.add('in-air');
+      bottle.state = 'air';
+      bottle.y -= 8;
+      bottle.vx = vx;
+      bottle.vy = -vyUp;
+      bottle.omega = omega;
+      bottle.surfaceVel = omega * 0.35;
+      if (mode === 'rush') updateModeHUD();
+      sfx.playThrow(Math.min(1, Math.abs(omega) / 28));
+    }
+
+    function getOrientationErrors() {
+      const twoPi = Math.PI * 2;
+      const norm = ((bottle.angle % twoPi) + twoPi) % twoPi;
+      const upDeg = Math.min(norm, twoPi - norm) * (180 / Math.PI);
+      const capDeg = Math.abs(norm - Math.PI) * (180 / Math.PI);
+      return { upDeg, capDeg };
+    }
+
+    function stepBottlePhysics(dt) {
+      if (bottle.state === 'finished') return;
+      if (level()?.moving && (bottle.state === 'ready' || bottle.state === 'air')) {
+        run.phase += dt * (run.level === 5 ? 1.65 : 1.34);
+        positionTarget();
+      }
+      const waveTarget = Math.max(-0.45, Math.min(0.45, -bottle.omega * 0.03 - bottle.vx * 0.0008));
+      bottle.surfaceVel += ((waveTarget - bottle.surfaceTilt) * 65 - bottle.surfaceVel * 5.5) * dt;
+      bottle.surfaceTilt += bottle.surfaceVel * dt;
+
+      if (bottle.state === 'ready') {
+        bottle.y = world.tableY - getMassProps().comH;
+        return;
+      }
+
+      if (bottle.state === 'celebrating') {
+        bottle.resetTimer -= dt;
+        if (bottle.resetTimer <= 0) {
+          completeThrow();
+        }
+        return;
+      }
+
+      const sweetSpot = Math.max(0, Math.sin(Math.pow(Math.min(1, fillLevel / 0.88), 0.75) * Math.PI));
+      const substeps = 8;
+      const h = dt / substeps;
+
+      for (let s = 0; s < substeps; s++) {
+        const p0 = getMassProps();
+        const L = p0.I * bottle.omega;
+
+        const gravAlong = (-GRAVITY * Math.cos(bottle.angle)) / currentVessel.H;
+        const centrif = (bottle.omega * bottle.omega) * (bottle.waterPos - 0.32) * 0.18;
+        bottle.waterVel += (gravAlong * 1.1 + centrif - bottle.waterVel * 9.0) * h;
+        bottle.waterPos += bottle.waterVel * h;
+        if (bottle.waterPos < 0) { bottle.waterPos = 0; bottle.waterVel *= -0.12; }
+        if (bottle.waterPos > 1) { bottle.waterPos = 1; bottle.waterVel *= -0.12; }
+
+        const p = getMassProps();
+        if (!bottle.firstImpactDone) bottle.omega = L / p.I;
+
+        bottle.vy += GRAVITY * h;
+        if (bottle.vy > -30) bottle.passedApex = true;
+
+        bottle.x += bottle.vx * h;
+        bottle.y += bottle.vy * h;
+        bottle.angle += bottle.omega * h;
+
+        if (!bottle.firstImpactDone) {
+          if (bottle.braked) bottle.brakeAge += h;
+          collectStar(p.comH);
+          bottle.airSpin += bottle.omega * h;
+          const fullTurns = Math.floor((Math.abs(bottle.airSpin) + 0.08) / (Math.PI * 2));
+          if (fullTurns > bottle.announcedTurns) {
+            bottle.announcedTurns = fullTurns;
+            sfx.playSpinTick(fullTurns);
+            addFloatText(
+              Math.min(world.w - 60, bottle.x + 34),
+              bottle.y - 24,
+              `${fullTurns} 圈${'!'.repeat(Math.min(4, fullTurns))}`,
+              fullTurns >= 4 ? '#f43f5e' : (fullTurns >= 2 ? '#f59e0b' : '#38bdf8'),
+              fullTurns >= 3
+            );
+          }
+        }
+
+        if (bottle.y > world.tableY + 170) {
+          resolveAttempt(false, '飞出桌面啦！');
+          return;
+        }
+
+        if (bottle.passedApex || bottle.firstImpactDone) {
+          const verts = getHullVertices(p.comH);
+          const contacts = verts.filter(v => v.wy >= world.tableY && v.wx >= world.deskLeft && v.wx <= world.deskRight && bottle.y < world.tableY + 35);
+
+          if (contacts.length > 0) {
+            const { upDeg, capDeg } = getOrientationErrors();
+
+            if (!bottle.firstImpactDone) {
+              // Count simulation time up to the first touch, without the settling interval.
+              // Interpolate the last substep so a frame boundary cannot cost a last-second save.
+              if (mode === 'classic' && bottle.locked === 'upright') {
+                const travel = bottle.vy * h + p.comH - p0.comH;
+                const overlap = bottle.y + p.comH - world.tableY;
+                if (travel > 0) bottle.brakeAge -= h * Math.max(0, Math.min(1, overlap / travel));
+              }
+              bottle.firstImpactDone = true;
+              bottle.state = 'settling';
+
+              const impactSpeed = Math.abs(bottle.vy);
+              sfx.playImpact(impactSpeed / 650, upDeg < 38 || capDeg < 18);
+              fx.shake = Math.min(6, impactSpeed / 220);
+              fx.ripples.push({ x: bottle.x, y: world.tableY, r: 10, alpha: 0.7 });
+              bottle.surfaceVel += (Math.random() > 0.5 ? 1 : -1) * 5.5;
+
+              if (upDeg < 34) {
+                bottle.waterPos *= (1 - 0.78 * sweetSpot);
+                bottle.omega *= (0.20 + (1 - sweetSpot) * 0.45);
+                bottle.vx *= 0.35;
+              } else if (capDeg < 16 && !currentVessel.isCan) {
+                bottle.waterPos = 1 - (1 - bottle.waterPos) * (1 - 0.70 * sweetSpot);
+                bottle.omega *= (0.18 + (1 - sweetSpot) * 0.45);
+                bottle.vx *= 0.30;
+              }
+            }
+
+            if (upDeg < 40) bottle.maxWobbleDeg = Math.max(bottle.maxWobbleDeg, upDeg);
+
+            let maxPen = 0;
+            for (const ct of contacts) if (ct.wy - world.tableY > maxPen) maxPen = ct.wy - world.tableY;
+            bottle.y -= maxPen;
+
+            const rest = 0.22 * (1 - sweetSpot * 0.78);
+            const mu = 0.68;
+
+            for (const ct of contacts) {
+              const vcy = bottle.vy + bottle.omega * ct.rx;
+              if (vcy > 0) {
+                if (vcy > 140) sfx.playImpact(vcy / 900, upDeg < 35);
+                const denom = (1 / p.totalM) + (ct.rx * ct.rx) / p.I;
+                const jn = ((1 + rest) * vcy) / (denom * contacts.length);
+                bottle.vy -= jn / p.totalM;
+                bottle.omega -= (ct.rx * jn) / p.I;
+
+                const vcx2 = bottle.vx - bottle.omega * ct.ry;
+                const denomT = (1 / p.totalM) + (ct.ry * ct.ry) / p.I;
+                let jt = -vcx2 / (denomT * contacts.length);
+                jt = Math.max(-mu * jn, Math.min(mu * jn, jt));
+                bottle.vx += jt / p.totalM;
+                bottle.omega -= (ct.ry * jt) / p.I;
+              }
+            }
+
+            bottle.omega *= (1 - (1.8 + sweetSpot * 6.5) * h);
+            bottle.vx *= (1 - 4.2 * h);
+          }
+        }
+      }
+
+      if (bottle.state === 'air') {
+        bottle.trail.push({ x: bottle.x, y: bottle.y, angle: bottle.angle, alpha: 0.35 });
+        if (bottle.trail.length > 9) bottle.trail.shift();
+      }
+      for (const tr of bottle.trail) tr.alpha *= 0.88;
+
+      if (bottle.state === 'settling') {
+        bottle.postImpactTimer += dt;
+        const { upDeg, capDeg } = getOrientationErrors();
+        const linSpd = Math.hypot(bottle.vx, bottle.vy);
+        const angSpd = Math.abs(bottle.omega);
+
+        if ((upDeg < 4.5 || capDeg < 4.5) && angSpd < 0.32 && linSpd < 22) {
+          bottle.stillTimer += dt;
+          if (bottle.stillTimer >= 0.25) {
+            resolveAttempt(true, '', capDeg < 4.5);
+            return;
+          }
+        } else {
+          bottle.stillTimer = 0;
+        }
+
+        if (upDeg > 66 && capDeg > 66 && angSpd < 2.2) {
+          bottle.sideTimer += dt;
+          if (bottle.sideTimer >= 0.23) {
+            resolveAttempt(false, '啪嗒！倒了');
+            return;
+          }
+        } else {
+          bottle.sideTimer = 0;
+        }
+
+        if (bottle.postImpactTimer >= 2.5) {
+          if (upDeg < 9) resolveAttempt(true, '', false);
+          else if (capDeg < 8) resolveAttempt(true, '', true);
+          else resolveAttempt(false, '没站稳！');
+        }
+      }
+    }
+
+    function calcRotationBaseScore(flips) {
+      const n = Math.max(1, Math.floor(flips));
+      const table = [0, 100, 300, 800, 1800, 3600, 6000];
+      if (n < table.length) return table[n];
+      return 6000 + (n - 6) * 3000;
+    }
+
+    function resolveAttempt(success, failReason = '', isCapStand = false) {
+      if (bottle.state === 'celebrating' || bottle.state === 'finished') return;
+      fx.slowMo = 1;
+      bottle.state = 'celebrating';
+      $('gameHud').classList.remove('in-air');
+      const rawTurns = Math.abs(bottle.airSpin) / (2 * Math.PI);
+      const short = success ? !isCapStand && rawTurns < .62
+        : !bottle.braked && rawTurns < .45 && bottle.y <= world.tableY + 40;
+      const stuck = success && !short;
+      const turns = isCapStand ? Math.max(.5, Math.round(rawTurns * 2)/2) : Math.round(rawTurns);
+      const onPad = Math.abs(bottle.x - run.coasterX) <= run.coasterHalfW;
+      const tags = [];
+      const perfect = mode === 'classic' && bottle.locked === 'upright' && stuck && !isCapStand;
+      const clutch = perfect && bottle.firstImpactDone && bottle.brakeAge <= CLUTCH_SECONDS + 1e-9;
+      let points = 0;
+      if (short) failReason = '翻转不足，再用力一点';
+      if (success) {
+        bottle.angle = Math.round(bottle.angle / Math.PI) * Math.PI;
+        bottle.omega = bottle.vx = bottle.vy = 0;
+        const com = getMassProps().comH;
+        bottle.y = world.tableY - (isCapStand ? currentVessel.H - com : com);
+      }
+      if (stuck) {
+        const flips = Math.max(1, Math.ceil(turns));
+        let pts = calcRotationBaseScore(flips) * currentVessel.mult;
+        if (currentVessel.mult > 1) tags.push(`${currentVessel.name}×${currentVessel.mult}`);
+        if (mode === 'classic') {
+          if (!bottle.braked) { pts *= 1.5; tags.push('自然×1.5'); }
+          else if (perfect) { pts *= 1.2; tags.push('完美×1.2'); }
+          else if (!isCapStand) tags.push('普通×1.0');
+          if (clutch) {
+            pts *= 1.5;
+            tags.push('绝杀+50%');
+            run.clutches++;
+          }
+        }
+        // A gold lock uses the original cap-stand reward exactly once.
+        if (isCapStand) { pts *= 3; tags.push('倒立×3'); }
+        if (onPad) { pts *= 1.5; tags.push('杯垫×1.5'); }
+        if (bottle.maxWobbleDeg >= 16) { pts *= 1.4; tags.push('极限+40%'); }
+        else if (bottle.maxWobbleDeg <= 3.8) { pts *= 1.3; tags.push('秒稳+30%'); }
+        run.streak++;
+        run.maxStreak = Math.max(run.streak, run.maxStreak);
+        if (run.streak > 1) {
+          pts *= Math.min(3.5, 1 + (run.streak - 1)*.3);
+          tags.push(`${run.streak} 连立`);
+        }
+        points = Math.round(pts);
+        run.score += points;
+        run.maxFlipsInRun = Math.max(run.maxFlipsInRun, turns);
+        sfx.playStickFanfare(flips, isCapStand);
+        spawnConfetti(bottle.x, world.tableY - 60, clutch ? 56 : isCapStand || turns >= 3 ? 40 : 20);
+        if (clutch) fx.clutchBurst = { x:bottle.x, y:world.tableY-55, age:0 };
+      } else if (!short || mode !== 'classic') {
+        run.streak = 0;
+        sfx.playFail();
+      }
+
+      if (mode !== 'classic') {
+        gradeChallenge(stuck, turns, onPad, points, tags, failReason);
+        return;
+      }
+      const x = Math.max(132, Math.min(world.w - 132, bottle.x));
+      if (short) {
+        addFloatText(world.w/2, world.tableY - 100, '翻转不足，不扣心 · 再用力一点', '#fbbf24', true);
+      } else if (stuck) {
+        const life = awardClassicHeart(points);
+        if (!life && run.hearts === MAX_HEARTS && points > HEART_THRESHOLD) tags.push('生命已满');
+        const newRecord = recordClassic(turns, points, isCapStand, clutch);
+        const style = clutch ? '极限绝杀' : isCapStand ? '瓶盖倒立' : perfect ? '完美刹车'
+          : bottle.braked ? '刹车立住' : '自然立住';
+        const headline = `${style} · ${turns} 圈  +${formatScore(points)}${newRecord ? '  ' + newRecord : ''}`;
+        showThrowResult(headline, tags.join(' · '), clutch, life);
+        pickTarget();
+      } else {
+        run.hearts = Math.max(0, run.hearts - 1);
+        if (bottle.braked) {
+          showThrowResult('没站稳，扣一颗心', bottle.locked ? '锁转后也要稳稳落在桌上' : '等白点进入绿区再刹车');
+        } else {
+          addFloatText(x, Math.min(world.tableY - 70, bottle.y - 50), `💔 ${failReason}  约${Math.max(1,turns)}圈`, '#ff7185', true);
+        }
+        if (!run.hearts) {
+          run.over = true;
+          if (run.score > 0) syncScoreToCloud(false);
+        }
+      }
+      showPendingFirst();
+      bottle.resetTimer = fx.life || fx.podium ? 2.3 : clutch ? 1.8 : stuck ? 1.45 : bottle.braked ? 1.1 : .82;
+      updateHUD();
+      renderLeaderboard();
+    }
+
+
+    // =========================================================================
+    // 5. UPWARD SWIPE TO THROW BOTTLE (手机向上滑扔水瓶手势) + KEYBOARD SPACE
+    // =========================================================================
+    function computeUpSwipeLaunch(dx, upDist, flickSpeed = 0) {
+      const maxDist = world.isPortrait ? 235 : 250;
+      const distNorm = Math.min(1, Math.max(0, upDist) / maxDist);
+      const speedNorm = Math.min(1, Math.max(0, flickSpeed) / 2200);
+      const powerNorm = Math.min(1, distNorm * 0.72 + speedNorm * 0.48);
+
+      // Swipe straight up -> lands near center; swipe up-right -> aims further right toward coaster!
+      const vxBase = 110 + dx * 0.95 + powerNorm * 35;
+      const vx = Math.max(-25, Math.min(315, vxBase)) * world.horizScale;
+      const vyUp = 465 + powerNorm * 715;
+
+      // Spin speed: higher/faster upward swipe + slight wrist curve = 1 to 7 rotations!
+      const curveBonus = Math.min(1, Math.abs(dx) / (world.isPortrait ? 115 : 145)) * 3.4;
+      const omega = 7.0 + powerNorm * 14.4 + speedNorm * 5.4 + curveBonus;
+
+      const airTime = (2 * vyUp) / GRAVITY;
+      const estTurns = (omega * airTime) / (Math.PI * 2);
+      return { vx, vyUp, omega, powerNorm, estTurns };
+    }
+
+    function getCurrentFlickSpeed(now) {
+      // Decay recent flick speed smoothly if user pauses thumb before releasing
+      const idleMs = Math.max(0, now - input.lastMoveTime);
+      const decay = Math.exp(-idleMs / 170);
+      return input.recentFlickSpeed * decay;
+    }
+
+    function clientToWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      return {
+        x: (px - view.ox) / view.scale,
+        y: (py - view.oy) / view.scale
+      };
+    }
+
+    function keyboardLaunch() {
+      const p = input.spaceCharge;
+      const vyUp = 490 + p * 700;
+      const omega = 8.6 + p * 23.5;
+      const vx = Math.max(-25, Math.min(315,115 + p*125 + input.aim)) * world.horizScale;
+      return {vx, vyUp, omega, estTurns: omega*vyUp/(GRAVITY*Math.PI)};
+    }
+
+    function prepareInput() {
+      if (mode === 'duel' || blocked() || run.over) return false;
+      sfx.init();
+      if (bottle.state === 'air') { brake(); return false; }
+      if (bottle.state === 'celebrating') completeThrow();
+      return bottle.state === 'ready';
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button !== 0 || input.spaceCharging || !prepareInput()) return;
+      input.pointer = e.pointerId;
+      canvas.setPointerCapture(e.pointerId);
+      const pt = clientToWorld(e.clientX, e.clientY);
+      const now = performance.now();
+      input.dragging = true;
+      input.startX = pt.x;
+      input.startY = pt.y;
+      input.curX = pt.x;
+      input.curY = pt.y;
+      input.recentFlickSpeed = 0;
+      input.lastMoveTime = now;
+      input.history = [{ x: pt.x, y: pt.y, t: now }];
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!input.dragging || input.pointer !== e.pointerId) return;
+      const pt = clientToWorld(e.clientX, e.clientY);
+      const now = performance.now();
+      input.curX = pt.x;
+      input.curY = pt.y;
+      input.lastMoveTime = now;
+      input.history.push({ x: pt.x, y: pt.y, t: now });
+      while (input.history.length > 8 && now - input.history[0].t > 95) {
+        input.history.shift();
+      }
+      const first = input.history[0];
+      const dtSec = Math.max(0.016, (now - first.t) / 1000);
+      const upVel = Math.max(0, (first.y - pt.y) / dtSec);
+      input.recentFlickSpeed = upVel;
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!input.dragging || input.pointer !== e.pointerId) return;
+      if (sfx.enabled && !sfx.isReady()) sfx.unlockSync(false);
+      input.pointer = null;
+      input.dragging = false;
+      if (bottle.state !== 'ready') return;
+
+      const dx = input.curX - input.startX;
+      const upDist = input.startY - input.curY; // Positive when swiping UPWARD!
+
+      if (upDist > 16) {
+        const flickSpeed = getCurrentFlickSpeed(performance.now());
+        const cfg = computeUpSwipeLaunch(dx, upDist, flickSpeed);
+        launchBottle(cfg.vx, cfg.vyUp, cfg.omega);
+      } else {
+        // Gentle feedback if user tapped or swiped downward instead of upward
+        bottle.angle = 0;
+      }
+    });
+
+    window.addEventListener('pointercancel', clearInput);
+    window.addEventListener('blur', clearInput);
+    document.addEventListener('visibilitychange', () => {
+      clearInput();
+      lastTime = run.clockAt = performance.now();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyP' && !e.repeat && !e.target.matches?.('input') && mode === 'rush') {
+        if (!$('pauseModal').classList.contains('hidden')) resumeRush();
+        else pauseRush();
+        return;
+      }
+      if (e.code === 'Escape') {
+        if ($('leaderPanel').classList.contains('open')) toggleSheet(false);
+        else if (!$('brakeHelp').classList.contains('hidden')) $('closeBrakeHelp').click();
+        else if (!$('pauseModal').classList.contains('hidden')) resumeRush();
+        else if (!$('switchModal').classList.contains('hidden')) $('switchModal').classList.add('hidden');
+        else if (!$('qrModal').classList.contains('hidden')) $('qrModal').classList.add('hidden');
+        else if (!$('welcomeModal').classList.contains('hidden')) $('welcomeModal').classList.add('hidden');
+        else if (mode === 'duel') race.escape();
+        else clearInput();
+        return;
+      }
+      if (mode === 'duel') {
+        if (e.target.matches?.('input') || blocked()) return;
+        if (e.code==='KeyP' && !e.repeat) race.escape();
+        else race.key(e,true);
+        return;
+      }
+      if (input.spaceCharging && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+        e.preventDefault();
+        input[e.code === 'ArrowLeft' ? 'aimLeft' : 'aimRight'] = true;
+        return;
+      }
+      if (e.code !== 'Space' || e.target.matches?.('input[type="text"]') || blocked()) return;
+      e.preventDefault();
+      if (e.repeat || input.dragging || !prepareInput()) return;
+      input.spaceCharging = true;
+      input.aim = 0;
+      input.spaceCharge = 0.08;
+      input.spaceDir = 1;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (mode === 'duel') {race.key(e,false);return}
+      if (e.code === 'ArrowLeft') input.aimLeft = false;
+      if (e.code === 'ArrowRight') input.aimRight = false;
+      if (e.code === 'Space' && input.spaceCharging) {
+        e.preventDefault();
+        input.spaceCharging = false;
+        if (bottle.state === 'ready') {
+          const cfg = keyboardLaunch();
+          launchBottle(cfg.vx, cfg.vyUp, cfg.omega);
+        }
+      }
+    });
+
+    // =========================================================================
+    // 6. CANVAS RENDERING (Portrait & Landscape Adaptive)
+    // =========================================================================
+    function addFloatText(x, y, text, color = '#10b981', big = false) {
+      fx.floatTexts.push({ x, y, text, color, big, life: big ? 1.5 : 1.15, maxLife: big ? 1.5 : 1.15 });
+    }
+
+    function spawnConfetti(x, y, count = 24) {
+      const colors = ['#f43f5e', '#f59e0b', '#10b981', '#38bdf8', '#a855f7', '#facc15'];
+      for (let i = 0; i < count; i++) {
+        const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+        const spd = 160 + Math.random() * 320;
+        fx.confetti.push({
+          x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+          rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length], w: 5 + Math.random() * 5, h: 3 + Math.random() * 4,
+          life: 1.1 + Math.random() * 0.5
+        });
+      }
+    }
+
+    function updateFX(dt) {
+      fx.shake = Math.max(0, fx.shake - dt * 22);
+      updateRewards(dt);
+      if (fx.clutchBurst && (fx.clutchBurst.age += dt) >= .7) fx.clutchBurst = null;
+
+      if (input.spaceCharging) {
+        const steer = Number(input.aimRight) - Number(input.aimLeft);
+        input.aim = Math.min(160, Math.max(-140, input.aim + steer*dt*210));
+        input.spaceCharge += dt * 0.92 * input.spaceDir;
+        if (input.spaceCharge >= 1) { input.spaceCharge = 1; input.spaceDir = -1; }
+        if (input.spaceCharge <= 0.06) { input.spaceCharge = 0.06; input.spaceDir = 1; }
+      }
+
+      const clearanceAboveTop = Math.max(0, 65 - (bottle.y - currentVessel.H));
+      const targetZoom = bottle.state === 'air'
+        ? Math.max(0.54, Math.min(1.0, world.h / (world.h + clearanceAboveTop * 1.15)))
+        : 1.0;
+      fx.camZoom += (targetZoom - fx.camZoom) * Math.min(1, dt * 8);
+
+      const rawTurns = Math.abs(bottle.airSpin) / (Math.PI * 2);
+      const { upDeg, capDeg } = getOrientationErrors();
+      const nearTable = bottle.state === 'air' && bottle.passedApex && (world.tableY - bottle.y) < 115 && (world.tableY - bottle.y) > 25;
+      if (clutchWindow() || (bottle.state === 'air' && bottle.lateLock)) {
+        fx.slowMo = .48;
+      } else if (nearTable && rawTurns >= 2.65 && (upDeg < 38 || capDeg < 20)) {
+        fx.slowMo = 0.48;
+      } else if (mode !== 'classic' && bottle.state === 'air' && !bottle.braked && bottle.passedApex) {
+        fx.slowMo = .7;
+      } else {
+        fx.slowMo += (1.0 - fx.slowMo) * Math.min(1, dt * 10);
+      }
+
+      for (let i = fx.confetti.length - 1; i >= 0; i--) {
+        const c = fx.confetti[i];
+        c.vy += 680 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vrot * dt; c.life -= dt;
+        if (c.life <= 0) fx.confetti.splice(i, 1);
+      }
+      for (let i = fx.ripples.length - 1; i >= 0; i--) {
+        const rp = fx.ripples[i];
+        rp.r += dt * 130; rp.alpha -= dt * 1.8;
+        if (rp.alpha <= 0) fx.ripples.splice(i, 1);
+      }
+      for (let i = fx.floatTexts.length - 1; i >= 0; i--) {
+        const ft = fx.floatTexts[i];
+        ft.y -= dt * 34; ft.life -= dt;
+        if (ft.life <= 0) fx.floatTexts.splice(i, 1);
+      }
+    }
+
+    function drawRoundRect(c, x, y, w, h, r) {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      c.beginPath();
+      c.moveTo(x + rr, y);
+      c.arcTo(x + w, y, x + w, y + h, rr);
+      c.arcTo(x + w, y + h, x, y + h, rr);
+      c.arcTo(x, y + h, x, y, rr);
+      c.arcTo(x, y, x + w, y, rr);
+      c.closePath();
+    }
+
+    function buildBottleContourPath(c, v, comH, inset = 0) {
+      const yBase = comH - inset;
+      const yWaistLow = comH - v.H * 0.34;
+      const yWaistHigh = comH - v.H * 0.52;
+      const yShoulder = comH - v.H * 0.72;
+      const yNeck = comH - v.H * 0.87;
+      const yCap = comH - v.H + inset;
+
+      const rb = Math.max(4, v.rBase - inset);
+      const rw = Math.max(4, v.rWaist - inset);
+      const rs = Math.max(4, v.rShoulder - inset);
+      const rn = Math.max(4, (v.isCan ? v.rCap : v.rCap + 1.5) - inset);
+
+      c.beginPath();
+      c.moveTo(-rb + 4, yBase);
+      c.lineTo(rb - 4, yBase);
+      c.quadraticCurveTo(rb, yBase, rb, yBase - 5);
+      c.lineTo(rw, yWaistLow);
+      c.lineTo(rw, yWaistHigh);
+      c.quadraticCurveTo(rs, yShoulder, rn, yNeck);
+      c.lineTo(rn, yCap);
+      c.lineTo(-rn, yCap);
+      c.lineTo(-rn, yNeck);
+      c.quadraticCurveTo(-rs, yShoulder, -rw, yWaistHigh);
+      c.lineTo(-rw, yWaistLow);
+      c.lineTo(-rb, yBase - 5);
+      c.quadraticCurveTo(-rb, yBase, -rb + 4, yBase);
+      c.closePath();
+    }
+
+    function drawBottleAt(x, y, angle, alpha = 1, drawWater = true) {
+      const v = currentVessel;
+      const { comH } = getMassProps();
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      buildBottleContourPath(ctx, v, comH, 0);
+      if (v.isFlask) ctx.fillStyle = isLightTheme ? '#e2e8f0' : '#334155';
+      else if (v.isCan) ctx.fillStyle = isLightTheme ? '#fee2e2' : '#451a1a';
+      else ctx.fillStyle = isLightTheme ? 'rgba(224, 242, 254, 0.75)' : 'rgba(148, 163, 184, 0.24)';
+      ctx.fill();
+
+      if (drawWater) {
+        ctx.save();
+        buildBottleContourPath(ctx, v, comH, 2.2);
+        ctx.clip();
+
+        const yBase = comH - 2;
+        const yCap = comH - v.H + 14;
+        const bodyH = yBase - yCap;
+        const liquidDepth = bodyH * fillLevel;
+        const minCenterY = yBase - liquidDepth * 0.5;
+        const maxCenterY = yCap + liquidDepth * 0.5;
+        const lcY = minCenterY + bottle.waterPos * (maxCenterY - minCenterY);
+
+        ctx.translate(0, lcY);
+        const spinLock = Math.min(0.85, Math.abs(bottle.omega) / 24);
+        const worldLevelAngle = -angle * (1 - spinLock) + bottle.surfaceTilt;
+        ctx.rotate(worldLevelAngle);
+
+        ctx.fillStyle = v.liquidColor;
+        ctx.fillRect(-v.H, -liquidDepth * 0.48, v.H * 2, v.H * 1.6);
+
+        ctx.strokeStyle = v.liquidTop;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-v.H * 0.6, -liquidDepth * 0.48);
+        ctx.quadraticCurveTo(0, -liquidDepth * 0.48 + Math.sin(performance.now() * 0.015) * 3, v.H * 0.6, -liquidDepth * 0.48);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (drawWater) {
+        ctx.save();
+        buildBottleContourPath(ctx,v,comH,1);
+        ctx.clip();
+        const glass = ctx.createLinearGradient(-v.rBase,0,v.rBase,0);
+        glass.addColorStop(0,'#ffffff22');
+        glass.addColorStop(.16,'#ffffff70');
+        glass.addColorStop(.33,'#ffffff0c');
+        glass.addColorStop(.75,'#0528601a');
+        glass.addColorStop(.9,'#0d235453');
+        glass.addColorStop(1,'#ffffff55');
+        ctx.fillStyle = glass;
+        ctx.fillRect(-v.rBase-2,comH-v.H,v.rBase*2+4,v.H);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#ffffff55';
+        for (let k of [.075,.12,.165,.64,.675]) {
+          const y = comH-v.H*k;
+          ctx.beginPath();
+          ctx.moveTo(-v.rBase,y);
+          ctx.quadraticCurveTo(0,y+3,v.rBase,y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      const yLabelTop = comH - v.H * 0.54;
+      const labelH = v.H * 0.21;
+      const label = ctx.createLinearGradient(-v.rWaist,0,v.rWaist,0);
+      label.addColorStop(0,v.capColor);
+      label.addColorStop(.3,v.labelColor);
+      label.addColorStop(.67,v.labelColor);
+      label.addColorStop(1,v.capColor);
+      ctx.fillStyle = label;
+      ctx.globalAlpha = alpha;
+      ctx.fillRect(-v.rWaist + 1, yLabelTop, (v.rWaist - 1) * 2, labelH);
+      ctx.fillStyle = '#ffffffa6';
+      ctx.fillRect(-v.rWaist+1, yLabelTop+1, (v.rWaist-1)*2, 1);
+      ctx.fillRect(-v.rWaist+1, yLabelTop+labelH-2, (v.rWaist-1)*2, 1);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 10px ui-monospace, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(v.labelText, 0, yLabelTop + labelH * 0.5);
+      ctx.globalAlpha = alpha;
+
+      const yCapTop = comH - v.H;
+      const capH = v.isCan ? 6 : 14;
+      ctx.fillStyle = v.capColor;
+      drawRoundRect(ctx, -v.rCap, yCapTop, v.rCap * 2, capH, 3);
+      ctx.fill();
+
+      if (drawWater) {
+        ctx.fillStyle = '#ffffff57';
+        for (let dx= -v.rCap + 3; dx < v.rCap-1; dx += 3) {
+          ctx.fillRect(dx,yCapTop+2,1,capH-4);
+        }
+        ctx.fillStyle = '#ffffff8c';
+        ctx.fillRect(-v.rCap+1,yCapTop+capH+1,2*v.rCap-2,1.5);
+      }
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-v.rWaist * 0.52, comH - v.H * 0.76);
+      ctx.lineTo(-v.rWaist * 0.52, yLabelTop-6);
+      ctx.stroke();
+
+      buildBottleContourPath(ctx, v, comH, 0);
+      ctx.strokeStyle = isLightTheme ? '#4e6886' : '#d1efff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Cache a layered rooftop skyline at canvas resolution, outside the physics camera.
+    const skyline = document.createElement('canvas');
+    let skyKey = '';
+    const skyColors = {
+      classic: ['#091833','#244895','#df8b98','#ffe9ad','#4971aa','#293b77','#13264e','#081831'],
+      trail: ['#141336','#572d8a','#f58c9e','#fff1c5','#8a5d9c','#513678','#2b225d','#140f34'],
+      rush: ['#2d1b48','#a34870','#ffad63','#fff1bd','#c76560','#783750','#3a2044','#20152f'],
+      duel: ['#062239','#08697e','#fac78b','#ffffd5','#4c9c9e','#235569','#0f374f','#081e34'],
+      light: ['#83cefc','#bfe9ff','#fff1d8','#fffce5','#9bc6dd','#82a9c7','#5a81a3','#abc7de']
+    };
+
+    function paintSky() {
+      const {w,h} = view;
+      const key = [mode,isLightTheme,canvas.width,canvas.height,world.tableY].join(':');
+      if (skyKey === key) return;
+      skyKey = key;
+      skyline.width = canvas.width;
+      skyline.height = canvas.height;
+      const g = skyline.getContext('2d'), colors = skyColors[isLightTheme?'light':mode];
+      g.scale(view.dpr,view.dpr);
+      const horizon = view.oy + world.tableY * view.scale;
+      const grad = g.createLinearGradient(0,0,0,horizon);
+      grad.addColorStop(0,colors[0]); grad.addColorStop(.54,colors[1]); grad.addColorStop(.9,colors[2]); grad.addColorStop(1,colors[4]);
+      g.fillStyle = grad;
+      g.fillRect(0,0,w,h);
+      let seed = 137;
+      const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const unit = Math.min(w,h)/480;
+      const mx = w * .775, my = horizon * (mode === 'rush' ? .57 : .345), r = unit * (mode === 'rush' ? 46 : 32);
+      const halo = g.createRadialGradient(mx,my,r*.92,mx,my,r*4.5);
+      halo.addColorStop(0,'#ffdd994d'); halo.addColorStop(1,'#ffefb800');
+      g.fillStyle = halo; g.fillRect(0,0,w,h);
+      g.fillStyle = colors[3];
+      g.beginPath(); g.arc(mx,my,r,0,Math.PI*2); g.fill();
+      if (!isLightTheme && mode !== 'rush') {
+        g.fillStyle = '#f7c98f60';
+        for (let i=0; i<9; i++) {
+          const a = random()*Math.PI*2, d = random()*r*.77;
+          g.beginPath(); g.arc(mx+Math.cos(a)*d,my+Math.sin(a)*d,(.04+random()*.11)*r,0,Math.PI*2); g.fill();
+        }
+      }
+      if (!isLightTheme) {
+        for (let i=0; i<110; i++) {
+          const x = random()*w, y = random()*horizon*.68, rad = .4+random()*1.1;
+          if (Math.hypot(x-mx,y-my) < r+4) continue;
+          g.fillStyle = `rgba(246,249,255,${random()*.64+.16})`;
+          g.beginPath(); g.arc(x,y,rad,0,Math.PI*2); g.fill();
+          if (i%12 === 0) {
+            g.fillRect(x-.45, y-3*rad, .9, 6*rad); g.fillRect(x-2.5*rad, y-.45, 5*rad, .9);
+          }
+        }
+      }
+      // Bands of thin, backlit clouds.
+      for (let i=0; i<15; i++) {
+        let x = random() * w, y = (.34 + random()*.38)*horizon, span = (38+random()*96)*unit;
+        if (!i) { x = mx + r*.55; y = my + r*.63; span = r*2.4; }
+        g.fillStyle = isLightTheme ? '#ffffff77' : i%2 ? '#fac3c538' : '#fee3ce22';
+        g.beginPath(); g.moveTo(x-span,y);
+        g.lineTo(x-span*.36,y-3*unit); g.quadraticCurveTo(x-span*.24,y-10*unit,x,y-5*unit);
+        g.quadraticCurveTo(x+span*.18,y-19*unit,x+span*.43,y-4*unit);
+        g.lineTo(x+span,y); g.closePath(); g.fill();
+      }
+      for (let plane=0; plane<3; plane++) {
+        const base = horizon * (.87+plane*.088), step = (34 + plane*17)*unit;
+        for (let x=-8; x<w;) {
+          const bw = Math.round(step*(.55+random()*.97));
+          const edge = Math.pow(Math.abs(x/w-.5)*2,2);
+          const bh = (.055+random()*.15+edge*.14)*horizon;
+          const y = Math.floor(base-bh);
+          g.fillStyle = colors[4+plane];
+          g.fillRect(x,y,bw+1,h-y);
+          if (random() > .5) g.fillRect(x+bw*.22,y-7*unit,bw*.48,8*unit);
+          if (bw>24 && random()>.65) {
+            const mid = Math.round(x+bw*.52);
+            g.fillRect(mid,y-28*unit,1.7,30*unit);
+            g.fillStyle = '#ff8c94'; g.fillRect(mid-1,y-29*unit,3,3);
+          }
+          g.fillStyle = '#15152a22'; g.fillRect(x,y,bw*.24,h-y);
+          const pitch = Math.max(5,(6+plane*3)*unit);
+          for (let wy=y+pitch; wy<base && wy<horizon; wy+=pitch*1.25) {
+            for (let wx=x+pitch*.55; wx<x+bw-pitch*.68; wx+=pitch) {
+              const light = random();
+              if (light<.42) continue;
+              g.fillStyle = !isLightTheme && light>.85 ? '#ffda8cbb' : light>.68 ? '#8dc8fd66' : '#16254542';
+              g.fillRect(wx,wy,pitch*.47,pitch*.56);
+            }
+          }
+          x+=bw+Math.round(random()*unit*5);
+        }
+      }
+      // Silhouetted rail and rooftop below the play surface.
+      g.fillStyle = colors[7];
+      const ground = horizon + (h-horizon)*.29;
+      g.fillRect(0,ground,w,h-ground);
+      g.fillRect(0,horizon-31*unit,w,5*unit);
+      for(let x=0; x<w; x+=unit*78) g.fillRect(x,horizon-31*unit,4*unit,ground-horizon+36*unit);
+      const fog = g.createLinearGradient(0,horizon*.67,0,h);
+      fog.addColorStop(0,'#08112500'); fog.addColorStop(1,isLightTheme?'#91c4e744':'#050f29a8');
+      g.fillStyle = fog; g.fillRect(0,0,w,h);
+    }
+
+    function drawPlatform() {
+      const {deskLeft:left, deskRight:right, tableY:y} = world, w = right-left;
+      ctx.save();
+      ctx.fillStyle = '#151934';
+      for (let x of [left+25,right-46]) {
+        ctx.fillRect(x, y+22,21,160);
+        ctx.fillStyle = '#303659'; ctx.fillRect(x+3,y+25,4,160);
+        ctx.fillStyle = '#151934';
+      }
+      const surface = ctx.createLinearGradient(0,y,0,y+25);
+      surface.addColorStop(0,'#a26243'); surface.addColorStop(.18,'#743c37');
+      surface.addColorStop(.91,'#3b2538'); surface.addColorStop(1,'#2c1e35');
+      ctx.fillStyle = surface;
+      drawRoundRect(ctx,left,y,w,25,6); ctx.fill();
+      ctx.fillStyle = '#f6b572'; ctx.fillRect(left+3,y,w-6,3);
+      ctx.fillStyle = '#ffc58355';
+      for (let x=left+14; x<right-6; x+=18) ctx.fillRect(x,y+5,1.5,4);
+      ctx.fillStyle = '#84eaff'; ctx.fillRect(world.launchX-32,y-2,64,4);
+
+      const x = run.coasterX, radius = run.coasterHalfW;
+      ctx.translate(x,y);
+      const shine = ctx.createLinearGradient(0,-55,0,0);
+      shine.addColorStop(0,'#ffd86200'); shine.addColorStop(1,'#ffca4790');
+      ctx.fillStyle = shine; ctx.fillRect(-radius,-55,2*radius,55);
+      ctx.shadowColor = '#ffbe33'; ctx.shadowBlur = 10;
+      ctx.fillStyle = '#fba932';
+      drawRoundRect(ctx,-radius,-5,radius*2,7,4); ctx.fill();
+      ctx.fillStyle = '#ffffbd'; ctx.fillRect(-radius+3,-5,radius*2-6,2);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+      for (let i=0;i<2;i++) {
+        ctx.beginPath(); ctx.ellipse(0,-4,radius*(.78-i*.33),4-i,0,0,Math.PI*2);ctx.stroke();
+      }
+      if (bottle.state === 'ready' || bottle.state === 'air') {
+        const dy = -24 + 4*Math.sin(performance.now()*.004);
+        ctx.beginPath(); ctx.moveTo(-8,dy-6); ctx.lineTo(0,dy); ctx.lineTo(8,dy-6); ctx.stroke();
+      }
+      const bonus = mode === 'rush' && run.bonuses < MAX_BONUSES ? '加时 +3s' : level()?.pad ? '目标杯垫' : '杯垫 ×1.5';
+      ctx.fillStyle = '#fff0b0'; ctx.font = '800 12px -apple-system,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(level()?.moving ? '‹  '+bonus+'  ›' : bonus,0,18);
+      ctx.restore();
+    }
+
+    function drawCollectible() {
+      if (!level()?.star || bottle.star) return;
+      const {x,y} = starLocation();
+      const phase = performance.now()*.004;
+      ctx.save(); ctx.translate(x,y); ctx.rotate(Math.sin(phase)*.14);
+      const size = 19 + 2*Math.sin(phase);
+      ctx.strokeStyle='#ffe380bb'; ctx.lineWidth=1.5; ctx.setLineDash([4,5]);
+      ctx.beginPath(); ctx.arc(0,0,28,0,Math.PI*2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle='#ffcd38'; ctx.shadowColor='#ffae00'; ctx.shadowBlur=18;
+      ctx.beginPath();
+      for(let i=0;i<10;i++) {
+        const a = i*Math.PI/5 - Math.PI/2, r = i%2 ? size*.51 : size;
+        ctx.lineTo(r*Math.cos(a),r*Math.sin(a));
+      }
+      ctx.closePath(); ctx.fill(); ctx.strokeStyle='#fff3a4'; ctx.lineWidth=2; ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBrakeRing() {
+      if (bottle.state !== 'air') return;
+      const {comH} = getMassProps();
+      const r = Math.max(comH,currentVessel.H-comH) + 10;
+      const hot = bottle.braked ? bottle.locked : brakeWindow();
+      const green = GREEN_ARC*Math.PI/180, gold = GOLD_ARC*Math.PI/180;
+      ctx.save(); ctx.translate(bottle.x,bottle.y);
+      if (clutchWindow() || bottle.lateLock) {
+        ctx.strokeStyle = '#ffcf69'; ctx.lineWidth = 2;
+        ctx.setLineDash([3,6]);
+        ctx.beginPath(); ctx.arc(0,0,r+10,0,Math.PI*2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (bottle.braked) ctx.globalAlpha = .5;
+      ctx.lineWidth = 2; ctx.strokeStyle = hot ? '#66ffd1' : '#ffffff55';
+      ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
+      if (mode === 'classic') {
+        const limit = ASSIST_ARC*Math.PI/180;
+        ctx.strokeStyle = '#6cc5ff'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0,0,r,-Math.PI/2-limit,-Math.PI/2+limit); ctx.stroke();
+      }
+      ctx.strokeStyle = '#60ffcb'; ctx.lineWidth = hot === 'upright' ? 7 : 4;
+      ctx.beginPath(); ctx.arc(0,0,r,-Math.PI/2-green,-Math.PI/2+green); ctx.stroke();
+      ctx.strokeStyle = '#ffdd6e'; ctx.lineWidth = hot === 'cap' ? 7 : 4;
+      ctx.beginPath(); ctx.arc(0,0,r,Math.PI/2-gold,Math.PI/2+gold); ctx.stroke();
+      ctx.rotate(bottle.angle);
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = '#0c2141';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0,-r,6,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawClutchBurst() {
+      const burst = fx.clutchBurst;
+      if (!burst) return;
+      const t = Math.min(1, burst.age / .7);
+      const radius = 32 + 120 * (1 - (1-t)**3);
+      ctx.save();
+      ctx.translate(burst.x, burst.y);
+      ctx.globalAlpha = (1-t)**1.5;
+      ctx.strokeStyle = '#ffe58b';
+      ctx.lineWidth = 4 * (1-t);
+      ctx.beginPath(); ctx.arc(0,0,radius,0,2*Math.PI); ctx.stroke();
+      for (let i=0; i<20; i++) {
+        ctx.rotate(Math.PI/10);
+        ctx.beginPath(); ctx.moveTo(radius+5,0);
+        ctx.lineTo(radius + 5 + (i%2 ? 18 : 34)*(1-t),0); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawAim(preview) {
+      const {vx, vyUp, estTurns} = preview;
+      const time = 2*vyUp/GRAVITY;
+      const x = bottle.x + vx*time;
+      ctx.save();
+      ctx.strokeStyle = '#d5fbffcc'; ctx.lineWidth = 2; ctx.setLineDash([3,7]);
+      ctx.beginPath();
+      ctx.moveTo(bottle.x,bottle.y-8);
+      ctx.quadraticCurveTo(bottle.x+vx*time/2,bottle.y-8-vyUp*time/2,x,bottle.y-8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const onPad = Math.abs(x-run.coasterX) < run.coasterHalfW;
+      ctx.fillStyle = onPad ? '#fde047' : '#83edff';
+      const tx = Math.max(48,Math.min(world.w-48,x));
+      ctx.beginPath(); ctx.moveTo(x,world.tableY-9); ctx.lineTo(x-7,world.tableY-22); ctx.lineTo(x+7,world.tableY-22); ctx.fill();
+      drawRoundRect(ctx,tx-40,world.tableY-77,80,26,10);ctx.fill();
+      ctx.fillStyle = '#0f253e'; ctx.font = '800 13px -apple-system,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`约 ${estTurns.toFixed(1)} 圈`,tx,world.tableY-59);
+      ctx.restore();
+    }
+
+
+    // Award trails use screen pixels so the heart lands inside the real HUD slot,
+    // including after a phone rotation. Run on the same paused clock as the throw.
+    const rewardCanvas = $('rewardCanvas'), glow = rewardCanvas.getContext('2d');
+    const unit = x => Math.min(1, Math.max(0, x));
+    function hidePodium() {
+      fx.podium = null;
+      $('podium').classList.add('hidden');
+      $('resultStack').classList.remove('with-podium');
+    }
+    function clearRewards() {
+      fx.life = null;
+      hidePodium();
+      rewardCanvas.classList.add('hidden');
+    }
+    function updateRewards(dt) {
+      const life = fx.life;
+      if (life) {
+        life.age += dt;
+        if (!life.arrived && life.age >= HEART_ARRIVAL) {
+          life.arrived = true;
+          $('heartsDisplay').children[life.slot]?.classList.add('heart-arrived');
+          sfx.haptic(life.rebirth ? [18, 40, 35] : 18);
+        }
+        if (life.age >= HEART_ARRIVAL + .62) {
+          $('heartsDisplay').children[life.slot]?.classList.remove('heart-arrived');
+          fx.life = null;
+        }
+      }
+      if (fx.podium && (fx.podium.age += dt) >= 2.1 && bottle.state !== 'celebrating') hidePodium();
+    }
+    function rewardSpark(x, y, size, color) {
+      glow.fillStyle = color;
+      glow.beginPath();
+      for (let i=0;i<8;i++) {
+        const a = i * Math.PI / 4, r = i % 2 ? size * .29 : size;
+        glow.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
+      }
+      glow.closePath();
+      glow.fill();
+    }
+    function rewardBurst(x, y, age, radius) {
+      if (age < 0 || age >= 1) return;
+      glow.save();
+      glow.globalAlpha = 1 - age * age;
+      const spread = 1 - (1-age)**3;
+      for (let i=0; i<14; i++) {
+        const a = i * Math.PI / 7 + .25;
+        const d = radius * spread * (i%2 ? .66 : 1);
+        rewardSpark(x + d * Math.cos(a), y + d * Math.sin(a) + age*age*14,
+          (1-age)*5+1, ['#ffe077','#fff9db','#ff9c39'][i%3]);
+      }
+      glow.restore();
+    }
+    function drawRebirthFlames(x, y, age, size) {
+      const t = unit(age / .84);
+      if (t === 1) return;
+      glow.save();
+      glow.translate(x, y);
+      const scale = size * (.48 + .72 * (1 - (1-t)**3));
+      glow.scale(scale,scale);
+      glow.globalAlpha = unit(t*6) * unit((1-t)*2.4);
+      const fire = glow.createLinearGradient(0, .4, 0, -2.2);
+      fire.addColorStop(0,'#fff7a9'); fire.addColorStop(.3,'#ffbb24');
+      fire.addColorStop(.61,'#ff5316'); fire.addColorStop(1,'#ee274d00');
+      glow.fillStyle = fire;
+      for (const direction of [-1,1]) {
+        glow.save();
+        glow.scale(direction,1);
+        for (let i=0; i<4; i++) {
+          const wave = .21*Math.sin(12*t+i);
+          const tipX = 2.65-i*.4+wave, tipY = -.7-i*.43-t*.84;
+          glow.beginPath();
+          glow.moveTo(.1,.45);
+          glow.bezierCurveTo(1.4,.65,tipX,-.4,tipX,tipY);
+          glow.bezierCurveTo(tipX-.53,tipY+.82,1+.25*wave,-.86,.1,.45);
+          glow.fill();
+        }
+        glow.restore();
+      }
+      glow.restore();
+    }
+    function drawGoldHeart(x,y,size) {
+      glow.save();
+      glow.translate(x,y);
+      glow.scale(size,size);
+      const gold = glow.createLinearGradient(0,-1,0,1);
+      gold.addColorStop(0,'#ffffbd'); gold.addColorStop(.44,'#ffdc43'); gold.addColorStop(1,'#ff8306');
+      glow.shadowColor = '#ffac1b'; glow.shadowBlur = 17;
+      glow.strokeStyle='#fff7bf'; glow.lineWidth=.085; glow.fillStyle=gold;
+      glow.beginPath(); glow.moveTo(0,.92);
+      glow.bezierCurveTo(-.22,.72,-1,.24,-1,-.29);
+      glow.bezierCurveTo(-1,-.94,-.3,-1.07,0,-.59);
+      glow.bezierCurveTo(.3,-1.07,1,-.94,1,-.29);
+      glow.bezierCurveTo(1,.24,.22,.72,0,.92);
+      glow.fill(); glow.stroke();
+      glow.shadowBlur=0;
+      glow.fillStyle='#92360c'; glow.textAlign='center'; glow.textBaseline='middle';
+      glow.font='900 0.83px system-ui,sans-serif';
+      glow.fillText('+1',0,-.065);
+      rewardSpark(-.67,-.57,.24,'white');
+      glow.restore();
+    }
+
+    function drawHeartFlight(life) {
+      const slot = $('heartsDisplay').children[life.slot];
+      if (!slot) return;
+      if (!life.target) {
+        const box = canvas.getBoundingClientRect(), end = slot.getBoundingClientRect();
+        life.target = { x:end.left-box.left+end.width/2, y:end.top-box.top+end.height/2 };
+      }
+      const end = life.target, age = life.age;
+      const x = view.ox + bottle.x * view.scale;
+      const y = view.oy + (world.tableY - currentVessel.H*.58) * view.scale;
+      const radius = Math.min(26, Math.max(15,view.h*.041));
+      const point = time => {
+        const t = unit((time-.22)/(HEART_ARRIVAL-.22)), lift = 1 - (1-unit(time/.27))**3;
+        // The heart rises out of the bottle, arcs left, then dives into its slot.
+        const startY = y - Math.min(65, (y-end.y)*.21, Math.max(0,(view.h-235)*.25)) * lift;
+        const bend = Math.min(end.x, radius + 4);
+        return {
+          x:bend + (x-bend)*(1-unit(t/.62))**2 + (end.x-bend)*unit((t-.62)/.38)**2,
+          y:startY+(end.y-startY)*t*t
+        };
+      };
+      const p = point(age);
+      if (life.rebirth) drawRebirthFlames(x, y - radius, age, radius * 1.35);
+      for (let i=14; i>0; i--) {
+        const time = age-i*.019;
+        if (time < .15 || time > HEART_ARRIVAL) continue;
+        const prev = point(time), falloff = 1-i/16;
+        glow.globalAlpha = falloff;
+        rewardSpark(prev.x + Math.sin(i*2.4)*i*.8,prev.y+Math.sin(i*1.4)*i*.8,
+          1.5+5*falloff, i%3 ? '#ffdf65' : '#fff9cc');
+      }
+      glow.globalAlpha = 1;
+      if (!life.arrived) {
+        const size = radius * (.35 + .65*unit(age/.14) + .18*Math.sin(Math.PI*unit(age/.35))) *
+          (1-.72*unit((age-.73)/.29));
+        drawGoldHeart(p.x,p.y,size);
+      } else {
+        rewardBurst(end.x,end.y,(age-HEART_ARRIVAL)/.56,31);
+      }
+    }
+    function drawRewards() {
+      if (reducedMotion.matches || (!fx.life && !fx.podium)) {
+        if (!rewardCanvas.classList.contains('hidden')) rewardCanvas.classList.add('hidden');
+        return;
+      }
+      const dpr = Math.min(2,view.dpr);
+      const w = Math.round(view.w*dpr), h = Math.round(view.h*dpr);
+      if (rewardCanvas.width !== w) rewardCanvas.width = w;
+      if (rewardCanvas.height !== h) rewardCanvas.height = h;
+      rewardCanvas.classList.remove('hidden');
+      glow.setTransform(dpr,0,0,dpr,0,0);
+      glow.clearRect(0,0,view.w,view.h);
+      const podium = fx.podium;
+      if (podium) {
+        if (!podium.center) {
+          const box = canvas.getBoundingClientRect(), rect = $('podium').getBoundingClientRect();
+          podium.center = { x:rect.left-box.left+rect.width/2, y:rect.top-box.top+rect.height/2,
+            offset:Math.min(view.w*.4,$('podium').offsetWidth/2+8) };
+        }
+        const {x,y,offset} = podium.center;
+        for (const side of [-1,1]) {
+          rewardBurst(x+side*offset,y-6,(podium.age-.09)/.84,45);
+          rewardBurst(x+side*offset,y+8,(podium.age-.91)/.93,36);
+        }
+      }
+      if (fx.life) drawHeartFlight(fx.life);
+    }
+
+    function drawStage() {
+      ctx.save();
+      ctx.scale(view.dpr, view.dpr);
+
+      paintSky();
+      ctx.drawImage(skyline,0,0,view.w,view.h);
+
+      ctx.translate(view.ox, view.oy);
+      ctx.scale(view.scale, view.scale);
+
+      if (fx.shake > 0.1) {
+        ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
+      }
+
+      ctx.save();
+      ctx.translate(world.w * 0.5, world.tableY + 25);
+      ctx.scale(fx.camZoom, fx.camZoom);
+      ctx.translate(-world.w * 0.5, -(world.tableY + 25));
+
+      drawPlatform();
+      drawCollectible();
+
+      for (const rp of fx.ripples) {
+        ctx.strokeStyle = `rgba(56, 189, 248, ${rp.alpha})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Live Upward-Swipe Ribbon, Wrist Pre-Tilt & Trajectory Preview
+      let drawAngle = bottle.angle;
+      let drawY = bottle.y;
+
+      if (bottle.state === 'ready' && (input.dragging || input.spaceCharging)) {
+        let preview = null;
+        if (input.dragging) {
+          const dx = input.curX - input.startX;
+          const upDist = input.startY - input.curY;
+          if (upDist > 10) {
+            const flickSpeed = getCurrentFlickSpeed(performance.now());
+            preview = computeUpSwipeLaunch(dx, upDist, flickSpeed);
+
+            // Subtle wrist pre-tilt & lift on the bottle as your finger slides upward!
+            drawAngle = -Math.min(0.24, upDist * 0.0011);
+            drawY = bottle.y - Math.min(8, upDist * 0.035);
+
+            // Glowing upward swipe gesture line between start & current thumb
+            ctx.strokeStyle = 'rgba(14, 165, 233, 0.55)';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(input.startX, input.startY);
+            ctx.lineTo(input.curX, input.curY);
+            ctx.stroke();
+
+            // Thumb start & current rings
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.20)';
+            ctx.beginPath();
+            ctx.arc(input.startX, input.startY, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.36)';
+            ctx.beginPath();
+            ctx.arc(input.curX, input.curY, 15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (input.spaceCharging) {
+          preview = keyboardLaunch();
+        }
+
+        if (preview) drawAim(preview);
+      } else if (bottle.state === 'ready' && !run.over) {
+        // Animated upward-sliding finger guide right beside the bottle!
+        const phase = (performance.now() % 1500) / 1500;
+        const slideY = world.tableY - 20 - phase * 95;
+        const guideAlpha = Math.sin(phase * Math.PI) * 0.75;
+        ctx.save();
+        ctx.globalAlpha = guideAlpha;
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(bottle.x + 48, world.tableY - 18);
+        ctx.lineTo(bottle.x + 56, slideY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '16px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('👆', bottle.x + 56, slideY + 6);
+        ctx.restore();
+
+      }
+
+      if (bottle.x >= world.deskLeft && bottle.x <= world.deskRight) {
+        const heightAbove = Math.max(0, world.tableY - drawY);
+        const shScale = Math.max(0.26, 1 - heightAbove / 520);
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.28 * shScale})`;
+        ctx.beginPath();
+        ctx.ellipse(bottle.x, world.tableY + 2, 30 * shScale, 5 * shScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      drawClutchBurst();
+      drawBrakeRing();
+      for (const tr of bottle.trail) {
+        if (tr.alpha > .02) drawBottleAt(tr.x, tr.y, tr.angle, tr.alpha * .35, false);
+      }
+      drawBottleAt(bottle.x, drawY, drawAngle, 1, true);
+
+      for (const cf of fx.confetti) {
+        ctx.save();
+        ctx.translate(cf.x, cf.y);
+        ctx.rotate(cf.rot);
+        ctx.fillStyle = cf.color;
+        ctx.globalAlpha = Math.min(1, cf.life * 1.6);
+        ctx.fillRect(-cf.w * 0.5, -cf.h * 0.5, cf.w, cf.h);
+        ctx.restore();
+      }
+
+      ctx.textAlign = 'center';
+      for (const ft of fx.floatTexts) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / (ft.maxLife * 0.45)));
+        ctx.font = `${ft.big ? '800 15px' : '700 12px'} -apple-system, sans-serif`;
+        ctx.fillStyle = 'rgba(0,0,0,0.68)';
+        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      ctx.restore();
+      drawRewards();
+    }
+
+    // =========================================================================
+    // 7. HUD, LEADERBOARD SHEET & GAME SHARING
+    // =========================================================================
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    const touchInput = matchMedia('(pointer: coarse)');
+    function updatePlayHint() {
+      const hint = $('playHint'), flying = bottle.state === 'air';
+      const locked = flying && bottle.braked && bottle.locked;
+      const clutch = clutchWindow();
+      let text = touchInput.matches
+        ? '上滑出手 · 白点进绿区时轻点刹车'
+        : '上滑或空格蓄力 · 白点进绿区时再点或按空格刹车';
+      if (flying) {
+        if (bottle.braked) text = bottle.locked ? '已锁转 · 等待落地' : '刹车已用 · 等待落地';
+        else if (clutch) text = '绝杀时刻 · 绿区刹车立住再加 50%';
+        else text = touchInput.matches ? '白点进绿区时轻点刹车 · 金区可倒立' : '白点进绿区时点击或按空格刹车 · 金区可倒立';
+      } else if (bottle.state === 'settling') text = '等待落稳…';
+      else if (bottle.state === 'celebrating') text = run.over ? '' : (touchInput.matches ? '再次上滑可直接开始下一投' : '上滑或按空格可直接开始下一投');
+      else if (input.spaceCharging) text = '← → 调整落点 · 松开空格出手';
+      else if (input.dragging) text = '左右滑动调整落点 · 松开出手';
+      if (hint.textContent !== text) hint.textContent = text;
+      hint.classList.toggle('ready-brake', !!locked);
+      hint.classList.toggle('clutch-window', clutch);
+    }
+
+    function updateModeHUD() {
+      const status = $('heartsDisplay'), label = $('liveRankPill');
+      const trail = mode === 'trail', rush = mode === 'rush';
+      $('brakeHelpBtn').classList.toggle('hidden', mode !== 'classic');
+      $('stageTrack').classList.toggle('hidden', !trail);
+      $('pauseBtn').classList.toggle('hidden', !rush || !run.started || run.over);
+      $('timeBar').classList.toggle('hidden', !rush);
+      status.className = 'hearts-row';
+      status.removeAttribute('title');
+      status.removeAttribute('aria-label');
+      status.removeAttribute('role');
+      if (trail) {
+        const mission = level();
+        status.textContent = `第 ${run.level+1} 关`;
+        label.textContent = mission.star && bottle.star
+          ? (mission.pad ? '已摘星 · 在移动杯垫上立住' : '已摘星 · 立住就过关') : mission.goal;
+        $('stageTrack').innerHTML = LEVELS.map((l, i) => {
+          const locked = i > unlockedLevel(), stars = progress.stars[i];
+          return `<button data-level="${i}" ${locked ? 'disabled' : ''} class="${i === run.level ? 'active' : ''}"
+            title="${l.name} · ${l.goal}" aria-label="第${i+1}关 ${l.name} ${locked ? '未解锁' : stars+'星'}" aria-pressed="${i === run.level}">
+            ${locked ? '🔒' : '0'+(i+1)}${locked ? '' : '<small>'+starsText(stars)+'</small>'}</button>`;
+        }).join('');
+      } else if (rush) {
+        updateClockHUD();
+        label.textContent = run.started
+          ? `已立 ${run.sticks} 次 · 杯垫加时 ${run.bonuses}/${MAX_BONUSES}`
+          : '首投开始计时 · 命中杯垫 +3 秒';
+      } else {
+        status.title = `开局 ${START_HEARTS} 颗心。${heartRule}`;
+        status.setAttribute('role', 'img');
+        status.setAttribute('aria-label', `剩余 ${run.hearts} 颗心，最多 ${MAX_HEARTS} 颗`);
+        status.classList.toggle('last-heart', run.hearts === 1);
+        status.innerHTML = Array.from({length:MAX_HEARTS}, (_,i) =>
+          `<span class="heart-slot${i >= run.hearts ? ' heart-lost' : ''}${i >= START_HEARTS ? ' bonus-slot' : ''}">
+             <svg viewBox="0 0 24 22" aria-hidden="true">
+               <path d="M12 20.4C9 17.9 1.6 12.8 1.6 7.4A5.8 5.8 0 0 1 12 4a5.8 5.8 0 0 1 10.4 3.4C22.4 12.8 15 17.9 12 20.4Z"/>
+               <path class="heart-shine" d="M5.3 7a3 3 0 0 1 2.5-2.5"/>
+             </svg>
+           </span>`).join('');
+        label.textContent = run.over ? '本局结束' : run.hearts === 1
+          ? `单投超 ${rebirthTarget}重生` : `单投超 ${heartTarget} +1 ♥`;
+      }
+      $('scoreLabel').textContent = trail ? '本关投掷' : '本局得分';
+      $('flipLabel').textContent = trail ? '收集星星' : rush ? '冲刺最佳' : '最高圈数';
+      $('scoreText').textContent = trail ? run.attempts + ' 次' : formatScore(run.score);
+      $('bestFlipText').textContent = trail ? progress.stars.reduce((a,b)=>a+b,0) + '/18' : rush ? formatScore(progress.rushBest)
+        : Math.max(run.maxFlipsInRun,records.bestSingleFlips) + '圈';
+      $('newRunBtn').textContent = trail ? '↻ 重试' : '↻ 重开';
+      updatePlayHint();
+    }
+
+    function updateHUD() {
+      updateModeHUD();
+      $('streakBadge').classList.toggle('hidden', run.streak < 2 || mode === 'duel');
+      $('streakBadge').textContent = `🔥 ${run.streak} 连立`;
+    }
+
+    function renderChallengePanel() {
+      let body = '';
+      const tip = '<section><h3>空中刹车</h3><p>看准白点，进绿区时轻点画面或再按空格，进金区可尝试倒立。每投只能刹车一次，落地站稳才算成功。</p></section>';
+      $('openRankBtn').textContent = '战绩';
+      $('boardTitle').textContent = MODES[mode];
+      $('onlineStatusText').textContent = '本机记录 · 独立于经典榜';
+      if (mode === 'trail') {
+        const rows = LEVELS.map((mission,i) => `<div class="record-line">
+          <span>0${i+1}　${mission.name}</span>
+          <b class="stars">${i>unlockedLevel() ? '未解锁' : starsText(progress.stars[i])}</b>
+        </div>`).join('');
+        const hints = [
+          '试着向上滑一小段，转一圈后立住。水量在 28% 到 43% 时比较稳。',
+          '拉长滑动距离，等第二圈再刹车。也可以按住空格，等预估圈数到 2 圈后松开。',
+          '右上方斜滑可以扔得更远。让预计落点对准杯垫，落稳后以瓶身中心判定。',
+          '让瓶身在空中碰到星星，落地后还要站稳。先试试中等力度。',
+          '杯垫来回移动，首次触桌时停下。观察它的节奏，提前一点出手。',
+          '先用中等力度穿过星星，再预判杯垫的位置。同一投完成摘星和命中才算过关。'
+        ];
+        body = `<section><h3>第 ${run.level+1} 关 · ${level().name}</h3><p>${hints[run.level]}</p></section>
+          <div>${rows}</div><section><h3>一次过关，拿满三星</h3><p>第 1 投过关得 3 星，第 2～3 投得 2 星，其余得 1 星。点选已解锁的关卡可刷新星级。</p></section>`;
+      } else if (mode === 'rush') {
+        const rows = run.history.slice(0,5).map((h,i)=>`<div class="record-line"><span>第 ${run.attempts-i} 投</span>
+          <span>${h.points ? (h.turns + ' 圈' + (h.onPad?' · 命中':'')) : '失误'}</span><b>+${formatScore(h.points)}</b></div>`).join('');
+        body = `<div class="personal-best">冲刺最佳 <b>${formatScore(progress.rushBest)}</b></div>
+          <section><h3>45 秒，能拿多少分？</h3><p>首投出手开始倒计时。失误不断局，落稳杯垫加 3 秒，最多加时 5 次。时间到之前出手的最后一投也算分。</p></section>
+          <section><h3>最近投掷</h3>${rows || '<p>等待第一次出手</p>'}</section>`;
+      }
+      $('challengePanel').innerHTML = body + tip;
+    }
+
+
+    // Retain the server's order on exact ties (including the player's own row).
+    // An improved local record is provisional until the server confirms its place.
+    function withPlayerRow(base, row, compare) {
+      const index = base.findIndex(r => r.playerId === row.playerId);
+      if (index >= 0 && compare(row,base[index]) === 0) {
+        return base.map((r,i) => i === index ? row : r);
+      }
+      return base.filter(r => r.playerId !== row.playerId).concat(row).sort(compare);
+    }
+
+    function getActiveTotalBoard(score = records.bestTotalScore) {
+      const base = cloud.online ? cloud.totalBoard : NPC_TOTAL_LEADERS;
+      if (!score && cloud.online) return base;
+      return withPlayerRow(base, {
+        playerId:records.playerId, name:records.playerName, isPlayer:true, score,
+        maxFlips:score === records.bestTotalScore ? records.bestRunFlips : run.maxFlipsInRun
+      }, (a,b) => b.score - a.score || (b.maxFlips || 0) - (a.maxFlips || 0));
+    }
+
+    function getActiveSpinBoard() {
+      const base = cloud.online ? cloud.spinBoard : NPC_SPIN_LEADERS;
+      if (!records.bestSingleFlips && cloud.online) return base;
+      return withPlayerRow(base, {
+        playerId:records.playerId, name:records.playerName, isPlayer:true,
+        flips:records.bestSingleFlips, singleScore:records.bestSingleScore, note:records.bestSingleNote
+      }, (a,b) => b.flips - a.flips || (b.singleScore || 0) - (a.singleScore || 0));
+    }
+
+    function getActiveSingleBoard() {
+      const base = cloud.online ? cloud.singleBoard : NPC_SPIN_LEADERS.map(r => ({...r, score:r.singleScore}));
+      const rows = base.filter(r => r.playerId !== records.playerId && r.score > 0);
+      const mine = records.bestThrow;
+      if (mine) {
+        const saved = cloud.me?.bestThrow || base.find(r => r.playerId === records.playerId);
+        const same = saved?.score === mine.score && saved.flips === mine.flips;
+        rows.push({
+          playerId:records.playerId, name:records.playerName, isPlayer:true, ...mine,
+          achievedAt:same ? saved.achievedAt : undefined
+        });
+      }
+      // Use the same tie breaks as D1. A new, unconfirmed tie comes last.
+      rows.sort((a,b) => b.score - a.score || b.flips - a.flips ||
+        (a.achievedAt ?? Infinity) - (b.achievedAt ?? Infinity) ||
+        (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0));
+      return rows;
+    }
+
+    function getActiveStreakBoard() {
+      const base = cloud.online ? cloud.streakBoard :
+        NPC_TOTAL_LEADERS.map((r,i) => ({...r, streak:[2,2,1][i]}));
+      const rows = base.filter(r => r.playerId !== records.playerId && r.streak > 0);
+      if (records.bestStreak) rows.push({ playerId:records.playerId, name:records.playerName, isPlayer:true,
+        streak:records.bestStreak, score:records.bestTotalScore });
+      return rows.sort((a,b) => b.streak-a.streak || b.score-a.score ||
+        (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0));
+    }
+
+    function showStreakSummary(rows) {
+      const saved = cloud.me;
+      const confirmed = saved?.bestStreak === records.bestStreak && saved.bestScore === records.bestTotalScore;
+      const rank = (confirmed && saved.streakRank) || rows.findIndex(r => r.isPlayer) + 1;
+      const place = !confirmed && rank > 30 ? '30 名以外' : `第 ${rank} 名`;
+      $('singleTitle').textContent = records.bestStreak ? `我的最长连立 · ${place}` : '连续立住，挑战连立纪录';
+      $('boardTieRule').textContent = '同连立数看经典最高总分';
+      $('myThrowScore').textContent = records.bestStreak ? records.bestStreak + ' 连立' : '';
+    }
+
+    function showSingleSummary(rows) {
+      const mine = records.bestThrow;
+      $('boardTieRule').textContent = '含所有加成，同分看圈数';
+      let title = '每人只取最高一投';
+      if (mine) {
+        const saved = cloud.me?.bestThrow;
+        const confirmed = saved?.score === mine.score && saved.flips === mine.flips;
+        const rank = (confirmed && cloud.me.singleRank) || rows.findIndex(r => r.isPlayer) + 1;
+        const place = !confirmed && rank > 30 ? '30 名以外' : `第 ${rank} 名`;
+        title = `我的最高一投 · ${place}`;
+      }
+      $('singleTitle').textContent = title;
+      $('myThrowScore').textContent = mine ? formatScore(mine.score) + ' 分' : '';
+    }
+
+    function computeCurrentRank(scoreVal) {
+      const rows = getActiveTotalBoard(scoreVal);
+      const index = rows.findIndex(r => r.isPlayer);
+      return index < 0 ? rows.length + 1 : index + 1;
+    }
+
+    function renderLeaderboard() {
+      const classic = mode === 'classic';
+      for (const id of ['boardNick','boardTabs','refreshBoardBtn','leaderboardList','classicRules']) $(id).classList.toggle('hidden', !classic);
+      $('singleSummary').classList.toggle('hidden', !classic || !['streak','single'].includes(activeTab));
+      $('challengePanel').classList.toggle('hidden', classic);
+      if (mode === 'duel') {
+        $('refreshBoardBtn').classList.remove('hidden');
+        race.renderBoard();
+        return;
+      }
+      if (!classic) { renderChallengePanel(); return; }
+      $('boardTitle').textContent = '经典排行榜';
+      const listEl = document.getElementById('leaderboardList');
+      listEl.innerHTML = '';
+
+      const statusEl = document.getElementById('onlineStatusText');
+      if (cloud.online) {
+        statusEl.textContent = `🟢 全网实时同步 · ${cloud.stats.totalPlayers}位玩家已激战 ${cloud.stats.totalGames} 局`;
+      } else {
+        statusEl.textContent = `⚪ 本地榜单模式`;
+      }
+
+      const bestAny = Math.max(run.score, records.bestTotalScore);
+      const myRank = computeCurrentRank(bestAny);
+      document.getElementById('openRankBtn').textContent = bestAny > 0 ? `🏆 #${myRank}` : '🏆 榜单';
+
+      if (run.score > 0 && run.hearts > 1) {
+        const current = getActiveTotalBoard(run.score);
+        const runRank = current.findIndex(r => r.isPlayer) + 1;
+        const nextRival = current[runRank - 2];
+        document.getElementById('liveRankPill').textContent = nextRival
+          ? `第 ${runRank} 名 · 差 ${formatScore(nextRival.score - run.score + 1)} 分`
+          : `👑 ${cloud.online?'全网':'本地'}第一`;
+      }
+
+      const single = activeTab === 'single', spin = activeTab === 'spin', streak = activeTab === 'streak';
+      const rows = streak ? getActiveStreakBoard() : single ? getActiveSingleBoard() : spin ? getActiveSpinBoard() : getActiveTotalBoard();
+      if (single) showSingleSummary(rows);
+      if (streak) showStreakSummary(rows);
+      rows.slice(0, 20).forEach((r, idx) => {
+        const medal = ['👑','🥈','🥉'][idx] || `${idx + 1}.`;
+        const row = document.createElement('div');
+        row.className = `rank-row ${r.isPlayer ? 'me' : ''}`;
+        if (idx === 0 && (spin ? r.flips : streak ? r.streak : r.score) > 0) row.classList.add('first-place');
+        const name = `<span class="rank-name">${escapeHtml(r.name)}${r.isPlayer ? ' (你)' : ''}</span>`;
+        const note = streak ? `最高总分 ${formatScore(r.score)}` : r.note && r.note !== '暂无记录' ? r.note : r.flips + '圈';
+        const sub = spin ? r.note || '' : r.maxFlips > 0 ? r.maxFlips + '圈' : '-';
+        const value = spin ? (r.flips > 0 ? Number(r.flips) + '圈' : '未上榜') : formatScore(Number(r.score || 0)) + '分';
+        row.innerHTML = `
+          <div class="rank-left">
+            <span class="rank-medal">${medal}</span>
+            ${single || streak ? `<span class="rank-throw">${name}<span class="rank-sub">${escapeHtml(note)}</span></span>` : name}
+          </div>
+          ${streak ? `<div class="rank-right rank-points">${r.streak}<small>连立</small></div>` : single
+            ? `<div class="rank-right rank-points">${formatScore(Number(r.score))}<small>分</small></div>`
+            : `<div class="rank-right"><span class="rank-sub">${escapeHtml(sub)}</span><span>${value}</span></div>`}
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    function startNewRun(nextMode = mode, levelIndex = run.level ?? 0) {
+      const enteringClassic = nextMode === 'classic' && mode !== 'classic';
+      if (mode === 'duel') race.close();
+      mode = nextMode;
+      if (enteringClassic) fetchCloudLeaderboard();
+      document.documentElement.dataset.mode = mode;
+      document.querySelectorAll('.modes button').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
+      });
+      clearInput();
+      resetModeState(levelIndex);
+      for (const name of ['roundModal','turnToast','switchModal','brakeHelp']) $(name).classList.add('hidden');
+      $('gameHud').classList.remove('in-air');
+      fx.floatTexts.length = fx.ripples.length = fx.confetti.length = 0;
+      fx.camZoom = fx.slowMo = 1;
+      fx.shake = 0;
+      placeBottleReady();
+      if (mode === 'duel') {
+        $('streakBadge').classList.add('hidden');
+        race.enter();
+      } else updateHUD();
+      renderLeaderboard();
+    }
+
+    function showRoundOverModal() {
+      clearRewards();
+      clearInput();
+      bottle.state = 'finished';
+      $('turnToast').classList.add('hidden');
+      $('pauseBtn').classList.add('hidden');
+      $('roundModal').classList.remove('hidden');
+      $('gameHud').classList.remove('in-air');
+      $('playHint').textContent = '';
+      const classic = mode === 'classic', trail = mode === 'trail';
+      $('retryLevel').classList.toggle('hidden', !trail);
+      $('roundNick').classList.toggle('hidden', !classic);
+      $('modalRankBtn').textContent = classic ? '看榜单' : '看战绩';
+      $('modalNameInput').value = records.playerName;
+      let icon, title, msg, again = '再来一局';
+      let stats = [['最终总分', formatScore(run.score)], ['最高圈数',run.maxFlipsInRun+' 圈'], ['最长连立',run.maxStreak+' 连']];
+      if (classic) {
+        const rank = computeCurrentRank(run.score);
+        icon = run.score > 0 && rank <= 3 ? '🏆' : '🍼';
+        title = run.score ? `本局${cloud.online ? '全网' : '本地'}第 ${rank} 名` : '下次一定立住！';
+        msg = run.score ? `经典最高分 ${formatScore(records.bestTotalScore)} · 本局绝杀 ${run.clutches} 次\n本局最高一投 ${formatScore(run.bestThrowScore)} 分`
+          : '试试 35% 水量，等白点转一圈进绿区再刹车。';
+        if (run.heartsEarned) msg += `\n高分续命 ${run.heartsEarned} 次` + (run.rebirths ? ` · 绝境重生 ${run.rebirths} 次` : '');
+      } else if (trail) {
+        const last = run.level === LEVELS.length - 1;
+        icon = starsText(run.earned);
+        title = last ? '星轨全线通关！' : `${level().name} · 过关`;
+        msg = last ? `共收集 ${progress.stars.reduce((a,b)=>a+b,0)} / 18 星，重玩关卡可以刷新星级。` :
+          `下一关 · ${LEVELS[run.level+1].name}，${LEVELS[run.level+1].goal}`;
+        stats = [['本关投掷',run.attempts+' 次'],['本投圈数',run.lastTurns+' 圈'],['最佳星级',progress.stars[run.level]+' 星']];
+        again = last ? '从第一关再来' : '下一关 →';
+      } else if (mode === 'rush') {
+        icon = run.rushRecord ? '🏆' : '⏱';
+        title = run.rushRecord ? '刷新冲刺纪录！' : '冲刺结束';
+        msg = `共出手 ${run.attempts} 次 · 命中杯垫 ${run.hits} 次 · 加时 ${run.bonuses*3} 秒`;
+        stats = [['冲刺总分',formatScore(run.score)],['成功立住',run.sticks+' 次'],['个人最佳',formatScore(progress.rushBest)]];
+      }
+      $('modalBadge').textContent = icon;
+      $('modalTitle').textContent = title;
+      $('modalRankMsg').textContent = msg;
+      $('playAgainBtn').textContent = again;
+      $('roundStats').replaceChildren();
+      for (const [label,value] of stats) {
+        const stat = document.createElement('div');
+        stat.innerHTML = `<div class="stat-k">${label}</div><div class="stat-v">${value}</div>`;
+        $('roundStats').append(stat);
+      }
+      $('playAgainBtn').focus({preventScroll:true});
+    }
+
+    let pendingMode = null;
+    function requestMode(next) {
+      $('brakeHelp').classList.add('hidden');
+      if (!$('welcomeModal').classList.contains('hidden') || !$('qrModal').classList.contains('hidden') ||
+          !$('pauseModal').classList.contains('hidden')) return;
+      clearInput();
+      const playing = run.score || run.hearts < START_HEARTS || bottle.state === 'air' || bottle.state === 'settling';
+      const inProgress = run.started && !run.over && (mode === 'duel' || mode === 'rush' || (mode === 'classic' && playing));
+      if (inProgress) {
+        pendingMode = next;
+        const reset = mode === next;
+        $('switchTitle').textContent = reset ? '重新开始本局？' : '切换到' + MODES[next] + '？';
+        $('switchDescription').textContent = mode === 'duel' ? '离开将退出本场竞速，已完赛的纪录会保留。'
+          : '当前这一局会结束，已获得的纪录和星星都会保留。';
+        $('confirmSwitch').textContent = reset ? '重新开始' : '切换玩法';
+        $('switchModal').classList.remove('hidden');
+      } else startNewRun(next, next !== mode ? unlockedLevel() : run.level);
+    }
+
+    $('confirmSwitch').onclick = () => startNewRun(pendingMode, pendingMode === mode ? run.level : unlockedLevel());
+    $('cancelSwitch').onclick = () => $('switchModal').classList.add('hidden');
+    document.querySelector('.modes').addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (btn && mode !== btn.dataset.mode) requestMode(btn.dataset.mode);
+    });
+    $('stageTrack').addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled || blocked() || bottle.state !== 'ready') return;
+      startNewRun('trail', Number(btn.dataset.level));
+    });
+    $('retryLevel').onclick = () => startNewRun();
+    $('newRunBtn').onclick = () => requestMode(mode);
+    $('playAgainBtn').onclick = () => startNewRun(mode, mode === 'trail' ? (run.level + 1) % LEVELS.length : 0);
+
+
+    // Mobile Sheet Open / Close
+    const leaderPanel = document.getElementById('leaderPanel');
+    const sheetBackdrop = document.getElementById('sheetBackdrop');
+    function toggleSheet(open) {
+      clearInput();
+      leaderPanel.classList.toggle('open', open);
+      sheetBackdrop.classList.toggle('open', open);
+      if (open) {
+        leaderPanel.scrollTop = 0;
+        fetchCloudLeaderboard();
+      }
+    }
+    matchMedia('(max-width: 900px)').addEventListener('change', () => toggleSheet(false));
+    document.getElementById('openRankBtn').addEventListener('click', () => toggleSheet(true));
+    document.getElementById('modalRankBtn').addEventListener('click', () => toggleSheet(true));
+    document.getElementById('closeSheetBtn').addEventListener('click', () => toggleSheet(false));
+    sheetBackdrop.addEventListener('click', () => toggleSheet(false));
+
+    // Water Slider & Vessel Picker
+    const waterSlider = document.getElementById('waterSlider');
+    const waterLabel = document.getElementById('waterLabel');
+    function updateWaterLabel() {
+      const pct = Math.round(fillLevel * 100);
+      let tag = '适中';
+      if (pct < 22) tag = '极轻易弹';
+      else if (pct >= 28 && pct <= 43) tag = '★黄金重心';
+      else if (pct > 58) tag = '偏重难转';
+      waterLabel.textContent = `${pct}% ${tag}`;
+    }
+    waterSlider.addEventListener('input', (e) => {
+      fillLevel = (+e.target.value) / 100;
+      bottle.surfaceVel += (Math.random() > 0.5 ? 1 : -1) * 2.5;
+      if (bottle.state === 'ready') bottle.y = world.tableY - getMassProps().comH;
+      updateWaterLabel();
+    });
+
+    function renderVesselPicker() {
+      const wrap = document.getElementById('bottlePicker');
+      wrap.innerHTML = '';
+      VESSELS.forEach(v => {
+        const btn = document.createElement('button');
+        btn.className = `vessel-btn ${currentVessel.id === v.id ? 'active' : ''}`;
+        btn.setAttribute('aria-pressed', String(currentVessel.id === v.id));
+        const outline = v.isCan ? 'M2 5h12v21H2Z' : v.isFlask ? 'M3 3h10v24H3Z' : 'M5 2h6v5l3 5v15H2V12l3-5Z';
+        btn.innerHTML = `<svg viewBox="0 0 16 30" class="mini-bottle" aria-hidden="true"><path d="${outline}" fill="${v.labelColor}" stroke="${v.liquidTop}" stroke-width="1.4"/><path d="M4 15h8v5H4Z" fill="#fffd"/></svg>
+          <div>${v.name}<span>${v.badge}</span></div>`;
+        btn.addEventListener('click', () => {
+          sfx.init();
+          currentVessel = v;
+          if (bottle.state === 'ready') placeBottleReady();
+          renderVesselPicker();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    // Tabs, Nickname & Buttons
+    function selectBoard(next) {
+      activeTab = next;
+      for (const btn of $('boardTabs').querySelectorAll('[data-board]')) {
+        const selected = btn.dataset.board === next;
+        btn.classList.toggle('active', selected);
+        btn.setAttribute('aria-pressed', String(selected));
+      }
+      leaderPanel.scrollTop = 0;
+      renderLeaderboard();
+    }
+    $('boardTabs').addEventListener('click', e => {
+      const btn = e.target.closest('[data-board]');
+      if (btn) selectBoard(btn.dataset.board);
+    });
+
+    const playerNameInput = document.getElementById('playerNameInput');
+    const modalNameInput = document.getElementById('modalNameInput');
+    const welcomeModal = document.getElementById('welcomeModal');
+    const welcomeNameInput = document.getElementById('welcomeNameInput');
+    const topNameText = document.getElementById('topNameText');
+
+    function syncAllNameDisplays(val) {
+      topNameText.textContent = val;
+      if (document.activeElement !== playerNameInput) playerNameInput.value = val;
+      if (document.activeElement !== modalNameInput) modalNameInput.value = val;
+      if (document.activeElement !== welcomeNameInput) welcomeNameInput.value = val;
+    }
+
+    syncAllNameDisplays(records.playerName);
+
+    let renameTimer = null;
+    function handleNicknameChange(newVal, immediateSync = false) {
+      const clean = newVal.trim().slice(0, 12) || generateRandomNickname();
+      records.playerName = clean;
+      syncAllNameDisplays(clean);
+      saveRecords();
+      renderLeaderboard();
+      clearTimeout(renameTimer);
+      const syncName = () => {
+        if (records.bestTotalScore > 0) syncScoreToCloud(true);
+        race.rename();
+      };
+      if (immediateSync) syncName();
+      else renameTimer = setTimeout(syncName,450);
+    }
+
+    playerNameInput.addEventListener('input', (e) => {
+      if (e.target.value.trim()) handleNicknameChange(e.target.value);
+    });
+    playerNameInput.addEventListener('blur', (e) => handleNicknameChange(e.target.value, true));
+
+    modalNameInput.addEventListener('input', (e) => {
+      if (e.target.value.trim()) handleNicknameChange(e.target.value);
+    });
+    modalNameInput.addEventListener('blur', (e) => handleNicknameChange(e.target.value, true));
+
+    // Random nickname dice buttons across all panels
+    document.getElementById('boardDiceBtn').addEventListener('click', () => {
+      sfx.playWelcomePop();
+      handleNicknameChange(generateRandomNickname(), true);
+    });
+    document.getElementById('modalDiceBtn').addEventListener('click', () => {
+      sfx.playWelcomePop();
+      handleNicknameChange(generateRandomNickname(), true);
+    });
+
+    // Names are optional. The first gesture also unlocks audio on touch devices.
+    function openWelcomeModal() {
+      clearInput();
+      welcomeNameInput.value = records.playerName || generateRandomNickname();
+      welcomeModal.classList.remove('hidden');
+    }
+
+    document.getElementById('editNameTopBtn').addEventListener('click', () => {
+      if (!$('switchModal').classList.contains('hidden')) return;
+      sfx.unlockSync();
+      openWelcomeModal();
+    });
+
+    document.getElementById('randomWelcomeNameBtn').addEventListener('click', () => {
+      sfx.unlockSync();
+      const rnd = generateRandomNickname();
+      welcomeNameInput.value = rnd;
+      welcomeNameInput.focus();
+    });
+
+    document.getElementById('clearWelcomeNameBtn').addEventListener('click', () => {
+      welcomeNameInput.value = '';
+      welcomeNameInput.focus();
+    });
+
+    function confirmWelcomeName() {
+      // Synchronous <button> click unlock!
+      sfx.unlockSync();
+      const entered = welcomeNameInput.value.trim();
+      const finalName = entered ? entered.slice(0, 12) : generateRandomNickname();
+      records.nameConfirmed = true;
+      handleNicknameChange(finalName, true);
+      welcomeModal.classList.add('hidden');
+    }
+
+    document.getElementById('confirmWelcomeBtn').addEventListener('click', confirmWelcomeName);
+    welcomeNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        confirmWelcomeName();
+      }
+    });
+
+    document.getElementById('refreshBoardBtn').addEventListener('click', () => {
+      fetchCloudLeaderboard();
+    });
+
+    function gameLink(board = '') {
+      if (!isHosted) return '';
+      const url = new URL(location.pathname,location.origin);
+      if (mode !== 'classic') url.searchParams.set('mode', mode);
+      else if (board) url.searchParams.set('board', board);
+      return url.href;
+    }
+
+    async function shareChallenge(event) {
+      const board = mode === 'classic' && event.currentTarget === $('inviteBtn') ? activeTab : '';
+      const single = board === 'single';
+      const shareUrl = gameLink(board);
+      const score = mode === 'classic' ? records.bestTotalScore : run.score;
+      let headline = score > 0 ? `我拿到了 ${formatScore(score)} 分！` : '来比一比谁能立住！';
+      if (single) headline = records.bestThrow
+        ? `我一投拿了 ${formatScore(records.bestThrow.score)} 分，来挑战我的单次最高分！`
+        : '来比比谁一投拿的分更高！';
+      if (board === 'streak') headline = records.bestStreak
+        ? `我的最长纪录是 ${records.bestStreak} 连立，你能超过我吗？` : '比一比谁能连续立住更多次！';
+      if (mode === 'trail') headline = `我在星轨六关收集了 ${progress.stars.reduce((a,b)=>a+b,0)} 颗星！`;
+      const title = '疯狂立水瓶 · ' + MODES[mode];
+      const shareText = `${title}，${headline} ${shareUrl}`.trim();
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text: title+'，'+headline, ...(shareUrl ? {url:shareUrl} : {}) });
+          return;
+        } catch (e) { if (e.name === 'AbortError') return; }
+      }
+      try {
+        await navigator.clipboard.writeText(shareText);
+        addFloatText(world.w * 0.5, world.tableY - 120, '已复制战绩', '#10b981', true);
+        const btn1 = document.getElementById('shareScoreBtn');
+        const btn2 = document.getElementById('inviteBtn');
+        btn1.textContent = '✅ 已复制战绩！';
+        btn2.textContent = '✅ 已复制';
+        setTimeout(() => {
+          btn1.textContent = '📣 晒战绩约战';
+          btn2.textContent = '📣 约战';
+        }, 2000);
+      } catch (e) {
+        window.prompt('复制下方战绩发到微信群：', shareText);
+      }
+    }
+
+    document.getElementById('shareScoreBtn').addEventListener('click', shareChallenge);
+    document.getElementById('inviteBtn').addEventListener('click', shareChallenge);
+
+    document.getElementById('themeBtn').addEventListener('click', (e) => {
+      isLightTheme = !isLightTheme;
+      records.light = isLightTheme;
+      saveRecords();
+      document.documentElement.classList.toggle('dark', !isLightTheme);
+      document.documentElement.classList.toggle('light', isLightTheme);
+      e.currentTarget.textContent = isLightTheme ? '🌙' : '☀️';
+    });
+
+    document.getElementById('soundBtn').addEventListener('click', (e) => {
+      sfx.enabled = !sfx.enabled;
+      if (sfx.enabled) sfx.unlockSync();
+      records.sound = sfx.enabled;
+      saveRecords();
+      e.currentTarget.textContent = sfx.enabled ? '🔊' : '🔇';
+    });
+
+    $('qrBtn').addEventListener('click', () => {
+      clearInput();
+      $('lanUrlText').textContent = gameLink() || '本地文件模式，请直接分享 index.html 文件。';
+      $('copyUrlBtn').classList.toggle('hidden', !isHosted);
+      $('qrModal').classList.remove('hidden');
+    });
+    $('copyUrlBtn').addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      try {
+        await navigator.clipboard.writeText(gameLink());
+        btn.textContent = '已复制链接';
+        setTimeout(() => { btn.textContent = '复制链接'; }, 1800);
+      } catch { window.prompt('复制游戏链接', gameLink()); }
+    });
+    $('closeQrBtn').onclick = () => $('qrModal').classList.add('hidden');
+
+    const race = createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
+      toggleSheet, gameLink, escapeHtml, reducedMotion, active:()=>mode==='duel' });
+
+    // Bootstrap
+    document.querySelectorAll('[data-heart-rule]').forEach(el => { el.textContent = heartRule; });
+    if (records.light) {
+      isLightTheme = true;
+      document.documentElement.classList.replace('dark', 'light');
+      $('themeBtn').textContent = '🌙';
+    }
+    if (records.sound === false) {
+      sfx.enabled = false;
+      $('soundBtn').textContent = '🔇';
+    }
+    updateWaterLabel();
+    renderVesselPicker();
+    startNewRun(mode, unlockedLevel());
+    const requestedBoard = new URLSearchParams(location.search).get('board');
+    const openBoard = mode === 'classic' && Object.hasOwn(BOARD_LABELS, requestedBoard);
+    if (openBoard) selectBoard(requestedBoard);
+    if (openBoard && matchMedia('(max-width:900px)').matches) toggleSheet(true);
+    else if (mode !== 'duel') fetchCloudLeaderboard();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const rawDt = Math.max(0, Math.min(.04,(now-lastTime)/1000));
+      lastTime = now;
+      if (mode === 'duel') {
+        race.frame(now);
+        requestAnimationFrame(loop);
+        return;
+      }
+      tickClock(now);
+      if (!blocked() && bottle.state !== 'finished') {
+        updateFX(rawDt);
+        stepBottlePhysics(rawDt*fx.slowMo);
+        if (bottle.state !== 'finished') updatePlayHint();
+      }
+      drawStage();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

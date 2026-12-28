@@ -1,0 +1,21 @@
+# Local dependencies and build output
+node_modules/
+dist/
+.wrangler/
+coverage/
+test-results/
+playwright-report/
+
+# Local Cloudflare bindings and secrets
+wrangler.jsonc
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+
+# System and editor files
+.DS_Store
+*.log
+*.swp
