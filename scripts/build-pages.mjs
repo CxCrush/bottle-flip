@@ -21,8 +21,8 @@ const {default:worker}=await import("data:text/javascript;base64,"+readFileSync(
 const response=await worker.fetch(new Request("https://crazy-bottle-flip.pages.dev/"),{});
 if (!response.ok) throw Error("Homepage could not be built");
 const html=await response.text();
-if (html.includes('src="./src/race-') || html.includes('href="./src/race.css"')) {
-  throw Error("A race file is still referenced externally.");
+if (/(?:src|href)="\.\/src\//.test(html)) {
+  throw Error("A game file is still referenced externally.");
 }
 for(const block of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Script(block[1]);
 writeFileSync(join(destination,"index.html"),html);

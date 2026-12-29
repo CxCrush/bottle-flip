@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="疯狂立水瓶" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0b1120" />
-  <meta name="description" content="上滑转瓶，挑战经典四榜、星轨六关和限时冲刺，或在双人跑酷里与电脑和好友同场竞速。" />
+  <meta name="description" content="上滑转瓶，挑战经典四榜、六关物理挑战和极限生存，或在双人跑酷里与电脑和好友同场竞速。" />
   <title>疯狂立水瓶 · 天台挑战</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍼</text></svg>" />
   <style>
@@ -962,6 +962,7 @@
 
   </style>
   <link rel="stylesheet" href="./src/race.css">
+  <link rel="stylesheet" href="./src/solo.css">
 </head>
 <body>
   <div class="app-shell">
@@ -994,8 +995,8 @@
       <div class="stage-col">
         <nav class="modes" aria-label="游戏模式">
           <button data-mode="classic" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0ZM7 6H3q0 7 5 6m9-6h4q0 7-5 6m-4 3v5m-4 0h8"/></svg>经典冲榜</button>
-          <button data-mode="trail" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 3 6 6.6 1-4.8 4.7 1.2 6.6-6-3.1-6 3.1 1.2-6.6L2.4 9 9 8Z"/></svg>星轨闯关</button>
-          <button data-mode="rush" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 14l3-4m-5-8h4m-2 0v3m7 2 2-2"/></svg>限时冲刺</button>
+          <button data-mode="trail" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 3 6 6.6 1-4.8 4.7 1.2 6.6-6-3.1-6 3.1 1.2-6.6L2.4 9 9 8Z"/></svg>物理挑战</button>
+          <button data-mode="rush" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 14l3-4m-5-8h4m-2 0v3m7 2 2-2"/></svg>极限生存</button>
           <button data-mode="duel" aria-label="双人对战 · 双人跑酷" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 22V3m0 1c5-5 9 4 15-1v11c-6 5-10-4-15 1m5-12v10m5-8v10M5 9c5-5 9 4 15-1"/></svg>双人跑酷</button>
         </nav>
         <div id="stageWrap" class="canvas-card">
@@ -1005,13 +1006,22 @@
               <div id="heartsDisplay" class="hearts-row"></div>
               <div id="liveRankPill" class="live-pill"></div>
               <button id="brakeHelpBtn" class="quick-reset-btn" aria-haspopup="dialog" aria-controls="brakeHelp">玩法</button>
-              <button id="pauseBtn" class="quick-reset-btn hidden" title="暂停冲刺 (P)">暂停</button>
+              <button id="pauseBtn" class="quick-reset-btn hidden" title="暂停生存挑战 (P)">暂停</button>
               <button id="newRunBtn" class="quick-reset-btn" title="重新开始">↻ 重开</button>
             </div>
             <div id="stageTrack" class="stage-track hidden" aria-label="选择关卡"></div>
-            <div id="timeBar" class="hidden"><i></i></div>
+            <div id="timeBar" class="hidden" aria-hidden="true"><i></i><i></i></div>
+            <div id="soloGoals"></div>
           </div>
           <div id="playHint" class="play-hint"></div>
+          <div id="soloNotice" class="hidden" role="status"></div>
+          <div id="soloHelp" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="soloHelpTitle">
+            <div class="modal-box">
+              <h2 id="soloHelpTitle"></h2>
+              <div id="soloRules"></div>
+              <button id="soloReturn" class="btn btn-primary">继续游戏</button>
+            </div>
+          </div>
           <div id="resultStack" class="result-stack">
             <div id="podium" class="hidden" role="status">
               <div class="crown-ribbon">
@@ -1085,9 +1095,9 @@
           </div>
           <div id="pauseModal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
             <div class="modal-box">
-              <h3 id="pauseTitle">冲刺已暂停</h3>
+              <h3 id="pauseTitle">生存挑战已暂停</h3>
               <p id="pauseInfo" style="font-size:14px;color:var(--muted)"></p>
-              <button class="btn btn-primary" style="padding:10px 28px;" id="resumeRush">继续冲刺</button>
+              <button class="btn btn-primary" style="padding:10px 28px;" id="resumeRush">继续生存</button>
             </div>
           </div>
           <div id="switchModal" class="overlay-modal hidden" style="z-index:37" role="dialog" aria-modal="true" aria-labelledby="switchTitle">
@@ -1104,6 +1114,8 @@
               <h2 id="modalTitle" style="margin:6px 0 4px; font-size:18px;">本局挑战结束！</h2>
               <p id="modalRankMsg" style="margin:0; font-size:12px; color:var(--muted); line-height:1.4;"></p>
 
+              <div id="soloAchieved"></div>
+              <div id="soloEndFlag" role="status"></div>
               <div id="roundStats" class="stats-grid3"></div>
               <div id="roundNick" class="nick-box" style="margin-bottom:10px;">
                 <span class="nick-label">✏️ 大名:</span>
@@ -1250,6 +1262,10 @@
     </div>
   </div>
 
+  <script src="./src/solo-core.js"></script>
+  <script src="./src/solo-art.js"></script>
+  <script src="./src/solo-board.js"></script>
+  <script src="./src/solo-client.js"></script>
   <script src="./src/race-core.js"></script>
   <script src="./src/race-art.js"></script>
   <script src="./src/race-client.js"></script>
@@ -1673,6 +1689,7 @@
 
     async function fetchCloudLeaderboard() {
       if (mode === 'duel') return race.refresh();
+      if (isSolo()) return solo.board.refresh();
       if (!isHosted || mode !== 'classic') return;
       try {
         const res = await fetch(`/api/leaderboard?playerId=${encodeURIComponent(records.playerId)}`, {
@@ -1800,73 +1817,34 @@
     const stageWrap = document.getElementById('stageWrap');
     const view = { w: 400, h: 600, dpr: 1, scale: 1, ox: 0, oy: 0 };
 
-    // Challenge modes share the bottle simulation, never the classic high scores.
+    // Each ruleset has its own record history.
     const $ = id => document.getElementById(id);
-    const MODES = { classic: '经典冲榜', trail: '星轨闯关', rush: '限时冲刺', duel: '双人跑酷' };
-    const LEVELS = [
-      { name: '初次起飞', goal: '翻转后立住', target: .12 },
-      { name: '双圈飞跃', goal: '转满 2 圈再立住', turns: 2, target: .32 },
-      { name: '靶心猎手', goal: '在金色杯垫上立住', pad: true, target: .28 },
-      { name: '摘星之旅', goal: '碰到星星再立住', star: true, target: .48 },
-      { name: '移动靶场', goal: '在移动杯垫上立住', pad: true, moving: true },
-      { name: '星月合击', goal: '摘星并立在移动杯垫上', star: true, pad: true, moving: true }
-    ];
-    const RUSH_SECONDS = 45, MAX_BONUSES = 5;
+    const MODES = { classic:'经典冲榜', trail:'物理挑战', rush:'极限生存', duel:'双人跑酷' };
     const CLUTCH_SECONDS = .2;
     const GREEN_ARC = 40, GOLD_ARC = 16, ASSIST_ARC = 60;
-    if (!records.challenges || typeof records.challenges !== 'object') records.challenges = {};
-    const progress = records.challenges;
-    progress.stars = LEVELS.map((_, i) => [1,2,3].includes(progress.stars?.[i]) ? progress.stars[i] : 0);
-    if (!Number.isFinite(progress.rushBest)) progress.rushBest = 0;
-    const unlockedLevel = () => {
-      const first = progress.stars.indexOf(0);
-      return first < 0 ? LEVELS.length - 1 : first;
-    };
-    const starsText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
     const startingMode = new URLSearchParams(location.search).get('mode');
     let mode = Object.hasOwn(MODES, startingMode) ? startingMode : 'classic';
-    const level = () => mode === 'trail' ? LEVELS[run.level] : null;
+    const isSolo = () => mode === 'trail' || mode === 'rush';
+    const unlockedLevel = () => solo.board.unlocked();
     const formatScore = score => score.toLocaleString();
     function resetModeState(levelIndex) {
       Object.assign(run, {
         hearts: START_HEARTS, heartsEarned: 0, rebirths: 0, session: Symbol(), pendingBoards: [], newBests: new Set(),
         score: 0, streak: 0, maxStreak: 0, maxFlipsInRun: 0, bestThrowScore: 0,
-        over: false, attempts: 0, sticks: 0, hits: 0, started: false, history: [], clutches: 0,
-        level: Math.min(levelIndex, unlockedLevel()), earned: 0, phase: 0, target: .55,
-        seconds: RUSH_SECONDS, bonuses: 0, rushRecord: false, clockAt: 0
+        over:false, started:false, clutches:0, level:Math.min(levelIndex,unlockedLevel()), target:.55
       });
       pickTarget(true);
     }
 
     function positionTarget() {
       // Same relative targets on the tall phone stage and wide desktop stage.
-      run.coasterHalfW = level()?.moving ? (world.isPortrait ? 35 : 46) : (world.isPortrait ? 44 : 54);
-      const t = level()?.moving ? .46 + Math.sin(run.phase) * .42 : run.target;
-      run.coasterX = Math.round(world.coasterMin + (world.coasterMax - world.coasterMin) * t);
+      run.coasterHalfW = world.isPortrait ? 44 : 54;
+      run.coasterX = Math.round(world.coasterMin + (world.coasterMax - world.coasterMin) * run.target);
     }
 
     function pickTarget(first = false) {
-      run.target = level()?.target ?? (first ? .55 : .05 + Math.random() * .9);
+      run.target = first ? .55 : .05 + Math.random() * .9;
       positionTarget();
-    }
-
-    function starLocation() {
-      // Close enough to reach with a middle-strength throw, above the resting bottle.
-      return { x: world.launchX + (world.isPortrait ? 108 : 135), y: world.tableY - 232 };
-    }
-
-    function collectStar(comH) {
-      if (!level()?.star || bottle.star || bottle.firstImpactDone) return;
-      const pos = starLocation(), dx = pos.x - bottle.x, dy = pos.y - bottle.y;
-      const c = Math.cos(bottle.angle), s = Math.sin(bottle.angle);
-      const x = dx*c + dy*s, y = dy*c - dx*s;
-      const nearestY = Math.min(comH - 13, Math.max(comH - currentVessel.H + 13, y));
-      if (Math.hypot(x, y - nearestY) > currentVessel.rWaist + 19) return;
-      bottle.star = true;
-      spawnConfetti(pos.x, pos.y, 12);
-      addFloatText(pos.x, pos.y - 20, '★ 摘到了！', '#fbbf24', true);
-      sfx.playSpinTick(4);
-      updateModeHUD();
     }
 
     function brakeWindow() {
@@ -1924,6 +1902,7 @@
     }
 
     $('brakeHelpBtn').onclick = () => {
+      if (isSolo()) return solo.help();
       if (blocked() || mode !== 'classic') return;
       clearInput();
       $('brakeHelp').classList.remove('hidden');
@@ -1939,50 +1918,8 @@
       for (const btn of $('bottlePicker').children) btn.disabled = lock;
     }
 
-    function updateClockHUD() {
-      const meter = $('heartsDisplay');
-      const text = run.seconds <= 0 ? '0.0 s' : run.seconds.toFixed(1) + ' s';
-      if (meter.textContent !== text) meter.textContent = text;
-      meter.classList.toggle('urgent', run.seconds <= 8 && run.seconds > 0 && !run.over);
-      $('timeBar').firstElementChild.style.transform = `scaleX(${Math.min(1,run.seconds/RUSH_SECONDS)})`;
-    }
-
-    function pauseRush() {
-      if (mode !== 'rush' || !run.started || run.over || blocked()) return;
-      tickClock(performance.now());
-      if (run.over) return;
-      clearInput();
-      $('pauseInfo').textContent = `剩余 ${run.seconds.toFixed(1)} 秒 · 本局 ${formatScore(run.score)} 分`;
-      $('pauseModal').classList.remove('hidden');
-      $('resumeRush').focus({ preventScroll: true });
-    }
-
-    function resumeRush() {
-      lastTime = run.clockAt = performance.now();
-      $('pauseModal').classList.add('hidden');
-    }
-
-    $('pauseBtn').onclick = pauseRush;
-    $('resumeRush').onclick = resumeRush;
-
-    function finishRush() {
-      if (run.over) return;
-      clearInput();
-      run.over = true;
-      if (bottle.state === 'celebrating') return;
-      showRoundOverModal();
-    }
-
-    function tickClock(now) {
-      if (mode !== 'rush' || !run.started || run.over) return;
-      const elapsed = Math.max(0, now - run.clockAt);
-      run.clockAt = Math.max(run.clockAt, now);
-      if (blocked()) return;
-      run.seconds = Math.max(0, run.seconds - elapsed / 1000);
-      updateClockHUD();
-      // A throw released before zero always finishes. A last-second pad can save the run.
-      if (!run.seconds && !['air','settling'].includes(bottle.state)) finishRush();
-    }
+    $('pauseBtn').onclick = () => solo.pause();
+    $('resumeRush').onclick = () => solo.resume();
 
     function completeThrow() {
       if (run.over) {
@@ -1990,56 +1927,7 @@
         return;
       }
       $('turnToast').classList.add('hidden');
-      if (mode === 'rush' && bottle.scored) pickTarget();
       placeBottleReady();
-      updateHUD();
-      renderLeaderboard();
-    }
-
-    function gradeChallenge(stuck, turns, onPad, points, tags, reason) {
-      run.attempts++;
-      if (mode === 'trail') run.lastTurns = turns;
-      if (stuck) {
-        run.sticks++;
-        if (onPad) run.hits++;
-      }
-      bottle.scored = stuck;
-      const mission = level();
-      let headline = stuck ? `${turns} 圈  +${formatScore(points)}` : (reason || '没站稳');
-      let detail = stuck ? tags.join(' · ') : '试着在瓶身竖直时再点一次';
-      if (mode === 'trail') {
-        const missing = [];
-        if (mission.turns && turns < mission.turns) missing.push(`还需转满 ${mission.turns} 圈`);
-        if (mission.star && !bottle.star) missing.push('还没摘到星');
-        if (mission.pad && !onPad) missing.push('还没落在杯垫上');
-        if (stuck && missing.length) {
-          headline = '立住了，再试一次';
-          detail = missing.join(' · ');
-        } else if (stuck) {
-          run.earned = run.attempts === 1 ? 3 : run.attempts <= 3 ? 2 : 1;
-          progress.stars[run.level] = Math.max(progress.stars[run.level], run.earned);
-          run.over = true;
-          headline = `${mission.name} · 过关！`;
-          detail = starsText(run.earned);
-          saveRecords();
-          spawnConfetti(bottle.x, world.tableY - 90, 42);
-        }
-      } else if (mode === 'rush') {
-        if (stuck && onPad && run.bonuses < MAX_BONUSES) {
-          run.seconds += 3;
-          run.bonuses++;
-          headline += '   +3 秒';
-        }
-        if (run.score > progress.rushBest) {
-          progress.rushBest = run.score;
-          run.rushRecord = true;
-          saveRecords();
-        }
-        run.history.unshift({ points, turns, onPad: stuck && onPad });
-        if (run.seconds <= 0) run.over = true;
-      }
-      showThrowResult(headline, detail);
-      bottle.resetTimer = mode === 'rush' ? .58 : .95;
       updateHUD();
       renderLeaderboard();
     }
@@ -2275,7 +2163,7 @@
       bottle.passedApex = false; bottle.firstImpactDone = false;
       bottle.postImpactTimer = 0; bottle.stillTimer = 0; bottle.sideTimer = 0;
       bottle.maxWobbleDeg = 0; bottle.trail = [];
-      bottle.braked = bottle.star = bottle.scored = false;
+      bottle.braked = false;
       bottle.locked = '';
       bottle.brakeAge = 0;
       bottle.lateLock = false;
@@ -2294,11 +2182,7 @@
     // =========================================================================
     function launchBottle(vx, vyUp, omega) {
       if (run.over || blocked() || bottle.state !== 'ready') return;
-      const now = performance.now();
-      tickClock(now);
-      if (run.over) return;
       run.started = true;
-      run.clockAt = now;
       placeBottleReady();
       lockGear(true);
       $('gameHud').classList.add('in-air');
@@ -2308,7 +2192,6 @@
       bottle.vy = -vyUp;
       bottle.omega = omega;
       bottle.surfaceVel = omega * 0.35;
-      if (mode === 'rush') updateModeHUD();
       sfx.playThrow(Math.min(1, Math.abs(omega) / 28));
     }
 
@@ -2322,10 +2205,6 @@
 
     function stepBottlePhysics(dt) {
       if (bottle.state === 'finished') return;
-      if (level()?.moving && (bottle.state === 'ready' || bottle.state === 'air')) {
-        run.phase += dt * (run.level === 5 ? 1.65 : 1.34);
-        positionTarget();
-      }
       const waveTarget = Math.max(-0.45, Math.min(0.45, -bottle.omega * 0.03 - bottle.vx * 0.0008));
       bottle.surfaceVel += ((waveTarget - bottle.surfaceTilt) * 65 - bottle.surfaceVel * 5.5) * dt;
       bottle.surfaceTilt += bottle.surfaceVel * dt;
@@ -2370,7 +2249,6 @@
 
         if (!bottle.firstImpactDone) {
           if (bottle.braked) bottle.brakeAge += h;
-          collectStar(p.comH);
           bottle.airSpin += bottle.omega * h;
           const fullTurns = Math.floor((Math.abs(bottle.airSpin) + 0.08) / (Math.PI * 2));
           if (fullTurns > bottle.announcedTurns) {
@@ -2564,10 +2442,6 @@
         sfx.playFail();
       }
 
-      if (mode !== 'classic') {
-        gradeChallenge(stuck, turns, onPad, points, tags, failReason);
-        return;
-      }
       const x = Math.max(132, Math.min(world.w - 132, bottle.x));
       if (short) {
         addFloatText(world.w/2, world.tableY - 100, '翻转不足，不扣心 · 再用力一点', '#fbbf24', true);
@@ -2649,8 +2523,9 @@
     }
 
     function prepareInput() {
-      if (mode === 'duel' || blocked() || run.over) return false;
+      if (mode === 'duel' || blocked() || (run.over && !isSolo())) return false;
       sfx.init();
+      if (isSolo()) return solo.prepare();
       if (bottle.state === 'air') { brake(); return false; }
       if (bottle.state === 'celebrating') completeThrow();
       return bottle.state === 'ready';
@@ -2660,7 +2535,7 @@
       if (!e.isPrimary || e.button !== 0 || input.spaceCharging || !prepareInput()) return;
       input.pointer = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
-      const pt = clientToWorld(e.clientX, e.clientY);
+      const pt = isSolo() ? {x:e.clientX,y:e.clientY} : clientToWorld(e.clientX, e.clientY);
       const now = performance.now();
       input.dragging = true;
       input.startX = pt.x;
@@ -2674,7 +2549,7 @@
 
     window.addEventListener('pointermove', (e) => {
       if (!input.dragging || input.pointer !== e.pointerId) return;
-      const pt = clientToWorld(e.clientX, e.clientY);
+      const pt = isSolo() ? {x:e.clientX,y:e.clientY} : clientToWorld(e.clientX, e.clientY);
       const now = performance.now();
       input.curX = pt.x;
       input.curY = pt.y;
@@ -2696,6 +2571,11 @@
       input.dragging = false;
       if (bottle.state !== 'ready') return;
 
+      // A short touch flick may be delivered with only down/up events.
+      if (isSolo()) {
+        solo.flick(e.clientX - input.startX, input.startY - e.clientY);
+        return;
+      }
       const dx = input.curX - input.startX;
       const upDist = input.startY - input.curY; // Positive when swiping UPWARD!
 
@@ -2713,19 +2593,19 @@
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', () => {
       clearInput();
-      lastTime = run.clockAt = performance.now();
+      lastTime = performance.now();
     });
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyP' && !e.repeat && !e.target.matches?.('input') && mode === 'rush') {
-        if (!$('pauseModal').classList.contains('hidden')) resumeRush();
-        else pauseRush();
+        if (!$('pauseModal').classList.contains('hidden')) solo.resume();
+        else solo.pause();
         return;
       }
       if (e.code === 'Escape') {
         if ($('leaderPanel').classList.contains('open')) toggleSheet(false);
         else if (!$('brakeHelp').classList.contains('hidden')) $('closeBrakeHelp').click();
-        else if (!$('pauseModal').classList.contains('hidden')) resumeRush();
+        else if (!$('soloHelp').classList.contains('hidden') || !$('pauseModal').classList.contains('hidden')) solo.resume();
         else if (!$('switchModal').classList.contains('hidden')) $('switchModal').classList.add('hidden');
         else if (!$('qrModal').classList.contains('hidden')) $('qrModal').classList.add('hidden');
         else if (!$('welcomeModal').classList.contains('hidden')) $('welcomeModal').classList.add('hidden');
@@ -2761,6 +2641,7 @@
         e.preventDefault();
         input.spaceCharging = false;
         if (bottle.state === 'ready') {
+          if (isSolo()) { solo.keyboard(); return; }
           const cfg = keyboardLaunch();
           launchBottle(cfg.vx, cfg.vyUp, cfg.omega);
         }
@@ -2788,18 +2669,20 @@
       }
     }
 
+    function updateCharge(dt) {
+      if (!input.spaceCharging) return;
+      const steer = Number(input.aimRight) - Number(input.aimLeft);
+      input.aim = Math.min(160, Math.max(-140, input.aim + steer*dt*210));
+      input.spaceCharge += dt * 0.92 * input.spaceDir;
+      if (input.spaceCharge >= 1) { input.spaceCharge = 1; input.spaceDir = -1; }
+      if (input.spaceCharge <= 0.06) { input.spaceCharge = 0.06; input.spaceDir = 1; }
+    }
     function updateFX(dt) {
       fx.shake = Math.max(0, fx.shake - dt * 22);
       updateRewards(dt);
       if (fx.clutchBurst && (fx.clutchBurst.age += dt) >= .7) fx.clutchBurst = null;
 
-      if (input.spaceCharging) {
-        const steer = Number(input.aimRight) - Number(input.aimLeft);
-        input.aim = Math.min(160, Math.max(-140, input.aim + steer*dt*210));
-        input.spaceCharge += dt * 0.92 * input.spaceDir;
-        if (input.spaceCharge >= 1) { input.spaceCharge = 1; input.spaceDir = -1; }
-        if (input.spaceCharge <= 0.06) { input.spaceCharge = 0.06; input.spaceDir = 1; }
-      }
+      updateCharge(dt);
 
       const clearanceAboveTop = Math.max(0, 65 - (bottle.y - currentVessel.H));
       const targetZoom = bottle.state === 'air'
@@ -2814,8 +2697,6 @@
         fx.slowMo = .48;
       } else if (nearTable && rawTurns >= 2.65 && (upDeg < 38 || capDeg < 20)) {
         fx.slowMo = 0.48;
-      } else if (mode !== 'classic' && bottle.state === 'air' && !bottle.braked && bottle.passedApex) {
-        fx.slowMo = .7;
       } else {
         fx.slowMo += (1.0 - fx.slowMo) * Math.min(1, dt * 10);
       }
@@ -2878,9 +2759,9 @@
       c.closePath();
     }
 
-    function drawBottleAt(x, y, angle, alpha = 1, drawWater = true) {
+    function drawBottleAt(x, y, angle, alpha = 1, drawWater = true, pivot) {
       const v = currentVessel;
-      const { comH } = getMassProps();
+      const comH = pivot ?? getMassProps().comH;
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -3003,9 +2884,6 @@
     let skyKey = '';
     const skyColors = {
       classic: ['#091833','#244895','#df8b98','#ffe9ad','#4971aa','#293b77','#13264e','#081831'],
-      trail: ['#141336','#572d8a','#f58c9e','#fff1c5','#8a5d9c','#513678','#2b225d','#140f34'],
-      rush: ['#2d1b48','#a34870','#ffad63','#fff1bd','#c76560','#783750','#3a2044','#20152f'],
-      duel: ['#062239','#08697e','#fac78b','#ffffd5','#4c9c9e','#235569','#0f374f','#081e34'],
       light: ['#83cefc','#bfe9ff','#fff1d8','#fffce5','#9bc6dd','#82a9c7','#5a81a3','#abc7de']
     };
 
@@ -3026,13 +2904,13 @@
       let seed = 137;
       const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       const unit = Math.min(w,h)/480;
-      const mx = w * .775, my = horizon * (mode === 'rush' ? .57 : .345), r = unit * (mode === 'rush' ? 46 : 32);
+      const mx = w * .775, my = horizon * .345, r = unit * 32;
       const halo = g.createRadialGradient(mx,my,r*.92,mx,my,r*4.5);
       halo.addColorStop(0,'#ffdd994d'); halo.addColorStop(1,'#ffefb800');
       g.fillStyle = halo; g.fillRect(0,0,w,h);
       g.fillStyle = colors[3];
       g.beginPath(); g.arc(mx,my,r,0,Math.PI*2); g.fill();
-      if (!isLightTheme && mode !== 'rush') {
+      if (!isLightTheme) {
         g.fillStyle = '#f7c98f60';
         for (let i=0; i<9; i++) {
           const a = random()*Math.PI*2, d = random()*r*.77;
@@ -3136,28 +3014,8 @@
         const dy = -24 + 4*Math.sin(performance.now()*.004);
         ctx.beginPath(); ctx.moveTo(-8,dy-6); ctx.lineTo(0,dy); ctx.lineTo(8,dy-6); ctx.stroke();
       }
-      const bonus = mode === 'rush' && run.bonuses < MAX_BONUSES ? '加时 +3s' : level()?.pad ? '目标杯垫' : '杯垫 ×1.5';
       ctx.fillStyle = '#fff0b0'; ctx.font = '800 12px -apple-system,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(level()?.moving ? '‹  '+bonus+'  ›' : bonus,0,18);
-      ctx.restore();
-    }
-
-    function drawCollectible() {
-      if (!level()?.star || bottle.star) return;
-      const {x,y} = starLocation();
-      const phase = performance.now()*.004;
-      ctx.save(); ctx.translate(x,y); ctx.rotate(Math.sin(phase)*.14);
-      const size = 19 + 2*Math.sin(phase);
-      ctx.strokeStyle='#ffe380bb'; ctx.lineWidth=1.5; ctx.setLineDash([4,5]);
-      ctx.beginPath(); ctx.arc(0,0,28,0,Math.PI*2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle='#ffcd38'; ctx.shadowColor='#ffae00'; ctx.shadowBlur=18;
-      ctx.beginPath();
-      for(let i=0;i<10;i++) {
-        const a = i*Math.PI/5 - Math.PI/2, r = i%2 ? size*.51 : size;
-        ctx.lineTo(r*Math.cos(a),r*Math.sin(a));
-      }
-      ctx.closePath(); ctx.fill(); ctx.strokeStyle='#fff3a4'; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillText('杯垫 ×1.5',0,18);
       ctx.restore();
     }
 
@@ -3472,7 +3330,6 @@
       ctx.translate(-world.w * 0.5, -(world.tableY + 25));
 
       drawPlatform();
-      drawCollectible();
 
       for (const rp of fx.ripples) {
         ctx.strokeStyle = `rgba(56, 189, 248, ${rp.alpha})`;
@@ -3617,52 +3474,27 @@
 
     function updateModeHUD() {
       const status = $('heartsDisplay'), label = $('liveRankPill');
-      const trail = mode === 'trail', rush = mode === 'rush';
-      $('brakeHelpBtn').classList.toggle('hidden', mode !== 'classic');
-      $('stageTrack').classList.toggle('hidden', !trail);
-      $('pauseBtn').classList.toggle('hidden', !rush || !run.started || run.over);
-      $('timeBar').classList.toggle('hidden', !rush);
+      $('brakeHelpBtn').classList.remove('hidden');
+      for (const id of ['stageTrack','pauseBtn','timeBar']) $(id).classList.add('hidden');
       status.className = 'hearts-row';
-      status.removeAttribute('title');
-      status.removeAttribute('aria-label');
-      status.removeAttribute('role');
-      if (trail) {
-        const mission = level();
-        status.textContent = `第 ${run.level+1} 关`;
-        label.textContent = mission.star && bottle.star
-          ? (mission.pad ? '已摘星 · 在移动杯垫上立住' : '已摘星 · 立住就过关') : mission.goal;
-        $('stageTrack').innerHTML = LEVELS.map((l, i) => {
-          const locked = i > unlockedLevel(), stars = progress.stars[i];
-          return `<button data-level="${i}" ${locked ? 'disabled' : ''} class="${i === run.level ? 'active' : ''}"
-            title="${l.name} · ${l.goal}" aria-label="第${i+1}关 ${l.name} ${locked ? '未解锁' : stars+'星'}" aria-pressed="${i === run.level}">
-            ${locked ? '🔒' : '0'+(i+1)}${locked ? '' : '<small>'+starsText(stars)+'</small>'}</button>`;
-        }).join('');
-      } else if (rush) {
-        updateClockHUD();
-        label.textContent = run.started
-          ? `已立 ${run.sticks} 次 · 杯垫加时 ${run.bonuses}/${MAX_BONUSES}`
-          : '首投开始计时 · 命中杯垫 +3 秒';
-      } else {
-        status.title = `开局 ${START_HEARTS} 颗心。${heartRule}`;
-        status.setAttribute('role', 'img');
-        status.setAttribute('aria-label', `剩余 ${run.hearts} 颗心，最多 ${MAX_HEARTS} 颗`);
-        status.classList.toggle('last-heart', run.hearts === 1);
-        status.innerHTML = Array.from({length:MAX_HEARTS}, (_,i) =>
-          `<span class="heart-slot${i >= run.hearts ? ' heart-lost' : ''}${i >= START_HEARTS ? ' bonus-slot' : ''}">
-             <svg viewBox="0 0 24 22" aria-hidden="true">
-               <path d="M12 20.4C9 17.9 1.6 12.8 1.6 7.4A5.8 5.8 0 0 1 12 4a5.8 5.8 0 0 1 10.4 3.4C22.4 12.8 15 17.9 12 20.4Z"/>
-               <path class="heart-shine" d="M5.3 7a3 3 0 0 1 2.5-2.5"/>
-             </svg>
-           </span>`).join('');
-        label.textContent = run.over ? '本局结束' : run.hearts === 1
-          ? `单投超 ${rebirthTarget}重生` : `单投超 ${heartTarget} +1 ♥`;
-      }
-      $('scoreLabel').textContent = trail ? '本关投掷' : '本局得分';
-      $('flipLabel').textContent = trail ? '收集星星' : rush ? '冲刺最佳' : '最高圈数';
-      $('scoreText').textContent = trail ? run.attempts + ' 次' : formatScore(run.score);
-      $('bestFlipText').textContent = trail ? progress.stars.reduce((a,b)=>a+b,0) + '/18' : rush ? formatScore(progress.rushBest)
-        : Math.max(run.maxFlipsInRun,records.bestSingleFlips) + '圈';
-      $('newRunBtn').textContent = trail ? '↻ 重试' : '↻ 重开';
+      status.title = `开局 ${START_HEARTS} 颗心。${heartRule}`;
+      status.setAttribute('role', 'img');
+      status.setAttribute('aria-label', `剩余 ${run.hearts} 颗心，最多 ${MAX_HEARTS} 颗`);
+      status.classList.toggle('last-heart', run.hearts === 1);
+      status.innerHTML = Array.from({length:MAX_HEARTS}, (_,i) =>
+        `<span class="heart-slot${i >= run.hearts ? ' heart-lost' : ''}${i >= START_HEARTS ? ' bonus-slot' : ''}">
+           <svg viewBox="0 0 24 22" aria-hidden="true">
+             <path d="M12 20.4C9 17.9 1.6 12.8 1.6 7.4A5.8 5.8 0 0 1 12 4a5.8 5.8 0 0 1 10.4 3.4C22.4 12.8 15 17.9 12 20.4Z"/>
+             <path class="heart-shine" d="M5.3 7a3 3 0 0 1 2.5-2.5"/>
+           </svg>
+         </span>`).join('');
+      label.textContent = run.over ? '本局结束' : run.hearts === 1
+        ? `单投超 ${rebirthTarget}重生` : `单投超 ${heartTarget} +1 ♥`;
+      $('scoreLabel').textContent = '本局得分';
+      $('flipLabel').textContent = '最高圈数';
+      $('scoreText').textContent = formatScore(run.score);
+      $('bestFlipText').textContent = Math.max(run.maxFlipsInRun,records.bestSingleFlips) + '圈';
+      $('newRunBtn').textContent = '↻ 重开';
       updatePlayHint();
     }
 
@@ -3671,38 +3503,6 @@
       $('streakBadge').classList.toggle('hidden', run.streak < 2 || mode === 'duel');
       $('streakBadge').textContent = `🔥 ${run.streak} 连立`;
     }
-
-    function renderChallengePanel() {
-      let body = '';
-      const tip = '<section><h3>空中刹车</h3><p>看准白点，进绿区时轻点画面或再按空格，进金区可尝试倒立。每投只能刹车一次，落地站稳才算成功。</p></section>';
-      $('openRankBtn').textContent = '战绩';
-      $('boardTitle').textContent = MODES[mode];
-      $('onlineStatusText').textContent = '本机记录 · 独立于经典榜';
-      if (mode === 'trail') {
-        const rows = LEVELS.map((mission,i) => `<div class="record-line">
-          <span>0${i+1}　${mission.name}</span>
-          <b class="stars">${i>unlockedLevel() ? '未解锁' : starsText(progress.stars[i])}</b>
-        </div>`).join('');
-        const hints = [
-          '试着向上滑一小段，转一圈后立住。水量在 28% 到 43% 时比较稳。',
-          '拉长滑动距离，等第二圈再刹车。也可以按住空格，等预估圈数到 2 圈后松开。',
-          '右上方斜滑可以扔得更远。让预计落点对准杯垫，落稳后以瓶身中心判定。',
-          '让瓶身在空中碰到星星，落地后还要站稳。先试试中等力度。',
-          '杯垫来回移动，首次触桌时停下。观察它的节奏，提前一点出手。',
-          '先用中等力度穿过星星，再预判杯垫的位置。同一投完成摘星和命中才算过关。'
-        ];
-        body = `<section><h3>第 ${run.level+1} 关 · ${level().name}</h3><p>${hints[run.level]}</p></section>
-          <div>${rows}</div><section><h3>一次过关，拿满三星</h3><p>第 1 投过关得 3 星，第 2～3 投得 2 星，其余得 1 星。点选已解锁的关卡可刷新星级。</p></section>`;
-      } else if (mode === 'rush') {
-        const rows = run.history.slice(0,5).map((h,i)=>`<div class="record-line"><span>第 ${run.attempts-i} 投</span>
-          <span>${h.points ? (h.turns + ' 圈' + (h.onPad?' · 命中':'')) : '失误'}</span><b>+${formatScore(h.points)}</b></div>`).join('');
-        body = `<div class="personal-best">冲刺最佳 <b>${formatScore(progress.rushBest)}</b></div>
-          <section><h3>45 秒，能拿多少分？</h3><p>首投出手开始倒计时。失误不断局，落稳杯垫加 3 秒，最多加时 5 次。时间到之前出手的最后一投也算分。</p></section>
-          <section><h3>最近投掷</h3>${rows || '<p>等待第一次出手</p>'}</section>`;
-      }
-      $('challengePanel').innerHTML = body + tip;
-    }
-
 
     // Retain the server's order on exact ties (including the player's own row).
     // An improved local record is provisional until the server confirms its place.
@@ -3802,7 +3602,11 @@
         race.renderBoard();
         return;
       }
-      if (!classic) { renderChallengePanel(); return; }
+      if (isSolo()) {
+        $('refreshBoardBtn').classList.remove('hidden');
+        solo.board.render(mode,run.level);
+        return;
+      }
       $('boardTitle').textContent = '经典排行榜';
       const listEl = document.getElementById('leaderboardList');
       listEl.innerHTML = '';
@@ -3854,7 +3658,9 @@
     }
 
     function startNewRun(nextMode = mode, levelIndex = run.level ?? 0) {
-      const enteringClassic = nextMode === 'classic' && mode !== 'classic';
+      const changed = mode !== nextMode;
+      const enteringClassic = nextMode === 'classic' && changed;
+      if (isSolo()) solo.close();
       if (mode === 'duel') race.close();
       mode = nextMode;
       if (enteringClassic) fetchCloudLeaderboard();
@@ -3873,6 +3679,9 @@
       if (mode === 'duel') {
         $('streakBadge').classList.add('hidden');
         race.enter();
+      } else if (isSolo()) {
+        solo.enter();
+        if (changed) solo.board.refresh();
       } else updateHUD();
       renderLeaderboard();
     }
@@ -3886,44 +3695,27 @@
       $('roundModal').classList.remove('hidden');
       $('gameHud').classList.remove('in-air');
       $('playHint').textContent = '';
-      const classic = mode === 'classic', trail = mode === 'trail';
-      $('retryLevel').classList.toggle('hidden', !trail);
-      $('roundNick').classList.toggle('hidden', !classic);
-      $('modalRankBtn').textContent = classic ? '看榜单' : '看战绩';
+      $('retryLevel').classList.add('hidden');
+      $('roundNick').classList.remove('hidden');
+      $('modalRankBtn').textContent = '看榜单';
       $('modalNameInput').value = records.playerName;
-      let icon, title, msg, again = '再来一局';
-      let stats = [['最终总分', formatScore(run.score)], ['最高圈数',run.maxFlipsInRun+' 圈'], ['最长连立',run.maxStreak+' 连']];
-      if (classic) {
-        const rank = computeCurrentRank(run.score);
-        icon = run.score > 0 && rank <= 3 ? '🏆' : '🍼';
-        title = run.score ? `本局${cloud.online ? '全网' : '本地'}第 ${rank} 名` : '下次一定立住！';
-        msg = run.score ? `经典最高分 ${formatScore(records.bestTotalScore)} · 本局绝杀 ${run.clutches} 次\n本局最高一投 ${formatScore(run.bestThrowScore)} 分`
-          : '试试 35% 水量，等白点转一圈进绿区再刹车。';
-        if (run.heartsEarned) msg += `\n高分续命 ${run.heartsEarned} 次` + (run.rebirths ? ` · 绝境重生 ${run.rebirths} 次` : '');
-      } else if (trail) {
-        const last = run.level === LEVELS.length - 1;
-        icon = starsText(run.earned);
-        title = last ? '星轨全线通关！' : `${level().name} · 过关`;
-        msg = last ? `共收集 ${progress.stars.reduce((a,b)=>a+b,0)} / 18 星，重玩关卡可以刷新星级。` :
-          `下一关 · ${LEVELS[run.level+1].name}，${LEVELS[run.level+1].goal}`;
-        stats = [['本关投掷',run.attempts+' 次'],['本投圈数',run.lastTurns+' 圈'],['最佳星级',progress.stars[run.level]+' 星']];
-        again = last ? '从第一关再来' : '下一关 →';
-      } else if (mode === 'rush') {
-        icon = run.rushRecord ? '🏆' : '⏱';
-        title = run.rushRecord ? '刷新冲刺纪录！' : '冲刺结束';
-        msg = `共出手 ${run.attempts} 次 · 命中杯垫 ${run.hits} 次 · 加时 ${run.bonuses*3} 秒`;
-        stats = [['冲刺总分',formatScore(run.score)],['成功立住',run.sticks+' 次'],['个人最佳',formatScore(progress.rushBest)]];
-      }
+      const stats = [['最终总分', formatScore(run.score)], ['最高圈数',run.maxFlipsInRun+' 圈'], ['最长连立',run.maxStreak+' 连']];
+      const rank = computeCurrentRank(run.score);
+      const icon = run.score > 0 && rank <= 3 ? '🏆' : '🍼';
+      const title = run.score ? `本局${cloud.online ? '全网' : '本地'}第 ${rank} 名` : '下次一定立住！';
+      let msg = run.score ? `经典最高分 ${formatScore(records.bestTotalScore)} · 本局绝杀 ${run.clutches} 次\n本局最高一投 ${formatScore(run.bestThrowScore)} 分`
+        : '试试 35% 水量，等白点转一圈进绿区再刹车。';
+      if (run.heartsEarned) msg += `\n高分续命 ${run.heartsEarned} 次` + (run.rebirths ? ` · 绝境重生 ${run.rebirths} 次` : '');
       $('modalBadge').textContent = icon;
       $('modalTitle').textContent = title;
       $('modalRankMsg').textContent = msg;
-      if (classic && run.newBests.size) {
+      if (run.newBests.size) {
         const best = document.createElement('span');
         best.className = 'round-best';
         best.textContent = '个人新高 · ' + [...run.newBests].map(key => BEST_LABELS[key]).join('、');
         $('modalRankMsg').append('\n', best);
       }
-      $('playAgainBtn').textContent = again;
+      $('playAgainBtn').textContent = '再来一局';
       $('roundStats').replaceChildren();
       for (const [label,value] of stats) {
         const stat = document.createElement('div');
@@ -3936,6 +3728,7 @@
     let pendingMode = null;
     function requestMode(next) {
       $('brakeHelp').classList.add('hidden');
+      $('soloHelp').classList.add('hidden');
       if (!$('welcomeModal').classList.contains('hidden') || !$('qrModal').classList.contains('hidden') ||
           !$('pauseModal').classList.contains('hidden')) return;
       clearInput();
@@ -3965,7 +3758,7 @@
     });
     $('retryLevel').onclick = () => startNewRun();
     $('newRunBtn').onclick = () => requestMode(mode);
-    $('playAgainBtn').onclick = () => startNewRun(mode, mode === 'trail' ? (run.level + 1) % LEVELS.length : 0);
+    $('playAgainBtn').onclick = () => startNewRun(mode, mode === 'trail' ? solo.nextLevel() : 0);
 
 
     // Mobile Sheet Open / Close
@@ -4066,6 +3859,7 @@
       const syncName = () => {
         if (records.bestTotalScore > 0) syncScoreToCloud(true);
         race.rename();
+        solo.board.rename();
       };
       if (immediateSync) syncName();
       else renameTimer = setTimeout(syncName,450);
@@ -4157,7 +3951,8 @@
         : '来比比谁一投拿的分更高！';
       if (board === 'streak') headline = records.bestStreak
         ? `我的最长纪录是 ${records.bestStreak} 连立，你能超过我吗？` : '比一比谁能连续立住更多次！';
-      if (mode === 'trail') headline = `我在星轨六关收集了 ${progress.stars.reduce((a,b)=>a+b,0)} 颗星！`;
+      if (mode === 'trail') headline = `我在物理挑战拿到 ${solo.board.stars()} / 18 颗星，来比比谁先满星！`;
+      if (mode === 'rush') headline = solo.share();
       const title = '疯狂立水瓶 · ' + MODES[mode];
       const shareText = `${title}，${headline} ${shareUrl}`.trim();
       if (navigator.share) {
@@ -4218,8 +4013,14 @@
     });
     $('closeQrBtn').onclick = () => $('qrModal').classList.add('hidden');
 
+    // Race settings and the read-only history of the original challenges.
+    if (!records.challenges || typeof records.challenges !== 'object') records.challenges = {};
     const race = createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
       toggleSheet, gameLink, escapeHtml, reducedMotion, active:()=>mode==='duel' });
+
+    const solo = createSoloGame({ $,canvas,ctx,view,bottle,run,input,sfx,records,saveRecords,isHosted,
+      reducedMotion,clearInput,blocked,lockGear,updateCharge,renderLeaderboard,escapeHtml,drawBottleAt,
+      active:()=>isSolo()?mode:null,gear:()=>[VESSELS.indexOf(currentVessel),Math.round(fillLevel*100)] });
 
     // Bootstrap
     document.querySelectorAll('[data-heart-rule]').forEach(el => { el.textContent = heartRule; });
@@ -4236,8 +4037,9 @@
     renderVesselPicker();
     startNewRun(mode, unlockedLevel());
     const requestedBoard = new URLSearchParams(location.search).get('board');
-    const openBoard = mode === 'classic' && Object.hasOwn(BOARD_LABELS, requestedBoard);
-    if (openBoard) selectBoard(requestedBoard);
+    const classicBoard = mode === 'classic' && Object.hasOwn(BOARD_LABELS, requestedBoard);
+    const openBoard = classicBoard || (isSolo() && requestedBoard === mode);
+    if (classicBoard) selectBoard(requestedBoard);
     if (openBoard && matchMedia('(max-width:900px)').matches) toggleSheet(true);
     else if (mode !== 'duel') fetchCloudLeaderboard();
 
@@ -4250,7 +4052,11 @@
         requestAnimationFrame(loop);
         return;
       }
-      tickClock(now);
+      if (isSolo()) {
+        solo.frame(now);
+        requestAnimationFrame(loop);
+        return;
+      }
       if (!blocked() && bottle.state !== 'finished') {
         updateFX(rawDt);
         stepBottlePhysics(rawDt*fx.slowMo);

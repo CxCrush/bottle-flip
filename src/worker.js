@@ -1,5 +1,11 @@
 import INDEX_HTML from "../index.html";
 import { raceAPI } from "./race-api.js";
+import { soloAPI } from "./solo-api.js";
+import soloCSS from "./solo.css" with {type:"text"};
+import soloCore from "./solo-core.js" with {type:"text"};
+import soloArt from "./solo-art.js" with {type:"text"};
+import soloBoard from "./solo-board.js" with {type:"text"};
+import soloClient from "./solo-client.js" with {type:"text"};
 import raceCSS from "./race.css" with {type:"text"};
 import raceCore from "./race-core.js" with {type:"text"};
 import raceArt from "./race-art.js" with {type:"text"};
@@ -8,6 +14,11 @@ import raceClient from "./race-client.js" with {type:"text"};
 // Local file previews use ordinary script tags. Inline the same sources on
 // Pages so a slow connection never mixes the physics and UI of two releases.
 const GAME_HTML = INDEX_HTML
+  .replace('<link rel="stylesheet" href="./src/solo.css">', () => `<style>${soloCSS}</style>`)
+  .replace('<script src="./src/solo-core.js"></script>', () => `<script>${soloCore}</script>`)
+  .replace('<script src="./src/solo-art.js"></script>', () => `<script>${soloArt}</script>`)
+  .replace('<script src="./src/solo-board.js"></script>', () => `<script>${soloBoard}</script>`)
+  .replace('<script src="./src/solo-client.js"></script>', () => `<script>${soloClient}</script>`)
   .replace('<link rel="stylesheet" href="./src/race.css">', () => `<style>${raceCSS}</style>`)
   .replace('<script src="./src/race-core.js"></script>', () => `<script>${raceCore}</script>`)
   .replace('<script src="./src/race-art.js"></script>', () => `<script>${raceArt}</script>`)
@@ -509,6 +520,9 @@ export default {
     const meta = extractClientMeta(request);
 
     try {
+      if (url.pathname === "/api/solo" || url.pathname === "/api/solo/leaderboard") {
+        return await soloAPI(request, env.DB, sanitizeNickname);
+      }
       if (url.pathname === "/api/race" || url.pathname === "/api/race/leaderboard") {
         return await raceAPI(request, env.DB, sanitizeNickname);
       }
