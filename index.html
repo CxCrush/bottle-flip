@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="疯狂立水瓶" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0b1120" />
-  <meta name="description" content="上滑转瓶，挑战经典四榜、六关物理挑战和极限生存，或在双人跑酷里与电脑和好友同场竞速。" />
+  <meta name="description" content="上滑转瓶，挑战经典四榜、六关物理挑战和极限生存。慢镜练刹车，挑战每日一瓶。" />
   <title>疯狂立水瓶 · 天台挑战</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍼</text></svg>" />
   <style>
@@ -563,8 +563,6 @@
     html.dark[data-mode="trail"] { --mode:#ccb0ff; --mode-wash:#332859; }
     html[data-mode="rush"] { --mode:#ab4804; --mode-wash:#ffefde; }
     html.dark[data-mode="rush"] { --mode:#ffba7d; --mode-wash:#45293a; }
-    html[data-mode="duel"] { --mode:#087f74; --mode-wash:#dcf8ee; }
-    html.dark[data-mode="duel"] { --mode:#63efce; --mode-wash:#143a45; }
     body { background:radial-gradient(ellipse at top, var(--mode-wash), transparent 78%),var(--bg); }
     button { font-family:inherit; touch-action:manipulation; }
     button:focus-visible { outline:2px solid var(--mode); outline-offset:2px; }
@@ -579,8 +577,6 @@
     .score-label { font-size:11px; font-weight:600; }
     .score-val { font-size:20px; color:var(--mode); }
     #bestFlipText { color:var(--fg); }
-    [data-mode="duel"] #scoreText { color:var(--ice); }
-    [data-mode="duel"] #bestFlipText { color:var(--fire); }
     .top-actions button { min-height:34px; }
     .main-area,.stage-col { gap:12px; }
     .modes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); flex:none; gap:6px; }
@@ -961,8 +957,8 @@
     }
 
   </style>
-  <link rel="stylesheet" href="./src/race.css">
   <link rel="stylesheet" href="./src/solo.css">
+  <link rel="stylesheet" href="./src/training.css">
 </head>
 <body>
   <div class="app-shell">
@@ -997,7 +993,7 @@
           <button data-mode="classic" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0ZM7 6H3q0 7 5 6m9-6h4q0 7-5 6m-4 3v5m-4 0h8"/></svg>经典冲榜</button>
           <button data-mode="trail" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 3 6 6.6 1-4.8 4.7 1.2 6.6-6-3.1-6 3.1 1.2-6.6L2.4 9 9 8Z"/></svg>物理挑战</button>
           <button data-mode="rush" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 14l3-4m-5-8h4m-2 0v3m7 2 2-2"/></svg>极限生存</button>
-          <button data-mode="duel" aria-label="双人对战 · 双人跑酷" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 22V3m0 1c5-5 9 4 15-1v11c-6 5-10-4-15 1m5-12v10m5-8v10M5 9c5-5 9 4 15-1"/></svg>双人跑酷</button>
+          <button data-mode="daily" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5"/></svg>每日一瓶</button>
         </nav>
         <div id="stageWrap" class="canvas-card">
           <canvas id="gameCanvas" aria-label="向上滑动或按住空格再松开，空中轻点画面或再按空格可刹车一次"></canvas>
@@ -1013,6 +1009,13 @@
             <div id="timeBar" class="hidden" aria-hidden="true"><i></i><i></i></div>
             <div id="soloGoals"></div>
           </div>
+          <div id="coachRail" class="hidden" aria-hidden="true">
+            <strong id="airTurns"></strong>
+            <div class="rhythm-line"><i class="zone"></i><i id="lastTapDot" class="hidden"></i><i id="rhythmDot"></i></div>
+            <strong id="rhythmNote"></strong>
+          </div>
+          <div id="introGoal" class="hidden"></div>
+          <div id="dailyGoal" class="hidden"></div>
           <div id="playHint" class="play-hint"></div>
           <div id="soloNotice" class="hidden" role="status"></div>
           <div id="soloHelp" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="soloHelpTitle">
@@ -1067,17 +1070,12 @@
           </div>
           <canvas id="rewardCanvas" class="hidden" aria-hidden="true" width="1" height="1"></canvas>
 
-          <div id="raceStage" aria-label="双人跑酷，上方是对手，下方是你。光带亮起时上划起跳，快落地时可提前上划接跳。">
-            <div class="race-lane" id="raceUpper"></div>
-            <div class="race-lane" id="raceLower"></div>
-            <div id="raceVersus" aria-hidden="true">VS</div>
-            <div id="raceCount" class="hidden" role="status"></div>
-            <div id="raceNetwork" class="hidden" role="status"></div>
+          <div id="studyPanel" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="studyTitle">
+            <div class="modal-box"><h2 id="studyTitle"></h2>
+              <div id="studyContent"></div>
+              <button class="btn" type="button" id="studyClose">返回游戏</button>
+            </div>
           </div>
-          <div id="raceModal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="raceHeading">
-            <div class="modal-box" id="raceDialog"></div>
-          </div>
-
           <div id="brakeHelp" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="brakeTitle">
             <div class="modal-box">
               <h2 id="brakeTitle">经典冲榜 · 刹车与续命</h2>
@@ -1090,6 +1088,8 @@
               </div>
               <p class="clutch-note">极限绝杀 · 触桌前 0.2 秒内在绿区刹车并正立，额外加 50%。</p>
               <p><b>高分续命</b> · 开局 3 颗心，倒地扣 1 颗。<br><span data-heart-rule></span></p>
+              <p><b>慢镜</b> · 点按钮预备，落地前自动放慢，也可空中按 F 或点按钮。首次立住、单投达 1 万分、每 2 连立或连续失误 2 次可补充，最多 2 次。</p>
+              <p><b>加旋</b> · 最多多转 16 圈。用「练习」重练同一投，慢镜不限量，成绩不上榜。</p>
               <button id="closeBrakeHelp" class="btn btn-primary">继续游戏</button>
             </div>
           </div>
@@ -1124,7 +1124,7 @@
               </div>
 
               <div style="display:flex; gap:7px; margin-bottom:8px;">
-                <button id="shareScoreBtn" class="btn" style="flex:1; padding:10px;">📣 晒战绩约战</button>
+                <button id="shareScoreBtn" class="btn" style="flex:1; padding:10px;">分享给朋友</button>
                 <button id="modalRankBtn" class="btn mobile-only" style="flex:1; padding:10px;">🏆 看全网榜</button>
               </div>
               <button id="playAgainBtn" class="btn btn-primary" style="width:100%; padding:11px; font-size:13px;">
@@ -1139,7 +1139,7 @@
               <div style="font-size:34px;">🍼🏆</div>
               <h2 style="margin:6px 0 4px; font-size:18px;">修改玩家昵称</h2>
               <p style="margin:0 0 12px; font-size:12px; color:var(--muted); line-height:1.45;">
-                这个名字会显示在排行榜和双人跑酷中。
+                这个名字会显示在排行榜中。
               </p>
               <div class="nick-box" style="margin-bottom:12px; padding:7px 10px;">
                 <input id="welcomeNameInput" class="nick-input" type="text" maxlength="12" placeholder="输入你的昵称 (最多12字)" />
@@ -1169,30 +1169,12 @@
           </div>
         </div>
 
-        <div id="raceDock">
-          <div id="raceLobby">
-            <div class="race-tip"><span>光带亮起就上划，落地前可接跳</span><button id="raceRules" type="button">玩法与计分</button></div>
-            <div class="race-buttons">
-              <button id="raceSolo" class="race-button race-primary">
-                <svg viewBox="0 0 24 24"><path d="M12 4v4M3 13H1m20 0h2"/><circle cx="12" cy="3" r="1"/><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M8 12v2m8-2v2m-6 3h4"/></svg>
-                人机对战
-              </button>
-              <button id="raceOnline" class="race-button race-secondary">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-6 6-6 12 0 18 6-6 6-12 0-18Z"/></svg>
-                联网对战
-              </button>
-            </div>
-          </div>
-          <div id="racePlaying" class="hidden">
-            <div class="race-tip"><span id="raceTip">光带亮起时上划起跳</span><b id="raceLimit">限时 90 秒</b></div>
-            <div class="race-buttons">
-              <button id="raceJump" class="race-button race-primary">
-                <svg viewBox="0 0 24 24"><path d="m5 18 7-6 7 6M5 11l7-6 7 6"/></svg>
-                <span id="raceAction">上划起跳</span>
-              </button>
-              <button id="racePause" class="race-button">暂停</button>
-            </div>
-          </div>
+        <div class="training-controls">
+          <button type="button" id="slowBtn" aria-pressed="false" title="出手前预备，或飞行中按 F 启用慢镜"><svg viewBox="0 0 24 24"><path d="M8 3h8M12 3v4M6 8 4 6M18 8l2-2M12 14l4-4"/><circle cx="12" cy="14" r="8"/></svg><span id="slowText">慢镜 ×1</span></button>
+          <button type="button" id="spinBtn"><svg viewBox="0 0 24 24"><path d="M4 8a9 9 0 1 1 0 8M4 3v6h6M9 13h7m-3.5-3.5v7"/></svg><span id="spinText">加旋</span></button>
+          <button type="button" id="practiceBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 21 3m-5 0h5v5"/></svg><span id="practiceText">练习</span></button>
+          <button type="button" id="repeatBtn" class="hidden" title="重练上一投 (R)"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 0 5"/></svg>同投</button>
+          <button type="button" id="growthBtn"><svg viewBox="0 0 24 24"><path d="M4 19v-5m6 5V9m6 10V5M2 22h20M4 8l8-5M8 3h4v4"/></svg>成长</button>
         </div>
         <!-- Thumb-Friendly Bottom Control Dock -->
         <div class="bottom-dock">
@@ -1234,7 +1216,7 @@
           <span class="nick-label">昵称:</span>
           <input id="playerNameInput" class="nick-input" type="text" maxlength="12" value="挑战者" placeholder="输入上榜昵称" />
           <button id="boardDiceBtn" class="btn" style="padding:4px 7px; font-size:12px;" title="随机生成名字">🎲</button>
-          <button id="inviteBtn" class="btn" style="padding:4px 8px; font-size:11px;">📣 约战</button>
+          <button id="inviteBtn" class="btn" style="padding:4px 8px; font-size:11px;">分享</button>
         </div>
 
         <div id="singleSummary" class="single-summary hidden">
@@ -1262,13 +1244,15 @@
     </div>
   </div>
 
+  <script src="./src/classic-core.js"></script>
+  <script src="./src/bottle-art.js"></script>
+  <script src="./src/training-core.js"></script>
+  <script src="./src/metrics.js"></script>
+  <script src="./src/training-client.js"></script>
   <script src="./src/solo-core.js"></script>
   <script src="./src/solo-art.js"></script>
   <script src="./src/solo-board.js"></script>
   <script src="./src/solo-client.js"></script>
-  <script src="./src/race-core.js"></script>
-  <script src="./src/race-art.js"></script>
-  <script src="./src/race-client.js"></script>
   <script>
   (() => {
     // =========================================================================
@@ -1529,29 +1513,7 @@
     // =========================================================================
     // 2. VESSELS & PERSISTENT LEADERBOARD
     // =========================================================================
-    const VESSELS = [
-      {
-        id: 'mineral', name: '矿泉水', badge: '×1.0', mult: 1.0,
-        H: 136, rBase: 26, rWaist: 21, rShoulder: 24, rCap: 13, mShell: 0.22,
-        liquidColor: 'rgba(56, 189, 248, 0.74)', liquidTop: '#7dd3fc', capColor: '#0284c7', labelColor: '#0ea5e9', labelText: 'AQUA'
-      },
-      {
-        id: 'icetea', name: '冰红茶', badge: '×1.2', mult: 1.2,
-        H: 152, rBase: 26, rWaist: 24, rShoulder: 25, rCap: 13.5, mShell: 0.26,
-        liquidColor: 'rgba(180, 83, 9, 0.80)', liquidTop: '#fbbf24', capColor: '#dc2626', labelColor: '#eab308', labelText: 'ICE TEA'
-      },
-      {
-        id: 'can', name: '易拉罐', badge: '×1.15', mult: 1.15,
-        H: 108, rBase: 25, rWaist: 26, rShoulder: 25, rCap: 21, mShell: 0.18, isCan: true,
-        liquidColor: 'rgba(220, 38, 38, 0.76)', liquidTop: '#fca5a5', capColor: '#cbd5e1', labelColor: '#ef4444', labelText: 'COLA'
-      },
-      {
-        id: 'flask', name: '保温杯', badge: '×1.5', mult: 1.5,
-        H: 148, rBase: 21.5, rWaist: 21.5, rShoulder: 21.5, rCap: 14, mShell: 0.30, isFlask: true,
-        liquidColor: 'rgba(16, 185, 129, 0.74)', liquidTop: '#6ee7b7', capColor: '#334155', labelColor: '#10b981', labelText: 'PRO'
-      }
-    ];
-
+    const VESSELS = classicVessels();
     const NPC_TOTAL_LEADERS = [
       { playerId: 'npc-warmup-1', name: '早读课偷练选手', score: 850, maxFlips: 3 },
       { playerId: 'npc-warmup-2', name: '小卖部冰红茶王', score: 420, maxFlips: 2 },
@@ -1633,7 +1595,7 @@
     rememberThrow(records.bestSingleScore, records.bestSingleFlips, records.bestSingleNote);
     saveRecords();
 
-    // Cloud Multiplayer Leaderboard State
+    // Worldwide classic boards
     const cloud = {
       online: false,
       totalBoard: [],
@@ -1682,13 +1644,12 @@
       }
       saveRecords();
       if (mode === 'classic') {
-        $('bestFlipText').textContent = records.bestSingleFlips + '圈';
+        if(!run.practice)$('bestFlipText').textContent = records.bestSingleFlips + '圈';
         renderLeaderboard();
       }
     }
 
     async function fetchCloudLeaderboard() {
-      if (mode === 'duel') return race.refresh();
       if (isSolo()) return solo.board.refresh();
       if (!isHosted || mode !== 'classic') return;
       try {
@@ -1723,9 +1684,9 @@
           onlyRename,
           throwOnly,
           bestThrow: records.bestThrow,
-          score: Math.max(run.score, records.bestTotalScore),
-          runFlips: Math.max(run.maxFlipsInRun, records.bestRunFlips),
-          streak: Math.max(run.maxStreak, records.bestStreak || 0),
+          score: Math.max(run.practice?0:run.score, records.bestTotalScore),
+          runFlips: Math.max(run.practice?0:run.maxFlipsInRun, records.bestRunFlips),
+          streak: Math.max(run.practice?0:run.maxStreak, records.bestStreak || 0),
           singleFlips: records.bestSingleFlips,
           singleScore: records.bestSingleScore,
           singleNote: records.bestSingleNote
@@ -1751,7 +1712,6 @@
     // =========================================================================
     // 3. ADAPTIVE PORTRAIT / LANDSCAPE WORLD GEOMETRY
     // =========================================================================
-    const GRAVITY = 1420;
     const world = {
       isPortrait: false,
       w: 760,
@@ -1770,8 +1730,7 @@
     let activeTab = 'total';
     let isLightTheme = false;
 
-    const START_HEARTS = 3, MAX_HEARTS = 5;
-    const HEART_THRESHOLD = 30_000, REBIRTH_THRESHOLD = 20_000;
+    const {START_HEARTS,MAX_HEARTS,HEART_THRESHOLD,REBIRTH_THRESHOLD,CLUTCH_SECONDS}=CLASSIC_RULES;
     const heartTarget = `${HEART_THRESHOLD / 10_000} 万`;
     const rebirthTarget = `${REBIRTH_THRESHOLD / 10_000} 万`;
     const heartRule = `单投超 ${heartTarget}分加 1 颗心，最多 ${MAX_HEARTS} 颗，可反复赚。\n仅剩 1 颗时，单投超 ${rebirthTarget}分触发「绝境重生」。`;
@@ -1804,9 +1763,6 @@
       startY: 0,
       curX: 0,
       curY: 0,
-      recentFlickSpeed: 0,
-      lastMoveTime: 0,
-      history: [],
       spaceCharging: false,
       spaceCharge: 0,
       spaceDir: 1
@@ -1819,19 +1775,30 @@
 
     // Each ruleset has its own record history.
     const $ = id => document.getElementById(id);
-    const MODES = { classic:'经典冲榜', trail:'物理挑战', rush:'极限生存', duel:'双人跑酷' };
-    const CLUTCH_SECONDS = .2;
-    const GREEN_ARC = 40, GOLD_ARC = 16, ASSIST_ARC = 60;
+    const MODES = { classic:'经典冲榜', trail:'物理挑战', rush:'极限生存', daily:'每日一瓶' };
+    const physics = createClassicCore({
+      bottle,world,gear:()=>({v:currentVessel,fill:fillLevel}),completeThrow,resolveAttempt,
+      impactSound:(volume,stable)=>sfx.playImpact(volume,stable),
+      onImpact(impactSpeed,stable){
+        coach.contact();
+        sfx.playImpact(impactSpeed / 650, stable);
+        fx.shake = Math.min(6, impactSpeed / 220);
+        fx.ripples.push({ x: bottle.x, y: world.tableY, r: 10, alpha: 0.7 });
+      },
+      onTurn:fullTurns=>sfx.playSpinTick(fullTurns)
+    });
+    const {getMassProps,getOrientationErrors}=physics;
     const startingMode = new URLSearchParams(location.search).get('mode');
     let mode = Object.hasOwn(MODES, startingMode) ? startingMode : 'classic';
-    const isSolo = () => mode === 'trail' || mode === 'rush';
+    const isSolo = () => mode !== 'classic';
+    const core = createSoloCore();
     const unlockedLevel = () => solo.board.unlocked();
     const formatScore = score => score.toLocaleString();
-    function resetModeState(levelIndex) {
+    function resetModeState(levelIndex,practice=false) {
       Object.assign(run, {
         hearts: START_HEARTS, heartsEarned: 0, rebirths: 0, session: Symbol(), pendingBoards: [], newBests: new Set(),
         score: 0, streak: 0, maxStreak: 0, maxFlipsInRun: 0, bestThrowScore: 0,
-        over:false, started:false, clutches:0, level:Math.min(levelIndex,unlockedLevel()), target:.55
+        over:false, started:false, practice, clutches:0, level:Math.min(levelIndex,unlockedLevel()), target:.55
       });
       pickTarget(true);
     }
@@ -1848,40 +1815,21 @@
     }
 
     function brakeWindow() {
-      const { upDeg, capDeg } = getOrientationErrors();
-      if (Math.abs(bottle.airSpin) < .38 * Math.PI * 2) return '';
-      if (upDeg <= GREEN_ARC) return 'upright';
-      if (capDeg <= GOLD_ARC) return 'cap';
-      return '';
+      return physics.windowAt();
     }
 
-    // Preview an upright landing from the current height. Only actual contact decides the bonus.
     function clutchWindow() {
       if (mode !== 'classic' || bottle.state !== 'air' || bottle.braked || bottle.vy <= 0) return false;
       const distance = world.tableY - bottle.y - getMassProps().comH;
-      return distance >= 0 && distance <= bottle.vy * CLUTCH_SECONDS + .5 * GRAVITY * CLUTCH_SECONDS ** 2;
+      return distance >= 0 && distance <= bottle.vy * CLUTCH_SECONDS + .5 * bottle.gravity * CLUTCH_SECONDS ** 2;
     }
 
     function brake() {
       if (bottle.state !== 'air' || bottle.firstImpactDone || bottle.braked || run.over || blocked()) return;
-      const timing = brakeWindow();
-      bottle.lateLock = timing === 'upright' && clutchWindow();
-      bottle.braked = true;
-      if (timing) {
-        // A small wrist correction in the timing window. Keep actual travel and impact physics.
-        bottle.angle = Math.round(bottle.angle / Math.PI) * Math.PI;
-        bottle.airSpin = bottle.angle;
-        sfx.playSpinTick(timing === 'cap' ? 5 : 2);
-      } else if (mode === 'classic' && Math.abs(bottle.airSpin) > Math.PI &&
-                 getOrientationErrors().upDeg <= ASSIST_ARC) {
-        // Near the green arc a wrist correction softens the tilt, without locking
-        // the bottle upright or granting a perfect or last-moment bonus.
-        const upright = Math.round(bottle.angle / (2 * Math.PI)) * 2 * Math.PI;
-        bottle.angle += (upright - bottle.angle) * .5;
-      }
-      bottle.omega = 0;
-      bottle.surfaceVel += 2.5;
-      bottle.locked = timing;
+      const late = clutchWindow(), {timing,raw}=physics.brake();
+      bottle.lateLock=timing==='upright'&&late;
+      coach.brake(raw,timing);
+      if(timing)sfx.playSpinTick(timing==='cap'?5:2);
       addFloatText(Math.max(54,Math.min(world.w-54,bottle.x)), bottle.y - 83,
         timing === 'cap' ? '倒立锁定' : timing ? '完美锁转' : '已刹车',
         timing === 'cap' ? '#ffe27e' : timing ? '#5eead4' : '#fda4af', true);
@@ -1891,6 +1839,7 @@
 
     function clearInput() {
       input.dragging = input.spaceCharging = false;
+      input.canvasBox=null;
       input.pointer = null;
       input.aimLeft = input.aimRight = false;
       input.aim = 0;
@@ -1914,6 +1863,7 @@
     };
 
     function lockGear(lock) {
+      lock = lock || mode === 'daily';
       $('waterSlider').disabled = lock;
       for (const btn of $('bottlePicker').children) btn.disabled = lock;
     }
@@ -1954,9 +1904,7 @@
 
     function awardClassicHeart(points) {
       const rebirth = run.hearts === 1;
-      const threshold = rebirth ? REBIRTH_THRESHOLD : HEART_THRESHOLD;
-      if (mode !== 'classic' || run.over || run.hearts < 1 || run.hearts >= MAX_HEARTS ||
-          points <= threshold) return null;
+      if(mode!=='classic'||run.over||!physics.gainHeart(points,run.hearts))return null;
       // Apply the gain now, even if the player skips the celebration.
       run.hearts++;
       run.heartsEarned++;
@@ -2122,56 +2070,11 @@
       if (resized && input.dragging) clearInput();
     }
 
-    function getMassProps() {
-      const v = currentVessel;
-      const mWater = fillLevel * 1.25;
-      const totalM = v.mShell + mWater;
-      const shellCom = v.H * 0.48;
-      const minW = v.H * Math.max(0.11, fillLevel * 0.40);
-      const maxW = v.H * (1 - Math.max(0.12, fillLevel * 0.35));
-      const waterCom = minW + bottle.waterPos * (maxW - minW);
-      const comH = (v.mShell * shellCom + mWater * waterCom) / totalM;
-
-      const iShell = v.mShell * (v.H * v.H * 0.09) + v.mShell * Math.pow(shellCom - comH, 2);
-      const iWater = mWater * (v.rBase * v.rBase * 0.35 + Math.pow(v.H * fillLevel * 0.22, 2)) + mWater * Math.pow(waterCom - comH, 2);
-      return { totalM, mWater, comH, I: iShell + iWater };
-    }
-
-    function getHullVertices(comH) {
-      const v = currentVessel;
-      const yBase = comH;
-      const yHip = comH - v.H * 0.68;
-      const yNeck = comH - v.H * 0.88;
-      const yCap = comH - v.H;
-      const local = [
-        [-v.rBase, yBase], [ v.rBase, yBase], [ v.rShoulder, yHip], [ v.rCap + 2, yNeck],
-        [ v.rCap, yCap], [-v.rCap, yCap], [-v.rCap - 2, yNeck], [-v.rShoulder, yHip]
-      ];
-      const c = Math.cos(bottle.angle);
-      const s = Math.sin(bottle.angle);
-      return local.map(([lx, ly]) => {
-        const rx = lx * c - ly * s;
-        const ry = lx * s + ly * c;
-        return { rx, ry, wx: bottle.x + rx, wy: bottle.y + ry };
-      });
-    }
-
     function placeBottleReady() {
-      bottle.vx = 0; bottle.vy = 0; bottle.angle = 0; bottle.omega = 0;
-      bottle.waterPos = 0; bottle.waterVel = 0; bottle.surfaceTilt = 0; bottle.surfaceVel = 0;
-      bottle.state = 'ready'; bottle.airSpin = 0; bottle.announcedTurns = 0;
-      bottle.passedApex = false; bottle.firstImpactDone = false;
-      bottle.postImpactTimer = 0; bottle.stillTimer = 0; bottle.sideTimer = 0;
-      bottle.maxWobbleDeg = 0; bottle.trail = [];
-      bottle.braked = false;
-      bottle.locked = '';
-      bottle.brakeAge = 0;
-      bottle.lateLock = false;
+      physics.reset();
       fx.clutchBurst = null;
       clearRewards();
       lockGear(false);
-      bottle.x = world.launchX;
-      bottle.y = world.tableY - getMassProps().comH;
     }
 
     new ResizeObserver(updateWorldLayout).observe(stageWrap);
@@ -2180,208 +2083,14 @@
     // =========================================================================
     // 4. PHYSICS STEPPER & SCORING
     // =========================================================================
-    function launchBottle(vx, vyUp, omega) {
+    function launchBottle(cfg) {
       if (run.over || blocked() || bottle.state !== 'ready') return;
+      coach.start({power:cfg.power,aim:cfg.aim,extra:cfg.extra,target:run.target});
       run.started = true;
-      placeBottleReady();
-      lockGear(true);
+      clearRewards(); lockGear(true);
       $('gameHud').classList.add('in-air');
-      bottle.state = 'air';
-      bottle.y -= 8;
-      bottle.vx = vx;
-      bottle.vy = -vyUp;
-      bottle.omega = omega;
-      bottle.surfaceVel = omega * 0.35;
-      sfx.playThrow(Math.min(1, Math.abs(omega) / 28));
-    }
-
-    function getOrientationErrors() {
-      const twoPi = Math.PI * 2;
-      const norm = ((bottle.angle % twoPi) + twoPi) % twoPi;
-      const upDeg = Math.min(norm, twoPi - norm) * (180 / Math.PI);
-      const capDeg = Math.abs(norm - Math.PI) * (180 / Math.PI);
-      return { upDeg, capDeg };
-    }
-
-    function stepBottlePhysics(dt) {
-      if (bottle.state === 'finished') return;
-      const waveTarget = Math.max(-0.45, Math.min(0.45, -bottle.omega * 0.03 - bottle.vx * 0.0008));
-      bottle.surfaceVel += ((waveTarget - bottle.surfaceTilt) * 65 - bottle.surfaceVel * 5.5) * dt;
-      bottle.surfaceTilt += bottle.surfaceVel * dt;
-
-      if (bottle.state === 'ready') {
-        bottle.y = world.tableY - getMassProps().comH;
-        return;
-      }
-
-      if (bottle.state === 'celebrating') {
-        bottle.resetTimer -= dt;
-        if (bottle.resetTimer <= 0) {
-          completeThrow();
-        }
-        return;
-      }
-
-      const sweetSpot = Math.max(0, Math.sin(Math.pow(Math.min(1, fillLevel / 0.88), 0.75) * Math.PI));
-      const substeps = 8;
-      const h = dt / substeps;
-
-      for (let s = 0; s < substeps; s++) {
-        const p0 = getMassProps();
-        const L = p0.I * bottle.omega;
-
-        const gravAlong = (-GRAVITY * Math.cos(bottle.angle)) / currentVessel.H;
-        const centrif = (bottle.omega * bottle.omega) * (bottle.waterPos - 0.32) * 0.18;
-        bottle.waterVel += (gravAlong * 1.1 + centrif - bottle.waterVel * 9.0) * h;
-        bottle.waterPos += bottle.waterVel * h;
-        if (bottle.waterPos < 0) { bottle.waterPos = 0; bottle.waterVel *= -0.12; }
-        if (bottle.waterPos > 1) { bottle.waterPos = 1; bottle.waterVel *= -0.12; }
-
-        const p = getMassProps();
-        if (!bottle.firstImpactDone) bottle.omega = L / p.I;
-
-        bottle.vy += GRAVITY * h;
-        if (bottle.vy > -30) bottle.passedApex = true;
-
-        bottle.x += bottle.vx * h;
-        bottle.y += bottle.vy * h;
-        bottle.angle += bottle.omega * h;
-
-        if (!bottle.firstImpactDone) {
-          if (bottle.braked) bottle.brakeAge += h;
-          bottle.airSpin += bottle.omega * h;
-          const fullTurns = Math.floor((Math.abs(bottle.airSpin) + 0.08) / (Math.PI * 2));
-          if (fullTurns > bottle.announcedTurns) {
-            bottle.announcedTurns = fullTurns;
-            sfx.playSpinTick(fullTurns);
-            addFloatText(
-              Math.min(world.w - 60, bottle.x + 34),
-              bottle.y - 24,
-              `${fullTurns} 圈${'!'.repeat(Math.min(4, fullTurns))}`,
-              fullTurns >= 4 ? '#f43f5e' : (fullTurns >= 2 ? '#f59e0b' : '#38bdf8'),
-              fullTurns >= 3
-            );
-          }
-        }
-
-        if (bottle.y > world.tableY + 170) {
-          resolveAttempt(false, '飞出桌面啦！');
-          return;
-        }
-
-        if (bottle.passedApex || bottle.firstImpactDone) {
-          const verts = getHullVertices(p.comH);
-          const contacts = verts.filter(v => v.wy >= world.tableY && v.wx >= world.deskLeft && v.wx <= world.deskRight && bottle.y < world.tableY + 35);
-
-          if (contacts.length > 0) {
-            const { upDeg, capDeg } = getOrientationErrors();
-
-            if (!bottle.firstImpactDone) {
-              // Count simulation time up to the first touch, without the settling interval.
-              // Interpolate the last substep so a frame boundary cannot cost a last-second save.
-              if (mode === 'classic' && bottle.locked === 'upright') {
-                const travel = bottle.vy * h + p.comH - p0.comH;
-                const overlap = bottle.y + p.comH - world.tableY;
-                if (travel > 0) bottle.brakeAge -= h * Math.max(0, Math.min(1, overlap / travel));
-              }
-              bottle.firstImpactDone = true;
-              bottle.state = 'settling';
-
-              const impactSpeed = Math.abs(bottle.vy);
-              sfx.playImpact(impactSpeed / 650, upDeg < 38 || capDeg < 18);
-              fx.shake = Math.min(6, impactSpeed / 220);
-              fx.ripples.push({ x: bottle.x, y: world.tableY, r: 10, alpha: 0.7 });
-              bottle.surfaceVel += (Math.random() > 0.5 ? 1 : -1) * 5.5;
-
-              if (upDeg < 34) {
-                bottle.waterPos *= (1 - 0.78 * sweetSpot);
-                bottle.omega *= (0.20 + (1 - sweetSpot) * 0.45);
-                bottle.vx *= 0.35;
-              } else if (capDeg < 16 && !currentVessel.isCan) {
-                bottle.waterPos = 1 - (1 - bottle.waterPos) * (1 - 0.70 * sweetSpot);
-                bottle.omega *= (0.18 + (1 - sweetSpot) * 0.45);
-                bottle.vx *= 0.30;
-              }
-            }
-
-            if (upDeg < 40) bottle.maxWobbleDeg = Math.max(bottle.maxWobbleDeg, upDeg);
-
-            let maxPen = 0;
-            for (const ct of contacts) if (ct.wy - world.tableY > maxPen) maxPen = ct.wy - world.tableY;
-            bottle.y -= maxPen;
-
-            const rest = 0.22 * (1 - sweetSpot * 0.78);
-            const mu = 0.68;
-
-            for (const ct of contacts) {
-              const vcy = bottle.vy + bottle.omega * ct.rx;
-              if (vcy > 0) {
-                if (vcy > 140) sfx.playImpact(vcy / 900, upDeg < 35);
-                const denom = (1 / p.totalM) + (ct.rx * ct.rx) / p.I;
-                const jn = ((1 + rest) * vcy) / (denom * contacts.length);
-                bottle.vy -= jn / p.totalM;
-                bottle.omega -= (ct.rx * jn) / p.I;
-
-                const vcx2 = bottle.vx - bottle.omega * ct.ry;
-                const denomT = (1 / p.totalM) + (ct.ry * ct.ry) / p.I;
-                let jt = -vcx2 / (denomT * contacts.length);
-                jt = Math.max(-mu * jn, Math.min(mu * jn, jt));
-                bottle.vx += jt / p.totalM;
-                bottle.omega -= (ct.ry * jt) / p.I;
-              }
-            }
-
-            bottle.omega *= (1 - (1.8 + sweetSpot * 6.5) * h);
-            bottle.vx *= (1 - 4.2 * h);
-          }
-        }
-      }
-
-      if (bottle.state === 'air') {
-        bottle.trail.push({ x: bottle.x, y: bottle.y, angle: bottle.angle, alpha: 0.35 });
-        if (bottle.trail.length > 9) bottle.trail.shift();
-      }
-      for (const tr of bottle.trail) tr.alpha *= 0.88;
-
-      if (bottle.state === 'settling') {
-        bottle.postImpactTimer += dt;
-        const { upDeg, capDeg } = getOrientationErrors();
-        const linSpd = Math.hypot(bottle.vx, bottle.vy);
-        const angSpd = Math.abs(bottle.omega);
-
-        if ((upDeg < 4.5 || capDeg < 4.5) && angSpd < 0.32 && linSpd < 22) {
-          bottle.stillTimer += dt;
-          if (bottle.stillTimer >= 0.25) {
-            resolveAttempt(true, '', capDeg < 4.5);
-            return;
-          }
-        } else {
-          bottle.stillTimer = 0;
-        }
-
-        if (upDeg > 66 && capDeg > 66 && angSpd < 2.2) {
-          bottle.sideTimer += dt;
-          if (bottle.sideTimer >= 0.23) {
-            resolveAttempt(false, '啪嗒！倒了');
-            return;
-          }
-        } else {
-          bottle.sideTimer = 0;
-        }
-
-        if (bottle.postImpactTimer >= 2.5) {
-          if (upDeg < 9) resolveAttempt(true, '', false);
-          else if (capDeg < 8) resolveAttempt(true, '', true);
-          else resolveAttempt(false, '没站稳！');
-        }
-      }
-    }
-
-    function calcRotationBaseScore(flips) {
-      const n = Math.max(1, Math.floor(flips));
-      const table = [0, 100, 300, 800, 1800, 3600, 6000];
-      if (n < table.length) return table[n];
-      return 6000 + (n - 6) * 3000;
+      physics.launch(cfg);
+      sfx.playThrow(Math.min(1, Math.abs(cfg.omega) / 28));
     }
 
     function resolveAttempt(success, failReason = '', isCapStand = false) {
@@ -2389,16 +2098,9 @@
       fx.slowMo = 1;
       bottle.state = 'celebrating';
       $('gameHud').classList.remove('in-air');
-      const rawTurns = Math.abs(bottle.airSpin) / (2 * Math.PI);
-      const short = success ? !isCapStand && rawTurns < .62
-        : !bottle.braked && rawTurns < .45 && bottle.y <= world.tableY + 40;
-      const stuck = success && !short;
-      const turns = isCapStand ? Math.max(.5, Math.round(rawTurns * 2)/2) : Math.round(rawTurns);
-      const onPad = Math.abs(bottle.x - run.coasterX) <= run.coasterHalfW;
-      const tags = [];
-      const perfect = mode === 'classic' && bottle.locked === 'upright' && stuck && !isCapStand;
-      const clutch = perfect && bottle.firstImpactDone && bottle.brakeAge <= CLUTCH_SECONDS + 1e-9;
-      let points = 0;
+      const {points,clutch,perfect,flips,stuck,short,turns,tags}=physics.scoreLanding({
+        success,cap:isCapStand,coasterX:run.coasterX,coasterHalfW:run.coasterHalfW,streak:run.streak
+      });
       if (short) failReason = '翻转不足，再用力一点';
       if (success) {
         bottle.angle = Math.round(bottle.angle / Math.PI) * Math.PI;
@@ -2407,31 +2109,9 @@
         bottle.y = world.tableY - (isCapStand ? currentVessel.H - com : com);
       }
       if (stuck) {
-        const flips = Math.max(1, Math.ceil(turns));
-        let pts = calcRotationBaseScore(flips) * currentVessel.mult;
-        if (currentVessel.mult > 1) tags.push(`${currentVessel.name}×${currentVessel.mult}`);
-        if (mode === 'classic') {
-          if (!bottle.braked) { pts *= 1.5; tags.push('自然×1.5'); }
-          else if (perfect) { pts *= 1.2; tags.push('完美×1.2'); }
-          else if (!isCapStand) tags.push('普通×1.0');
-          if (clutch) {
-            pts *= 1.5;
-            tags.push('绝杀+50%');
-            run.clutches++;
-          }
-        }
-        // A gold lock uses the original cap-stand reward exactly once.
-        if (isCapStand) { pts *= 3; tags.push('倒立×3'); }
-        if (onPad) { pts *= 1.5; tags.push('杯垫×1.5'); }
-        if (bottle.maxWobbleDeg >= 16) { pts *= 1.4; tags.push('极限+40%'); }
-        else if (bottle.maxWobbleDeg <= 3.8) { pts *= 1.3; tags.push('秒稳+30%'); }
+        if(clutch)run.clutches++;
         run.streak++;
-        run.maxStreak = Math.max(run.streak, run.maxStreak);
-        if (run.streak > 1) {
-          pts *= Math.min(3.5, 1 + (run.streak - 1)*.3);
-          tags.push(`${run.streak} 连立`);
-        }
-        points = Math.round(pts);
+        run.maxStreak=Math.max(run.streak,run.maxStreak);
         run.score += points;
         run.maxFlipsInRun = Math.max(run.maxFlipsInRun, turns);
         sfx.playStickFanfare(flips, isCapStand);
@@ -2442,31 +2122,35 @@
         sfx.playFail();
       }
 
+      const out=bottle.x<world.deskLeft||bottle.x>world.deskRight||bottle.y>world.tableY+80;
+      coach.result({success:stuck,turns,cap:isCapStand,points,streak:run.streak,
+        error:short?'short':out?'distance':'',hint:bottle.x>world.w/2?'落点太远 · 向左收一点':'向右多划一点，落稳桌面'});
       const x = Math.max(132, Math.min(world.w - 132, bottle.x));
       if (short) {
         addFloatText(world.w/2, world.tableY - 100, '翻转不足，不扣心 · 再用力一点', '#fbbf24', true);
       } else if (stuck) {
-        const life = awardClassicHeart(points);
+        const life = run.practice?null:awardClassicHeart(points);
         if (!life && run.hearts === MAX_HEARTS && points > HEART_THRESHOLD) tags.push('生命已满');
-        const improvements = recordClassic(turns, points, isCapStand, clutch);
+        const improvements = run.practice?[]:recordClassic(turns, points, isCapStand, clutch);
         const style = clutch ? '极限绝杀' : isCapStand ? '瓶盖倒立' : perfect ? '完美刹车'
           : bottle.braked ? '刹车立住' : '自然立住';
         const headline = `${style} · ${turns} 圈  +${formatScore(points)}`;
         showThrowResult(headline, tags.join(' · '), clutch, life, improvements);
-        pickTarget();
+        if(!run.practice)pickTarget();
       } else {
-        run.hearts = Math.max(0, run.hearts - 1);
+        if(!run.practice)run.hearts = Math.max(0, run.hearts - 1);
         if (bottle.braked) {
-          showThrowResult('没站稳，扣一颗心', bottle.locked ? '锁转后也要稳稳落在桌上' : '等白点进入绿区再刹车');
+          showThrowResult(run.practice?'再练一次':'没站稳，扣一颗心',coach.feedback());
         } else {
           addFloatText(x, Math.min(world.tableY - 70, bottle.y - 50), `💔 ${failReason}  约${Math.max(1,turns)}圈`, '#ff7185', true);
         }
         if (!run.hearts) {
           run.over = true;
+          metrics.finish();
           if (run.score > 0) syncScoreToCloud(false);
         }
       }
-      showPendingFirst();
+      if(!run.practice)showPendingFirst();
       bottle.resetTimer = fx.life || fx.podium ? 2.3 : fx.personal && !fx.personal.repeat ? 1.95 :
         clutch ? 1.8 : stuck ? 1.45 : bottle.braked ? 1.1 : .82;
       updateHUD();
@@ -2477,35 +2161,14 @@
     // =========================================================================
     // 5. UPWARD SWIPE TO THROW BOTTLE (手机向上滑扔水瓶手势) + KEYBOARD SPACE
     // =========================================================================
-    function computeUpSwipeLaunch(dx, upDist, flickSpeed = 0) {
-      const maxDist = world.isPortrait ? 235 : 250;
-      const distNorm = Math.min(1, Math.max(0, upDist) / maxDist);
-      const speedNorm = Math.min(1, Math.max(0, flickSpeed) / 2200);
-      const powerNorm = Math.min(1, distNorm * 0.72 + speedNorm * 0.48);
-
-      // Swipe straight up -> lands near center; swipe up-right -> aims further right toward coaster!
-      const vxBase = 110 + dx * 0.95 + powerNorm * 35;
-      const vx = Math.max(-25, Math.min(315, vxBase)) * world.horizScale;
-      const vyUp = 465 + powerNorm * 715;
-
-      // Spin speed: higher/faster upward swipe + slight wrist curve = 1 to 7 rotations!
-      const curveBonus = Math.min(1, Math.abs(dx) / (world.isPortrait ? 115 : 145)) * 3.4;
-      const omega = 7.0 + powerNorm * 14.4 + speedNorm * 5.4 + curveBonus;
-
-      const airTime = (2 * vyUp) / GRAVITY;
-      const estTurns = (omega * airTime) / (Math.PI * 2);
-      return { vx, vyUp, omega, powerNorm, estTurns };
-    }
-
-    function getCurrentFlickSpeed(now) {
-      // Decay recent flick speed smoothly if user pauses thumb before releasing
-      const idleMs = Math.max(0, now - input.lastMoveTime);
-      const decay = Math.exp(-idleMs / 170);
-      return input.recentFlickSpeed * decay;
+    // A pause to inspect the guide must never change the release.
+    function computeUpSwipeLaunch(dx,upDist) {
+      const values=core.gesture(dx*view.scale,upDist*view.scale,Math.min(canvas.clientWidth,canvas.clientHeight));
+      return values?physics.vector(...values,coach.extra()):null;
     }
 
     function clientToWorld(clientX, clientY) {
-      const rect = canvas.getBoundingClientRect();
+      const rect = input.canvasBox||canvas.getBoundingClientRect();
       const px = clientX - rect.left;
       const py = clientY - rect.top;
       return {
@@ -2515,15 +2178,12 @@
     }
 
     function keyboardLaunch() {
-      const p = input.spaceCharge;
-      const vyUp = 490 + p * 700;
-      const omega = 8.6 + p * 23.5;
-      const vx = Math.max(-25, Math.min(315,115 + p*125 + input.aim)) * world.horizScale;
-      return {vx, vyUp, omega, estTurns: omega*vyUp/(GRAVITY*Math.PI)};
+      return physics.vector(Math.max(7,Math.round(input.spaceCharge*100)),
+        core.clamp(Math.round(input.aim*.8),-100,100),coach.extra());
     }
 
     function prepareInput() {
-      if (mode === 'duel' || blocked() || (run.over && !isSolo())) return false;
+      if (blocked() || (run.over && !isSolo())) return false;
       sfx.init();
       if (isSolo()) return solo.prepare();
       if (bottle.state === 'air') { brake(); return false; }
@@ -2535,34 +2195,25 @@
       if (!e.isPrimary || e.button !== 0 || input.spaceCharging || !prepareInput()) return;
       input.pointer = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
+      input.canvasBox=canvas.getBoundingClientRect();input.latest=e.timeStamp;
       const pt = isSolo() ? {x:e.clientX,y:e.clientY} : clientToWorld(e.clientX, e.clientY);
-      const now = performance.now();
       input.dragging = true;
       input.startX = pt.x;
       input.startY = pt.y;
       input.curX = pt.x;
       input.curY = pt.y;
-      input.recentFlickSpeed = 0;
-      input.lastMoveTime = now;
-      input.history = [{ x: pt.x, y: pt.y, t: now }];
     });
 
-    window.addEventListener('pointermove', (e) => {
-      if (!input.dragging || input.pointer !== e.pointerId) return;
-      const pt = isSolo() ? {x:e.clientX,y:e.clientY} : clientToWorld(e.clientX, e.clientY);
-      const now = performance.now();
-      input.curX = pt.x;
-      input.curY = pt.y;
-      input.lastMoveTime = now;
-      input.history.push({ x: pt.x, y: pt.y, t: now });
-      while (input.history.length > 8 && now - input.history[0].t > 95) {
-        input.history.shift();
-      }
-      const first = input.history[0];
-      const dtSec = Math.max(0.016, (now - first.t) / 1000);
-      const upVel = Math.max(0, (first.y - pt.y) / dtSec);
-      input.recentFlickSpeed = upVel;
-    });
+    // On touch hardware pointermove can trail the newest physical
+    // sample by a frame. The regular event remains the fallback.
+    function trackAim(e){
+      if(!input.dragging||input.pointer!==e.pointerId||e.timeStamp<input.latest)return;
+      input.latest=e.timeStamp;
+      const pt=isSolo()?{x:e.clientX,y:e.clientY}:clientToWorld(e.clientX,e.clientY);
+      input.curX=pt.x;input.curY=pt.y;
+    }
+    window.addEventListener('pointerrawupdate',trackAim,{passive:true});
+    window.addEventListener('pointermove',trackAim,{passive:true});
 
     window.addEventListener('pointerup', (e) => {
       if (!input.dragging || input.pointer !== e.pointerId) return;
@@ -2573,20 +2224,14 @@
 
       // A short touch flick may be delivered with only down/up events.
       if (isSolo()) {
+        input.canvasBox=null;
         solo.flick(e.clientX - input.startX, input.startY - e.clientY);
         return;
       }
-      const dx = input.curX - input.startX;
-      const upDist = input.startY - input.curY; // Positive when swiping UPWARD!
-
-      if (upDist > 16) {
-        const flickSpeed = getCurrentFlickSpeed(performance.now());
-        const cfg = computeUpSwipeLaunch(dx, upDist, flickSpeed);
-        launchBottle(cfg.vx, cfg.vyUp, cfg.omega);
-      } else {
-        // Gentle feedback if user tapped or swiped downward instead of upward
-        bottle.angle = 0;
-      }
+      const pt = clientToWorld(e.clientX,e.clientY);
+      input.canvasBox=null;
+      const cfg=computeUpSwipeLaunch(pt.x-input.startX,input.startY-pt.y);
+      if(cfg)launchBottle(cfg);
     });
 
     window.addEventListener('pointercancel', clearInput);
@@ -2597,26 +2242,24 @@
     });
 
     window.addEventListener('keydown', (e) => {
+      if (!e.repeat && !e.target.matches?.('input') && !blocked()) {
+        if(e.code==='KeyF'){e.preventDefault();coach.applySlow();return}
+        if(e.code==='KeyR' && run.practice){e.preventDefault();$('repeatBtn').click();return}
+      }
       if (e.code === 'KeyP' && !e.repeat && !e.target.matches?.('input') && mode === 'rush') {
         if (!$('pauseModal').classList.contains('hidden')) solo.resume();
         else solo.pause();
         return;
       }
       if (e.code === 'Escape') {
-        if ($('leaderPanel').classList.contains('open')) toggleSheet(false);
+        if (!$('studyPanel').classList.contains('hidden')) coach.close();
+        else if ($('leaderPanel').classList.contains('open')) toggleSheet(false);
         else if (!$('brakeHelp').classList.contains('hidden')) $('closeBrakeHelp').click();
         else if (!$('soloHelp').classList.contains('hidden') || !$('pauseModal').classList.contains('hidden')) solo.resume();
         else if (!$('switchModal').classList.contains('hidden')) $('switchModal').classList.add('hidden');
         else if (!$('qrModal').classList.contains('hidden')) $('qrModal').classList.add('hidden');
         else if (!$('welcomeModal').classList.contains('hidden')) $('welcomeModal').classList.add('hidden');
-        else if (mode === 'duel') race.escape();
         else clearInput();
-        return;
-      }
-      if (mode === 'duel') {
-        if (e.target.matches?.('input') || blocked()) return;
-        if (e.code==='KeyP' && !e.repeat) race.escape();
-        else race.key(e,true);
         return;
       }
       if (input.spaceCharging && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
@@ -2634,7 +2277,6 @@
     });
 
     window.addEventListener('keyup', (e) => {
-      if (mode === 'duel') {race.key(e,false);return}
       if (e.code === 'ArrowLeft') input.aimLeft = false;
       if (e.code === 'ArrowRight') input.aimRight = false;
       if (e.code === 'Space' && input.spaceCharging) {
@@ -2643,7 +2285,7 @@
         if (bottle.state === 'ready') {
           if (isSolo()) { solo.keyboard(); return; }
           const cfg = keyboardLaunch();
-          launchBottle(cfg.vx, cfg.vyUp, cfg.omega);
+          launchBottle(cfg);
         }
       }
     });
@@ -2693,7 +2335,9 @@
       const rawTurns = Math.abs(bottle.airSpin) / (Math.PI * 2);
       const { upDeg, capDeg } = getOrientationErrors();
       const nearTable = bottle.state === 'air' && bottle.passedApex && (world.tableY - bottle.y) < 115 && (world.tableY - bottle.y) > 25;
-      if (clutchWindow() || (bottle.state === 'air' && bottle.lateLock)) {
+      if (coach.active() || coach.armed() && !bottle.braked) {
+        fx.slowMo=1;
+      } else if (clutchWindow() || (bottle.state === 'air' && bottle.lateLock)) {
         fx.slowMo = .48;
       } else if (nearTable && rawTurns >= 2.65 && (upDeg < 38 || capDeg < 20)) {
         fx.slowMo = 0.48;
@@ -2718,339 +2362,10 @@
       }
     }
 
-    function drawRoundRect(c, x, y, w, h, r) {
-      const rr = Math.min(r, w * 0.5, h * 0.5);
-      c.beginPath();
-      c.moveTo(x + rr, y);
-      c.arcTo(x + w, y, x + w, y + h, rr);
-      c.arcTo(x + w, y + h, x, y + h, rr);
-      c.arcTo(x, y + h, x, y, rr);
-      c.arcTo(x, y, x + w, y, rr);
-      c.closePath();
-    }
-
-    function buildBottleContourPath(c, v, comH, inset = 0) {
-      const yBase = comH - inset;
-      const yWaistLow = comH - v.H * 0.34;
-      const yWaistHigh = comH - v.H * 0.52;
-      const yShoulder = comH - v.H * 0.72;
-      const yNeck = comH - v.H * 0.87;
-      const yCap = comH - v.H + inset;
-
-      const rb = Math.max(4, v.rBase - inset);
-      const rw = Math.max(4, v.rWaist - inset);
-      const rs = Math.max(4, v.rShoulder - inset);
-      const rn = Math.max(4, (v.isCan ? v.rCap : v.rCap + 1.5) - inset);
-
-      c.beginPath();
-      c.moveTo(-rb + 4, yBase);
-      c.lineTo(rb - 4, yBase);
-      c.quadraticCurveTo(rb, yBase, rb, yBase - 5);
-      c.lineTo(rw, yWaistLow);
-      c.lineTo(rw, yWaistHigh);
-      c.quadraticCurveTo(rs, yShoulder, rn, yNeck);
-      c.lineTo(rn, yCap);
-      c.lineTo(-rn, yCap);
-      c.lineTo(-rn, yNeck);
-      c.quadraticCurveTo(-rs, yShoulder, -rw, yWaistHigh);
-      c.lineTo(-rw, yWaistLow);
-      c.lineTo(-rb, yBase - 5);
-      c.quadraticCurveTo(-rb, yBase, -rb + 4, yBase);
-      c.closePath();
-    }
-
-    function drawBottleAt(x, y, angle, alpha = 1, drawWater = true, pivot) {
-      const v = currentVessel;
-      const comH = pivot ?? getMassProps().comH;
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-
-      buildBottleContourPath(ctx, v, comH, 0);
-      if (v.isFlask) ctx.fillStyle = isLightTheme ? '#e2e8f0' : '#334155';
-      else if (v.isCan) ctx.fillStyle = isLightTheme ? '#fee2e2' : '#451a1a';
-      else ctx.fillStyle = isLightTheme ? 'rgba(224, 242, 254, 0.75)' : 'rgba(148, 163, 184, 0.24)';
-      ctx.fill();
-
-      if (drawWater) {
-        ctx.save();
-        buildBottleContourPath(ctx, v, comH, 2.2);
-        ctx.clip();
-
-        const yBase = comH - 2;
-        const yCap = comH - v.H + 14;
-        const bodyH = yBase - yCap;
-        const liquidDepth = bodyH * fillLevel;
-        const minCenterY = yBase - liquidDepth * 0.5;
-        const maxCenterY = yCap + liquidDepth * 0.5;
-        const lcY = minCenterY + bottle.waterPos * (maxCenterY - minCenterY);
-
-        ctx.translate(0, lcY);
-        const spinLock = Math.min(0.85, Math.abs(bottle.omega) / 24);
-        const worldLevelAngle = -angle * (1 - spinLock) + bottle.surfaceTilt;
-        ctx.rotate(worldLevelAngle);
-
-        ctx.fillStyle = v.liquidColor;
-        ctx.fillRect(-v.H, -liquidDepth * 0.48, v.H * 2, v.H * 1.6);
-
-        ctx.strokeStyle = v.liquidTop;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(-v.H * 0.6, -liquidDepth * 0.48);
-        ctx.quadraticCurveTo(0, -liquidDepth * 0.48 + Math.sin(performance.now() * 0.015) * 3, v.H * 0.6, -liquidDepth * 0.48);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      if (drawWater) {
-        ctx.save();
-        buildBottleContourPath(ctx,v,comH,1);
-        ctx.clip();
-        const glass = ctx.createLinearGradient(-v.rBase,0,v.rBase,0);
-        glass.addColorStop(0,'#ffffff22');
-        glass.addColorStop(.16,'#ffffff70');
-        glass.addColorStop(.33,'#ffffff0c');
-        glass.addColorStop(.75,'#0528601a');
-        glass.addColorStop(.9,'#0d235453');
-        glass.addColorStop(1,'#ffffff55');
-        ctx.fillStyle = glass;
-        ctx.fillRect(-v.rBase-2,comH-v.H,v.rBase*2+4,v.H);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = '#ffffff55';
-        for (let k of [.075,.12,.165,.64,.675]) {
-          const y = comH-v.H*k;
-          ctx.beginPath();
-          ctx.moveTo(-v.rBase,y);
-          ctx.quadraticCurveTo(0,y+3,v.rBase,y);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-      const yLabelTop = comH - v.H * 0.54;
-      const labelH = v.H * 0.21;
-      const label = ctx.createLinearGradient(-v.rWaist,0,v.rWaist,0);
-      label.addColorStop(0,v.capColor);
-      label.addColorStop(.3,v.labelColor);
-      label.addColorStop(.67,v.labelColor);
-      label.addColorStop(1,v.capColor);
-      ctx.fillStyle = label;
-      ctx.globalAlpha = alpha;
-      ctx.fillRect(-v.rWaist + 1, yLabelTop, (v.rWaist - 1) * 2, labelH);
-      ctx.fillStyle = '#ffffffa6';
-      ctx.fillRect(-v.rWaist+1, yLabelTop+1, (v.rWaist-1)*2, 1);
-      ctx.fillRect(-v.rWaist+1, yLabelTop+labelH-2, (v.rWaist-1)*2, 1);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 10px ui-monospace, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(v.labelText, 0, yLabelTop + labelH * 0.5);
-      ctx.globalAlpha = alpha;
-
-      const yCapTop = comH - v.H;
-      const capH = v.isCan ? 6 : 14;
-      ctx.fillStyle = v.capColor;
-      drawRoundRect(ctx, -v.rCap, yCapTop, v.rCap * 2, capH, 3);
-      ctx.fill();
-
-      if (drawWater) {
-        ctx.fillStyle = '#ffffff57';
-        for (let dx= -v.rCap + 3; dx < v.rCap-1; dx += 3) {
-          ctx.fillRect(dx,yCapTop+2,1,capH-4);
-        }
-        ctx.fillStyle = '#ffffff8c';
-        ctx.fillRect(-v.rCap+1,yCapTop+capH+1,2*v.rCap-2,1.5);
-      }
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-v.rWaist * 0.52, comH - v.H * 0.76);
-      ctx.lineTo(-v.rWaist * 0.52, yLabelTop-6);
-      ctx.stroke();
-
-      buildBottleContourPath(ctx, v, comH, 0);
-      ctx.strokeStyle = isLightTheme ? '#4e6886' : '#d1efff';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    // Cache a layered rooftop skyline at canvas resolution, outside the physics camera.
-    const skyline = document.createElement('canvas');
-    let skyKey = '';
-    const skyColors = {
-      classic: ['#091833','#244895','#df8b98','#ffe9ad','#4971aa','#293b77','#13264e','#081831'],
-      light: ['#83cefc','#bfe9ff','#fff1d8','#fffce5','#9bc6dd','#82a9c7','#5a81a3','#abc7de']
-    };
-
-    function paintSky() {
-      const {w,h} = view;
-      const key = [mode,isLightTheme,canvas.width,canvas.height,world.tableY].join(':');
-      if (skyKey === key) return;
-      skyKey = key;
-      skyline.width = canvas.width;
-      skyline.height = canvas.height;
-      const g = skyline.getContext('2d'), colors = skyColors[isLightTheme?'light':mode];
-      g.scale(view.dpr,view.dpr);
-      const horizon = view.oy + world.tableY * view.scale;
-      const grad = g.createLinearGradient(0,0,0,horizon);
-      grad.addColorStop(0,colors[0]); grad.addColorStop(.54,colors[1]); grad.addColorStop(.9,colors[2]); grad.addColorStop(1,colors[4]);
-      g.fillStyle = grad;
-      g.fillRect(0,0,w,h);
-      let seed = 137;
-      const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-      const unit = Math.min(w,h)/480;
-      const mx = w * .775, my = horizon * .345, r = unit * 32;
-      const halo = g.createRadialGradient(mx,my,r*.92,mx,my,r*4.5);
-      halo.addColorStop(0,'#ffdd994d'); halo.addColorStop(1,'#ffefb800');
-      g.fillStyle = halo; g.fillRect(0,0,w,h);
-      g.fillStyle = colors[3];
-      g.beginPath(); g.arc(mx,my,r,0,Math.PI*2); g.fill();
-      if (!isLightTheme) {
-        g.fillStyle = '#f7c98f60';
-        for (let i=0; i<9; i++) {
-          const a = random()*Math.PI*2, d = random()*r*.77;
-          g.beginPath(); g.arc(mx+Math.cos(a)*d,my+Math.sin(a)*d,(.04+random()*.11)*r,0,Math.PI*2); g.fill();
-        }
-      }
-      if (!isLightTheme) {
-        for (let i=0; i<110; i++) {
-          const x = random()*w, y = random()*horizon*.68, rad = .4+random()*1.1;
-          if (Math.hypot(x-mx,y-my) < r+4) continue;
-          g.fillStyle = `rgba(246,249,255,${random()*.64+.16})`;
-          g.beginPath(); g.arc(x,y,rad,0,Math.PI*2); g.fill();
-          if (i%12 === 0) {
-            g.fillRect(x-.45, y-3*rad, .9, 6*rad); g.fillRect(x-2.5*rad, y-.45, 5*rad, .9);
-          }
-        }
-      }
-      // Bands of thin, backlit clouds.
-      for (let i=0; i<15; i++) {
-        let x = random() * w, y = (.34 + random()*.38)*horizon, span = (38+random()*96)*unit;
-        if (!i) { x = mx + r*.55; y = my + r*.63; span = r*2.4; }
-        g.fillStyle = isLightTheme ? '#ffffff77' : i%2 ? '#fac3c538' : '#fee3ce22';
-        g.beginPath(); g.moveTo(x-span,y);
-        g.lineTo(x-span*.36,y-3*unit); g.quadraticCurveTo(x-span*.24,y-10*unit,x,y-5*unit);
-        g.quadraticCurveTo(x+span*.18,y-19*unit,x+span*.43,y-4*unit);
-        g.lineTo(x+span,y); g.closePath(); g.fill();
-      }
-      for (let plane=0; plane<3; plane++) {
-        const base = horizon * (.87+plane*.088), step = (34 + plane*17)*unit;
-        for (let x=-8; x<w;) {
-          const bw = Math.round(step*(.55+random()*.97));
-          const edge = Math.pow(Math.abs(x/w-.5)*2,2);
-          const bh = (.055+random()*.15+edge*.14)*horizon;
-          const y = Math.floor(base-bh);
-          g.fillStyle = colors[4+plane];
-          g.fillRect(x,y,bw+1,h-y);
-          if (random() > .5) g.fillRect(x+bw*.22,y-7*unit,bw*.48,8*unit);
-          if (bw>24 && random()>.65) {
-            const mid = Math.round(x+bw*.52);
-            g.fillRect(mid,y-28*unit,1.7,30*unit);
-            g.fillStyle = '#ff8c94'; g.fillRect(mid-1,y-29*unit,3,3);
-          }
-          g.fillStyle = '#15152a22'; g.fillRect(x,y,bw*.24,h-y);
-          const pitch = Math.max(5,(6+plane*3)*unit);
-          for (let wy=y+pitch; wy<base && wy<horizon; wy+=pitch*1.25) {
-            for (let wx=x+pitch*.55; wx<x+bw-pitch*.68; wx+=pitch) {
-              const light = random();
-              if (light<.42) continue;
-              g.fillStyle = !isLightTheme && light>.85 ? '#ffda8cbb' : light>.68 ? '#8dc8fd66' : '#16254542';
-              g.fillRect(wx,wy,pitch*.47,pitch*.56);
-            }
-          }
-          x+=bw+Math.round(random()*unit*5);
-        }
-      }
-      // Silhouetted rail and rooftop below the play surface.
-      g.fillStyle = colors[7];
-      const ground = horizon + (h-horizon)*.29;
-      g.fillRect(0,ground,w,h-ground);
-      g.fillRect(0,horizon-31*unit,w,5*unit);
-      for(let x=0; x<w; x+=unit*78) g.fillRect(x,horizon-31*unit,4*unit,ground-horizon+36*unit);
-      const fog = g.createLinearGradient(0,horizon*.67,0,h);
-      fog.addColorStop(0,'#08112500'); fog.addColorStop(1,isLightTheme?'#91c4e744':'#050f29a8');
-      g.fillStyle = fog; g.fillRect(0,0,w,h);
-    }
-
-    function drawPlatform() {
-      const {deskLeft:left, deskRight:right, tableY:y} = world, w = right-left;
-      ctx.save();
-      ctx.fillStyle = '#151934';
-      for (let x of [left+25,right-46]) {
-        ctx.fillRect(x, y+22,21,160);
-        ctx.fillStyle = '#303659'; ctx.fillRect(x+3,y+25,4,160);
-        ctx.fillStyle = '#151934';
-      }
-      const surface = ctx.createLinearGradient(0,y,0,y+25);
-      surface.addColorStop(0,'#a26243'); surface.addColorStop(.18,'#743c37');
-      surface.addColorStop(.91,'#3b2538'); surface.addColorStop(1,'#2c1e35');
-      ctx.fillStyle = surface;
-      drawRoundRect(ctx,left,y,w,25,6); ctx.fill();
-      ctx.fillStyle = '#f6b572'; ctx.fillRect(left+3,y,w-6,3);
-      ctx.fillStyle = '#ffc58355';
-      for (let x=left+14; x<right-6; x+=18) ctx.fillRect(x,y+5,1.5,4);
-      ctx.fillStyle = '#84eaff'; ctx.fillRect(world.launchX-32,y-2,64,4);
-
-      const x = run.coasterX, radius = run.coasterHalfW;
-      ctx.translate(x,y);
-      const shine = ctx.createLinearGradient(0,-55,0,0);
-      shine.addColorStop(0,'#ffd86200'); shine.addColorStop(1,'#ffca4790');
-      ctx.fillStyle = shine; ctx.fillRect(-radius,-55,2*radius,55);
-      ctx.shadowColor = '#ffbe33'; ctx.shadowBlur = 10;
-      ctx.fillStyle = '#fba932';
-      drawRoundRect(ctx,-radius,-5,radius*2,7,4); ctx.fill();
-      ctx.fillStyle = '#ffffbd'; ctx.fillRect(-radius+3,-5,radius*2-6,2);
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
-      for (let i=0;i<2;i++) {
-        ctx.beginPath(); ctx.ellipse(0,-4,radius*(.78-i*.33),4-i,0,0,Math.PI*2);ctx.stroke();
-      }
-      if (bottle.state === 'ready' || bottle.state === 'air') {
-        const dy = -24 + 4*Math.sin(performance.now()*.004);
-        ctx.beginPath(); ctx.moveTo(-8,dy-6); ctx.lineTo(0,dy); ctx.lineTo(8,dy-6); ctx.stroke();
-      }
-      ctx.fillStyle = '#fff0b0'; ctx.font = '800 12px -apple-system,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('杯垫 ×1.5',0,18);
-      ctx.restore();
-    }
-
-    function drawBrakeRing() {
-      if (bottle.state !== 'air') return;
-      const {comH} = getMassProps();
-      const r = Math.max(comH,currentVessel.H-comH) + 10;
-      const hot = bottle.braked ? bottle.locked : brakeWindow();
-      const green = GREEN_ARC*Math.PI/180, gold = GOLD_ARC*Math.PI/180;
-      ctx.save(); ctx.translate(bottle.x,bottle.y);
-      if (clutchWindow() || bottle.lateLock) {
-        ctx.strokeStyle = '#ffcf69'; ctx.lineWidth = 2;
-        ctx.setLineDash([3,6]);
-        ctx.beginPath(); ctx.arc(0,0,r+10,0,Math.PI*2); ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      if (bottle.braked) ctx.globalAlpha = .5;
-      ctx.lineWidth = 2; ctx.strokeStyle = hot ? '#66ffd1' : '#ffffff55';
-      ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
-      if (mode === 'classic') {
-        const limit = ASSIST_ARC*Math.PI/180;
-        ctx.strokeStyle = '#6cc5ff'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(0,0,r,-Math.PI/2-limit,-Math.PI/2+limit); ctx.stroke();
-      }
-      ctx.strokeStyle = '#60ffcb'; ctx.lineWidth = hot === 'upright' ? 7 : 4;
-      ctx.beginPath(); ctx.arc(0,0,r,-Math.PI/2-green,-Math.PI/2+green); ctx.stroke();
-      ctx.strokeStyle = '#ffdd6e'; ctx.lineWidth = hot === 'cap' ? 7 : 4;
-      ctx.beginPath(); ctx.arc(0,0,r,Math.PI/2-gold,Math.PI/2+gold); ctx.stroke();
-      ctx.rotate(bottle.angle);
-      ctx.fillStyle = '#fff';
-      ctx.strokeStyle = '#0c2141';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0,-r,6,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
+    const {drawBottleAt,drawBrakeRing,drawPlatform,drawAim,paintSky,skyline}=createBottleArt({
+      ctx,view,world,run,bottle,physics,clutchWindow,skyline:document.createElement('canvas'),
+      vessel:()=>coach.dress(currentVessel),fill:()=>fillLevel,light:()=>isLightTheme,now:()=>performance.now()
+    });
 
     function drawClutchBurst() {
       const burst = fx.clutchBurst;
@@ -3070,28 +2385,6 @@
       }
       ctx.restore();
     }
-
-    function drawAim(preview) {
-      const {vx, vyUp, estTurns} = preview;
-      const time = 2*vyUp/GRAVITY;
-      const x = bottle.x + vx*time;
-      ctx.save();
-      ctx.strokeStyle = '#d5fbffcc'; ctx.lineWidth = 2; ctx.setLineDash([3,7]);
-      ctx.beginPath();
-      ctx.moveTo(bottle.x,bottle.y-8);
-      ctx.quadraticCurveTo(bottle.x+vx*time/2,bottle.y-8-vyUp*time/2,x,bottle.y-8);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const onPad = Math.abs(x-run.coasterX) < run.coasterHalfW;
-      ctx.fillStyle = onPad ? '#fde047' : '#83edff';
-      const tx = Math.max(48,Math.min(world.w-48,x));
-      ctx.beginPath(); ctx.moveTo(x,world.tableY-9); ctx.lineTo(x-7,world.tableY-22); ctx.lineTo(x+7,world.tableY-22); ctx.fill();
-      drawRoundRect(ctx,tx-40,world.tableY-77,80,26,10);ctx.fill();
-      ctx.fillStyle = '#0f253e'; ctx.font = '800 13px -apple-system,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`约 ${estTurns.toFixed(1)} 圈`,tx,world.tableY-59);
-      ctx.restore();
-    }
-
 
     // Award trails use screen pixels so the heart lands inside the real HUD slot,
     // including after a phone rotation. Run on the same paused clock as the throw.
@@ -3349,8 +2642,7 @@
           const dx = input.curX - input.startX;
           const upDist = input.startY - input.curY;
           if (upDist > 10) {
-            const flickSpeed = getCurrentFlickSpeed(performance.now());
-            preview = computeUpSwipeLaunch(dx, upDist, flickSpeed);
+            preview = computeUpSwipeLaunch(dx, upDist);
 
             // Subtle wrist pre-tilt & lift on the bottle as your finger slides upward!
             drawAngle = -Math.min(0.24, upDist * 0.0011);
@@ -3467,7 +2759,26 @@
       else if (bottle.state === 'celebrating') text = run.over ? '' : (touchInput.matches ? '再次上滑可直接开始下一投' : '上滑或按空格可直接开始下一投');
       else if (input.spaceCharging) text = '← → 调整落点 · 松开空格出手';
       else if (input.dragging) text = '左右滑动调整落点 · 松开出手';
-      if (hint.textContent !== text) hint.textContent = text;
+      if(!flying&&(input.dragging||input.spaceCharging)){
+        const v=input.spaceCharging?keyboardLaunch():computeUpSwipeLaunch(input.curX-input.startX,input.startY-input.curY);
+        if(v){
+          const x=world.launchX+v.vx*v.duration;
+          const tip=x-currentVessel.rBase<world.deskLeft?'向右多划一点':x+currentVessel.rBase>world.deskRight?'向左收一点':Math.abs(x-run.coasterX)<run.coasterHalfW?'对准杯垫':'松开出手';
+          text=coach.aimHint(v.power,v.aim,tip);
+        }
+      }
+      if(flying&&!bottle.braked)coach.live(bottle.angle/(2*Math.PI),brakeWindow());
+      if(!input.dragging&&!input.spaceCharging&&!run.over&&(bottle.state!=='air'||!bottle.braked)){
+        text=coach.prompt()||text;
+      }
+      const intro=$('introGoal');
+      const show=bottle.state==='ready'&&!input.dragging&&!input.spaceCharging&&mode==='classic'&&!run.over;
+      intro.classList.toggle('hidden',!show);
+      if(show){
+        const goal=run.practice?coach.trainingGuide():coach.earlyGuide()?'白点进绿区时轻点 · '+coach.goal():'目标 · '+coach.goal();
+        if(intro.textContent!==goal)intro.textContent=goal;
+      }
+      if(hint.textContent!==text)hint.textContent=text;
       hint.classList.toggle('ready-brake', !!locked);
       hint.classList.toggle('clutch-window', clutch);
     }
@@ -3495,12 +2806,18 @@
       $('scoreText').textContent = formatScore(run.score);
       $('bestFlipText').textContent = Math.max(run.maxFlipsInRun,records.bestSingleFlips) + '圈';
       $('newRunBtn').textContent = '↻ 重开';
+      if(run.practice){
+        status.removeAttribute('role');status.removeAttribute('title');status.removeAttribute('aria-label');
+        status.textContent='练习中';label.textContent='不限次数 · 不上榜';
+        $('scoreLabel').textContent='练习得分';
+        $('bestFlipText').textContent=run.maxFlipsInRun+'圈';
+      }
       updatePlayHint();
     }
 
     function updateHUD() {
       updateModeHUD();
-      $('streakBadge').classList.toggle('hidden', run.streak < 2 || mode === 'duel');
+      $('streakBadge').classList.toggle('hidden', run.streak < 2);
       $('streakBadge').textContent = `🔥 ${run.streak} 连立`;
     }
 
@@ -3597,11 +2914,6 @@
       for (const id of ['boardNick','boardTabs','refreshBoardBtn','leaderboardList','classicRules']) $(id).classList.toggle('hidden', !classic);
       $('singleSummary').classList.toggle('hidden', !classic || !['streak','single'].includes(activeTab));
       $('challengePanel').classList.toggle('hidden', classic);
-      if (mode === 'duel') {
-        $('refreshBoardBtn').classList.remove('hidden');
-        race.renderBoard();
-        return;
-      }
       if (isSolo()) {
         $('refreshBoardBtn').classList.remove('hidden');
         solo.board.render(mode,run.level);
@@ -3613,16 +2925,16 @@
 
       const statusEl = document.getElementById('onlineStatusText');
       if (cloud.online) {
-        statusEl.textContent = `🟢 全网实时同步 · ${cloud.stats.totalPlayers}位玩家已激战 ${cloud.stats.totalGames} 局`;
+        statusEl.textContent = `🟢 全球榜 · ${cloud.stats.totalPlayers} 位玩家已参与`;
       } else {
         statusEl.textContent = `⚪ 本地榜单模式`;
       }
 
-      const bestAny = Math.max(run.score, records.bestTotalScore);
+      const bestAny = Math.max(run.practice?0:run.score, records.bestTotalScore);
       const myRank = computeCurrentRank(bestAny);
       document.getElementById('openRankBtn').textContent = bestAny > 0 ? `🏆 #${myRank}` : '🏆 榜单';
 
-      if (run.score > 0 && run.hearts > 1) {
+      if (!run.practice && run.score > 0 && run.hearts > 1) {
         const current = getActiveTotalBoard(run.score);
         const runRank = current.findIndex(r => r.isPlayer) + 1;
         const nextRival = current[runRank - 2];
@@ -3657,11 +2969,12 @@
       });
     }
 
-    function startNewRun(nextMode = mode, levelIndex = run.level ?? 0) {
+    function startNewRun(nextMode = mode, levelIndex = run.level ?? 0, practice = nextMode===mode && !!run.practice) {
       const changed = mode !== nextMode;
       const enteringClassic = nextMode === 'classic' && changed;
       if (isSolo()) solo.close();
-      if (mode === 'duel') race.close();
+      $('introGoal').classList.add('hidden');
+      if(nextMode==='daily'&&!beforeDaily)beforeDaily=gear();
       mode = nextMode;
       if (enteringClassic) fetchCloudLeaderboard();
       document.documentElement.dataset.mode = mode;
@@ -3669,20 +2982,24 @@
         btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
       });
       clearInput();
-      resetModeState(levelIndex);
+      resetModeState(levelIndex,practice);
+      if(mode==='daily'){
+        const day=core.daily(core.dayAt(Date.now()));
+        setGear([day.vessel,day.fill]);
+      }else if(changed&&beforeDaily){setGear(beforeDaily);beforeDaily=null}
       for (const name of ['roundModal','turnToast','switchModal','brakeHelp']) $(name).classList.add('hidden');
       $('gameHud').classList.remove('in-air');
       fx.floatTexts.length = fx.ripples.length = fx.confetti.length = 0;
       fx.camZoom = fx.slowMo = 1;
       fx.shake = 0;
       placeBottleReady();
-      if (mode === 'duel') {
-        $('streakBadge').classList.add('hidden');
-        race.enter();
-      } else if (isSolo()) {
+      metrics.enter(mode,run.level);
+      coach.enter();
+      if (isSolo()) {
         solo.enter();
         if (changed) solo.board.refresh();
       } else updateHUD();
+      coach.refresh();
       renderLeaderboard();
     }
 
@@ -3729,17 +3046,17 @@
     function requestMode(next) {
       $('brakeHelp').classList.add('hidden');
       $('soloHelp').classList.add('hidden');
+      coach.close();
       if (!$('welcomeModal').classList.contains('hidden') || !$('qrModal').classList.contains('hidden') ||
           !$('pauseModal').classList.contains('hidden')) return;
       clearInput();
       const playing = run.score || run.hearts < START_HEARTS || bottle.state === 'air' || bottle.state === 'settling';
-      const inProgress = run.started && !run.over && (mode === 'duel' || mode === 'rush' || (mode === 'classic' && playing));
+      const inProgress = run.started && !run.over && !run.practice && (mode === 'daily' || mode === 'rush' || (mode === 'classic' && playing));
       if (inProgress) {
         pendingMode = next;
         const reset = mode === next;
         $('switchTitle').textContent = reset ? '重新开始本局？' : '切换到' + MODES[next] + '？';
-        $('switchDescription').textContent = mode === 'duel' ? '离开将退出本场竞速，已完赛的纪录会保留。'
-          : '当前这一局会结束，已获得的纪录和星星都会保留。';
+        $('switchDescription').textContent = '当前这一局会结束，已获得的纪录和星星都会保留。';
         $('confirmSwitch').textContent = reset ? '重新开始' : '切换玩法';
         $('switchModal').classList.remove('hidden');
       } else startNewRun(next, next !== mode ? unlockedLevel() : run.level);
@@ -3756,7 +3073,7 @@
       if (!btn || btn.disabled || blocked() || bottle.state !== 'ready') return;
       startNewRun('trail', Number(btn.dataset.level));
     });
-    $('retryLevel').onclick = () => startNewRun();
+    $('retryLevel').onclick=()=>startNewRun();
     $('newRunBtn').onclick = () => requestMode(mode);
     $('playAgainBtn').onclick = () => startNewRun(mode, mode === 'trail' ? solo.nextLevel() : 0);
 
@@ -3858,7 +3175,6 @@
       clearTimeout(renameTimer);
       const syncName = () => {
         if (records.bestTotalScore > 0) syncScoreToCloud(true);
-        race.rename();
         solo.board.rename();
       };
       if (immediateSync) syncName();
@@ -3936,6 +3252,11 @@
       if (!isHosted) return '';
       const url = new URL(location.pathname,location.origin);
       if (mode !== 'classic') url.searchParams.set('mode', mode);
+      if(mode==='daily'){
+        url.searchParams.set('day',String(core.dayAt(Date.now())));
+        const best=solo.board.personal('daily')?.value;
+        if(best)url.searchParams.set('target',best);
+      }
       else if (board) url.searchParams.set('board', board);
       return url.href;
     }
@@ -3944,7 +3265,7 @@
       const board = mode === 'classic' && event.currentTarget === $('inviteBtn') ? activeTab : '';
       const single = board === 'single';
       const shareUrl = gameLink(board);
-      const score = mode === 'classic' ? records.bestTotalScore : run.score;
+      const score = mode === 'classic' ? records.bestTotalScore : run.practice?0:run.score;
       let headline = score > 0 ? `我拿到了 ${formatScore(score)} 分！` : '来比一比谁能立住！';
       if (single) headline = records.bestThrow
         ? `我一投拿了 ${formatScore(records.bestThrow.score)} 分，来挑战我的单次最高分！`
@@ -3952,25 +3273,27 @@
       if (board === 'streak') headline = records.bestStreak
         ? `我的最长纪录是 ${records.bestStreak} 连立，你能超过我吗？` : '比一比谁能连续立住更多次！';
       if (mode === 'trail') headline = `我在物理挑战拿到 ${solo.board.stars()} / 18 颗星，来比比谁先满星！`;
-      if (mode === 'rush') headline = solo.share();
+      if (mode === 'rush'||mode==='daily') headline = solo.share();
       const title = '疯狂立水瓶 · ' + MODES[mode];
       const shareText = `${title}，${headline} ${shareUrl}`.trim();
       if (navigator.share) {
         try {
           await navigator.share({ title, text: title+'，'+headline, ...(shareUrl ? {url:shareUrl} : {}) });
+          metrics.share('share',mode);
           return;
         } catch (e) { if (e.name === 'AbortError') return; }
       }
       try {
         await navigator.clipboard.writeText(shareText);
+        metrics.share('copy',mode);
         addFloatText(world.w * 0.5, world.tableY - 120, '已复制战绩', '#10b981', true);
         const btn1 = document.getElementById('shareScoreBtn');
         const btn2 = document.getElementById('inviteBtn');
         btn1.textContent = '✅ 已复制战绩！';
         btn2.textContent = '✅ 已复制';
         setTimeout(() => {
-          btn1.textContent = '📣 晒战绩约战';
-          btn2.textContent = '📣 约战';
+          btn1.textContent = '分享给朋友';
+          btn2.textContent = '分享';
         }, 2000);
       } catch (e) {
         window.prompt('复制下方战绩发到微信群：', shareText);
@@ -4007,20 +3330,42 @@
       const btn = e.currentTarget;
       try {
         await navigator.clipboard.writeText(gameLink());
+        metrics.share('copy',mode);
         btn.textContent = '已复制链接';
         setTimeout(() => { btn.textContent = '复制链接'; }, 1800);
       } catch { window.prompt('复制游戏链接', gameLink()); }
     });
     $('closeQrBtn').onclick = () => $('qrModal').classList.add('hidden');
 
-    // Race settings and the read-only history of the original challenges.
-    if (!records.challenges || typeof records.challenges !== 'object') records.challenges = {};
-    const race = createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
-      toggleSheet, gameLink, escapeHtml, reducedMotion, active:()=>mode==='duel' });
-
-    const solo = createSoloGame({ $,canvas,ctx,view,bottle,run,input,sfx,records,saveRecords,isHosted,
+    let beforeDaily=null;
+    const gear=()=>[VESSELS.indexOf(currentVessel),Math.round(fillLevel*100)];
+    function setGear([index,fill]){
+      currentVessel=VESSELS[index];
+      fillLevel=fill/100;waterSlider.value=fill;
+      updateWaterLabel();renderVesselPicker();lockGear(false);
+    }
+    function practice(enable,shot) {
+      startNewRun(mode,run.level,enable);
+      if(enable&&shot){
+        if(mode!=='daily')setGear(shot.gear);
+        coach.restore(shot);
+        if(mode==='classic'){run.target=shot.target;positionTarget();placeBottleReady()}
+      }
+    }
+    function repeat(shot){
+      if(!run.practice||blocked()||bottle.state==='air'||bottle.state==='settling')return;
+      if(mode!=='daily')setGear(shot.gear);
+      coach.restore(shot);
+      if(isSolo()){solo.repeat(shot);return}
+      if(bottle.state==='celebrating')completeThrow();
+      run.target=shot.target;positionTarget();sfx.init();
+      launchBottle(physics.vector(shot.power,shot.aim,shot.extra));
+    }
+    const metrics=createPlayMetrics({isHosted,records,saveRecords,dayAt:core.dayAt});
+    const coach=createCoach({$,run,bottle,records,saveRecords,mode:()=>mode,gear,blocked,clearInput,practice,repeat,sfx,metrics,core});
+    const solo = createSoloGame({core,coach,metrics, $,canvas,ctx,view,bottle,run,input,sfx,records,saveRecords,isHosted,
       reducedMotion,clearInput,blocked,lockGear,updateCharge,renderLeaderboard,escapeHtml,drawBottleAt,
-      active:()=>isSolo()?mode:null,gear:()=>[VESSELS.indexOf(currentVessel),Math.round(fillLevel*100)] });
+      active:()=>isSolo()?mode:null,gear,resetDay:()=>startNewRun('daily') });
 
     // Bootstrap
     document.querySelectorAll('[data-heart-rule]').forEach(el => { el.textContent = heartRule; });
@@ -4041,27 +3386,26 @@
     const openBoard = classicBoard || (isSolo() && requestedBoard === mode);
     if (classicBoard) selectBoard(requestedBoard);
     if (openBoard && matchMedia('(max-width:900px)').matches) toggleSheet(true);
-    else if (mode !== 'duel') fetchCloudLeaderboard();
+    else fetchCloudLeaderboard();
 
     let lastTime = performance.now();
     function loop(now) {
-      const rawDt = Math.max(0, Math.min(.04,(now-lastTime)/1000));
+      const rawDt = Math.max(0, Math.min(.08,(now-lastTime)/1000));
       lastTime = now;
-      if (mode === 'duel') {
-        race.frame(now);
-        requestAnimationFrame(loop);
-        return;
-      }
+      if (!blocked())metrics.tick(rawDt*1000);
       if (isSolo()) {
         solo.frame(now);
+        coach.refresh();
         requestAnimationFrame(loop);
         return;
       }
       if (!blocked() && bottle.state !== 'finished') {
         updateFX(rawDt);
-        stepBottlePhysics(rawDt*fx.slowMo);
+        const dt=coach.speed(rawDt*1000,(bottle.duration-bottle.airTime)*1000,bottle.state==='air'&&!bottle.braked);
+        physics.step(dt*.001*fx.slowMo);
         if (bottle.state !== 'finished') updatePlayHint();
       }
+      coach.refresh();
       drawStage();
       requestAnimationFrame(loop);
     }

@@ -2,7 +2,7 @@ import createSoloCore from "./solo-core.js";
 import schema from "./solo-schema.sql" with { type: "text" };
 
 const core=createSoloCore(), version=core.VERSION;
-const validMode=m=>m==="trail"||m==="rush";
+const validMode=m=>m==="trail"||m==="rush"||m==="daily";
 const response=(body,status=200)=>Response.json({ok:status===200,version,...body},{
   status,headers:{"Cache-Control":"no-store"}
 });
@@ -16,7 +16,14 @@ async function setup(db) {
 
 // Bound the board even for a player outside the first page. Their private
 // replay details never appear in the public results or in the request URL.
-function ranks(db,mode,key) {
+function ranks(db,mode,key,day) {
+  if(mode==='daily')return db.prepare(
+    `WITH ranked AS (
+       SELECT nickname AS name,value,points,clears,chain,(player_key=?2) AS mine,
+         ROW_NUMBER() OVER (ORDER BY value DESC, points DESC, achieved_at, rowid) AS place
+       FROM daily_bests WHERE day=?1
+     ) SELECT * FROM ranked WHERE place<=30 OR mine=1 ORDER BY place`
+  ).bind(day,key);
   return db.prepare(
     `WITH ranked AS (
        SELECT nickname AS name,value,points,clears,chain,(player_key=?3) AS mine,
@@ -26,7 +33,8 @@ function ranks(db,mode,key) {
   ).bind(version,mode,key);
 }
 async function readBoard(db,mode,key="",write=null,expected=null) {
-  const queries=[ranks(db,mode,key)];
+  const day=mode==='daily'?core.dayAt(Date.now()):undefined;
+  const queries=[ranks(db,mode,key,day)];
   if(mode==='trail'&&key)queries.push(db.prepare(
     "SELECT stages FROM solo_bests WHERE version=?1 AND mode='trail' AND player_key=?2"
   ).bind(version,key));
@@ -39,7 +47,7 @@ async function readBoard(db,mode,key="",write=null,expected=null) {
   const raw=results[1]?.results[0]?.stages||'[]';
   if(expected!==null&&!improved&&expected!==raw)return null;
   const stages=JSON.parse(raw);
-  return response({mode,board,me,stages,improved});
+  return response({mode,day,board,me,stages,improved});
 }
 
 function bestWrite(db,mode,key,name,record,stages,expected) {
@@ -61,7 +69,7 @@ export async function soloAPI(request,db,sanitize) {
   const url=new URL(request.url);
   if(request.method==='GET'&&url.pathname==='/api/solo/leaderboard'){
     const mode=url.searchParams.get("mode");
-    if(!validMode(mode))return fail("请选择物理挑战或极限生存");
+    if(!validMode(mode))return fail("请选择物理挑战、极限生存或每日一瓶");
     await setup(db);
     return readBoard(db,mode);
   }
@@ -82,11 +90,33 @@ export async function soloAPI(request,db,sanitize) {
   await setup(db);
   if(action==='board')return readBoard(db,mode,key);
   if(action==='rename'){
+    if(mode==='daily'){
+      await db.prepare('UPDATE daily_bests SET nickname=?1 WHERE player_key=?2 AND day=?3')
+        .bind(name,key,core.dayAt(Date.now())).run();
+      return readBoard(db,mode,key);
+    }
     await db.prepare('UPDATE solo_bests SET nickname=?1 WHERE player_key=?2 AND version=?3').bind(name,key,version).run();
     return readBoard(db,mode,key);
   }
   if(action!=='save')return fail('未知操作');
   const invalid=()=>fail('投掷记录无效，未改动原成绩');
+  if(mode==='daily'){
+    const day=core.dayAt(Date.now());
+    if(data.day!==day)return fail('日期已更新，请挑战今天的场地',409);
+    const record=core.dailyRecord(day,inputs);
+    if(!record)return invalid();
+    const write=db.prepare(
+      `INSERT INTO daily_bests(day,player_key,nickname,value,points,clears,chain,achieved_at)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
+         ON CONFLICT(day,player_key) DO UPDATE SET nickname=excluded.nickname,
+           value=excluded.value,points=excluded.points,clears=excluded.clears,
+           chain=excluded.chain,achieved_at=excluded.achieved_at
+         WHERE excluded.value>daily_bests.value
+            OR (excluded.value=daily_bests.value AND excluded.points>daily_bests.points)
+         RETURNING value`
+    ).bind(day,key,name,record.value,record.points,record.clears,record.chain,Date.now());
+    return readBoard(db,mode,key,write);
+  }
   if(mode==='rush'){
     const record=core.replay(inputs);
     if(!record)return invalid();

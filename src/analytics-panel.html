@@ -1,0 +1,131 @@
+<style>
+  #analytics { display:grid; gap:14px; font-size:13px; font-variant-numeric:tabular-nums; }
+  #analytics h2 { font-size:15px; margin:0 0 12px; }
+  #analytics p,.caption { color:#a1b4d3; font-size:12px; line-height:1.65; margin:8px 0 0; }
+  #analytics b { font-weight:750; }
+  #analytics small { display:block; color:#97b0cd; font-size:11px; margin-top:5px; }
+  .overview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  .overview .card { background:linear-gradient(130deg,#172541,#121c30); }
+  #analytics .big { font-size:clamp(21px,2.1vw,32px); margin:6px 0 1px; font-weight:800; color:#85e5ff; }
+  #analytics .cream { color:#ffcd86; }
+  #analytics .mint { color:#77f4c9; }
+  .analytics-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .analytics-row>* { min-width:0; }
+  #analytics .card { min-width:0; }
+  .activity-days { display:grid; grid-template-columns:repeat(14,minmax(0,1fr)); gap:6px; margin-top:17px; }
+  .activity-days div { min-width:0; display:grid; gap:7px; text-align:center; color:#aac1dc; font-size:11px; }
+  .activity-days i { height:104px; display:flex; align-items:flex-end; justify-content:center; border-bottom:1px solid #475a78; }
+  .activity-days span { display:flex; justify-content:flex-end; flex-direction:column; background:#4e89cf; width:min(82%,40px); border-radius:4px 4px 0 0; overflow:hidden; }
+  .activity-days em { background:#63e5ca; }
+  .activity-days b { color:white; height:14px; }
+  .fraction { display:grid; grid-template-columns:98px 1fr minmax(88px,auto); gap:8px; align-items:center; margin:12px 0; }
+  .fraction>i { height:8px; background:#223455; border-radius:10px; overflow:hidden; }
+  .fraction>i>i { background:#72d6f8; display:block; height:100%; border-radius:10px; }
+  .fraction>strong { font-size:12px; text-align:right; }
+  #analytics th,#analytics td { padding:10px; }
+  #legacy { display:grid; gap:12px; margin-top:12px; }
+  summary { cursor:pointer; color:#b4c7e3; padding:7px 0; font-size:13px; }
+  @media (max-width:780px) {
+    body { padding:9px; }
+    .overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #analytics,.analytics-row { gap:9px; }
+    .analytics-row { grid-template-columns:minmax(0,1fr); }
+    .activity-days { gap:1px; }
+    .activity-days div { font-size:10px; }
+    .activity-days i { height:75px; }
+    #analytics .card { padding:12px; }
+    #dashView,#analytics { min-width:0; }
+    #legacy .tab { padding:8px; }
+    .fraction { font-size:12px; grid-template-columns:79px 1fr minmax(82px,auto); }
+  }
+</style>
+<section id="analytics" aria-label="游戏统计" aria-live="polite"></section>
+<script>
+(()=>{
+  const box=document.getElementById('analytics');
+  const modes={classic:'经典冲榜',trail:'物理挑战',rush:'极限生存',daily:'每日一瓶',practice:'自由练习'};
+  const fmt=n=>Number(n).toLocaleString('zh-CN');
+  const pct=(n,d=1)=>d?(n/d*100).toFixed(1).replace(/\.0$/,'')+'%':'—';
+  const date=d=>new Date(d*86400000).toISOString().slice(5,10).replace('-','/');
+  const card=(label,value,caption,tone='')=>`<div class="card"><b>${label}</b><div class="big ${tone}">${value}</div><small>${caption}</small></div>`;
+  const ratio=(name,n,d)=>`<div class="fraction"><span>${name}</span>
+    <i><i style="width:${d?Math.min(100,n/d*100):0}%"></i></i><strong>${d?fmt(n)+' / '+fmt(d)+' · '+pct(n,d):'暂无样本'}</strong></div>`;
+  const retention=(name,r)=>card(name,r.users?pct(r.back,r.users):'待观察',r.users?'回访 '+fmt(r.back)+' / '+fmt(r.users)+' 人':'等待完整观察日','mint');
+  function render(d){
+    const {total:r,launch:f,trends,paired:study}=d;
+    const today=trends.at(-1);
+    const peak=Math.max(1,...trends.map(t=>t.users));
+    const bars=trends.map(t=>`<div title="${date(t.day)} · 活跃 ${t.users} 人 · 新玩家 ${t.fresh} 人 · 共 ${t.shots} 投">
+      <b>${t.users||'·'}</b><i><span style="height:${t.users/peak*100}%"><em style="height:${t.users?t.fresh/t.users*100:0}%"></em></span></i>${date(t.day).slice(-2)}</div>`).join('');
+    const rows=Object.entries(modes).map(([m,label])=>{
+      const v=d.byMode.find(s=>s.mode===m)||{};
+      const shown=['users','starts','ends','shots','wins'].map(k=>'<td>'+(m==='practice'&&k==='ends'?'—':fmt(v[k]||0))+'</td>').join('');
+      return `<tr><td><b>${label}</b></td>${shown}<td class="mint">${pct(v.wins,v.results||0)}</td>
+        <td>${fmt(v.slow||0)}</td><td>${fmt(v.boost||0)}</td><td>${v.users?Math.round(v.ms/1000/v.users)+' 秒':'—'}</td></tr>`;
+    }).join('');
+    const missed=r.results-r.wins;
+    const remaining=missed-r.obstacle-r.miss-r.early-r.late;
+    const gain=(study.afterRate-study.beforeRate)*100;
+    const change=study.users?`<b class="mint">${pct(study.beforeRate)} → ${pct(study.afterRate)}</b>　${gain>0?'+':''}${gain.toFixed(1)} 个百分点`:'积累样本中';
+    box.innerHTML=`<div class="overview">
+      ${card('今日活跃',fmt(today.users),'今日新增 '+fmt(today.fresh)+' 人')}
+      ${card('近 7 日玩家',fmt(r.users),date(d.since)+' – '+date(d.today)+' · 按设备去重')}
+      ${card('前 5 投成功率',f.users?pct(f.won,f.users):'—',fmt(f.won)+' / '+fmt(f.users)+' 位新玩家立住过','mint')}
+      ${card('首局后再玩',f.ended?pct(f.retried,f.ended):'—',fmt(f.retried)+' / '+fmt(f.ended)+' 人在本页又开局','cream')}
+      ${retention('次日留存',d.d1)}${retention('第 7 日留存',d.d7)}
+      ${card('人均活跃',r.users?(r.ms/60000/r.users).toFixed(1)+' 分':'—','近 7 日 · 不含暂停和长时闲置')}
+      ${card('分享 / 复制',fmt(r.shares)+' / '+fmt(r.copies),'近 7 日 · 操作成功次数')}
+    </div>
+    <div class="card"><h2>近 14 天有出手的玩家</h2>
+      <div class="activity-days">${bars}</div>
+      <p><b class="mint">■ 新玩家</b>　<b style="color:#78abec">■ 回访玩家</b>　${date(trends[0].day)} – ${date(d.today)} · 北京时间</p>
+    </div>
+    <div class="analytics-row">
+      <div class="card"><h2>新手体验 · 近 7 日新增</h2>
+        ${ratio('前 5 投立住',f.won,f.users)}${ratio('完成首局',f.ended,f.users)}${ratio('完成后再开',f.retried,f.ended)}
+        <p>前 5 投包括练习。正式局从第一次出手算起，以结算或过关为完成。再开指在同一页面又开始一局正式游戏。</p>
+      </div>
+      <div class="card"><h2>练习前后 · 近 30 日</h2>
+        <div style="margin:15px 0;font-size:16px">${change}</div>
+        <p>${fmt(study.users)} 位玩家首次练习前后的正式立住率。每人各取最近的 5 投，两侧均满 3 投才计入，再对玩家取平均。样本用于观察变化，可能受玩法差异影响。</p>
+      </div>
+    </div>
+    <div class="card"><h2>玩法表现 · 近 7 日</h2><div class="table-wrap"><table>
+      <thead><tr><th>玩法</th><th>玩家</th><th>开局</th><th>完成</th><th>投掷</th><th>立住</th><th>立住率</th><th>慢镜</th><th>加旋</th><th>人均活跃</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+      <p>立住率按已有落地结果的投掷计算。物理挑战每关从第一次尝试到过关算一局，练习独立统计。</p>
+    </div>
+    <div class="analytics-row">
+      <div class="card"><h2>失误原因 · 近 7 日</h2>
+        ${ratio('刹车偏早',r.early,missed)}${ratio('刹车偏晚',r.late,missed)}
+        ${ratio('没有刹车',r.miss,missed)}${ratio('落点或障碍',r.obstacle,missed)}
+        ${ratio('其他',remaining,missed)}
+        <p>含所有玩法与练习，共 ${fmt(missed)} 次失误。每投只计算一个主要原因。</p>
+      </div>
+      <div class="card"><h2>物理挑战 · 各关立住率</h2>
+        ${d.stages.map(v=>ratio(v.name,v.wins,v.shots)).join('')}
+        <p>近 7 日各关成功投数 / 出手次数，不含练习。</p>
+      </div>
+    </div>
+    <div class="card"><h2>道具与操作 · 近 7 日</h2>
+      ${ratio('使用慢镜立住',r.slowWins,r.slow)}
+      ${ratio('未用慢镜立住',r.wins-r.slowWins,r.results-r.slow)}
+      ${ratio('加旋后立住',r.boostWins,r.boost)}
+      ${ratio('刹车使用率',r.brakes,r.results)}
+      <p>慢镜按已落地投数计算，加旋按出手次数计算。两者可同时使用。</p>
+    </div>
+    <div class="caption">新统计从版本上线开始。按随机设备标识去重，清除本地数据或更换设备会计作新人。留存按近 30 日首次出手玩家中，已过完整观察日的人数计算。玩家可在「成长」里关闭统计。数据来自客户端，离线补交和自选练习都会影响结果。</div>`;
+  }
+  let request=0;
+  window.loadPlayAnalytics=async key=>{
+    const id=++request;
+    if(!key){box.replaceChildren();return}
+    try{
+      const res=await fetch('/api/admin/analytics',{headers:{'x-admin-key':key}});
+      if(!res.ok)throw Error();
+      const body=await res.json();
+      if(id===request)render(body);
+    }catch{if(id===request)box.textContent='统计暂时不可用，点击刷新再试。'}
+  };
+})();
+</script>

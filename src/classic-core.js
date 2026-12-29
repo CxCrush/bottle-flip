@@ -1,0 +1,375 @@
+// Shared by the browser, the WeChat build and the headless throw tests.
+const CLASSIC_RULES={
+  START_HEARTS:3,MAX_HEARTS:5,HEART_THRESHOLD:30000,REBIRTH_THRESHOLD:20000,CLUTCH_SECONDS:.2
+};
+function classicVessels(){
+    const VESSELS = [
+      {
+        id: 'mineral', name: '矿泉水', badge: '×1.0', mult: 1.0,
+        H: 136, rBase: 26, rWaist: 21, rShoulder: 24, rCap: 13, mShell: 0.22,
+        liquidColor: 'rgba(56, 189, 248, 0.74)', liquidTop: '#7dd3fc', capColor: '#0284c7', labelColor: '#0ea5e9', labelText: 'AQUA'
+      },
+      {
+        id: 'icetea', name: '冰红茶', badge: '×1.2', mult: 1.2,
+        H: 152, rBase: 26, rWaist: 24, rShoulder: 25, rCap: 13.5, mShell: 0.26,
+        liquidColor: 'rgba(180, 83, 9, 0.80)', liquidTop: '#fbbf24', capColor: '#dc2626', labelColor: '#eab308', labelText: 'ICE TEA'
+      },
+      {
+        id: 'can', name: '易拉罐', badge: '×1.15', mult: 1.15,
+        H: 108, rBase: 25, rWaist: 26, rShoulder: 25, rCap: 21, mShell: 0.18, isCan: true,
+        liquidColor: 'rgba(220, 38, 38, 0.76)', liquidTop: '#fca5a5', capColor: '#cbd5e1', labelColor: '#ef4444', labelText: 'COLA'
+      },
+      {
+        id: 'flask', name: '保温杯', badge: '×1.5', mult: 1.5,
+        H: 148, rBase: 21.5, rWaist: 21.5, rShoulder: 21.5, rCap: 14, mShell: 0.30, isFlask: true,
+        liquidColor: 'rgba(16, 185, 129, 0.74)', liquidTop: '#6ee7b7', capColor: '#334155', labelColor: '#10b981', labelText: 'PRO'
+      }
+    ];
+
+  return VESSELS;
+}
+function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impactSound=()=>{},resolveAttempt,completeThrow=()=>{}}) {
+    const GRAVITY=1420,TAU=2*Math.PI;
+    const GREEN_ARC=40,GOLD_ARC=19,ASSIST_ARC=60;
+    let carry=0;
+    function getMassProps() {
+      const {v,fill:fillLevel}=gear();
+      const mWater = fillLevel * 1.25;
+      const totalM = v.mShell + mWater;
+      const shellCom = v.H * 0.48;
+      const minW = v.H * Math.max(0.11, fillLevel * 0.40);
+      const maxW = v.H * (1 - Math.max(0.12, fillLevel * 0.35));
+      const waterCom = minW + bottle.waterPos * (maxW - minW);
+      const comH = (v.mShell * shellCom + mWater * waterCom) / totalM;
+
+      const iShell = v.mShell * (v.H * v.H * 0.09) + v.mShell * Math.pow(shellCom - comH, 2);
+      const iWater = mWater * (v.rBase * v.rBase * 0.35 + Math.pow(v.H * fillLevel * 0.22, 2)) + mWater * Math.pow(waterCom - comH, 2);
+      return { totalM, mWater, comH, I: iShell + iWater };
+    }
+
+    function getHullVertices(comH) {
+      const {v}=gear();
+      const yBase = comH;
+      const yHip = comH - v.H * 0.68;
+      const yNeck = comH - v.H * 0.88;
+      const yCap = comH - v.H;
+      const local = [
+        [-v.rBase, yBase], [ v.rBase, yBase], [ v.rShoulder, yHip], [ v.rCap + 2, yNeck],
+        [ v.rCap, yCap], [-v.rCap, yCap], [-v.rCap - 2, yNeck], [-v.rShoulder, yHip]
+      ];
+      const c = Math.cos(bottle.angle);
+      const s = Math.sin(bottle.angle);
+      return local.map(([lx, ly]) => {
+        const rx = lx * c - ly * s;
+        const ry = lx * s + ly * c;
+        return { rx, ry, wx: bottle.x + rx, wy: bottle.y + ry };
+      });
+    }
+
+    function getOrientationErrors() {
+      const twoPi = Math.PI * 2;
+      const norm = ((bottle.angle % twoPi) + twoPi) % twoPi;
+      const upDeg = Math.min(norm, twoPi - norm) * (180 / Math.PI);
+      const capDeg = Math.abs(norm - Math.PI) * (180 / Math.PI);
+      return { upDeg, capDeg };
+    }
+
+    function calcRotationBaseScore(flips) {
+      const n = Math.max(1, Math.floor(flips));
+      const table = [0, 100, 300, 800, 1800, 3600, 6000];
+      if (n < table.length) return table[n];
+      return 6000 + (n - 6) * 3000;
+    }
+
+
+    function scoreLanding({success,cap=false,coasterX,coasterHalfW,streak=0}){
+      const {v}=gear();
+      const raw=Math.abs(bottle.airSpin)/TAU;
+      const short=success?!cap&&raw<.62:!bottle.braked&&raw<.45&&bottle.y<=world.tableY+40;
+      const stuck=!!success&&!short;
+      const turns=cap?Math.max(.5,Math.round(raw*2)/2):Math.round(raw);
+      const perfect=stuck&&!cap&&bottle.locked==='upright';
+      const clutch=perfect&&bottle.firstImpactDone&&bottle.brakeAge<=CLASSIC_RULES.CLUTCH_SECONDS+1e-9;
+      const onPad=Math.abs(bottle.x-coasterX)<=coasterHalfW;
+      const flips=Math.max(1,Math.ceil(turns)),tags=[];
+      let points=0;
+      if(stuck){
+        let base=calcRotationBaseScore(flips)*v.mult;
+        if(v.mult>1)tags.push(v.name+'×'+v.mult);
+        if(!bottle.braked){base*=1.5;tags.push('自然×1.5')}
+        else if(perfect){base*=1.2;tags.push('完美×1.2')}
+        else if(!cap)tags.push('普通×1.0');
+        if(clutch){base*=1.5;tags.push('绝杀+50%')}
+        if(cap){base*=3;tags.push('倒立×3')}
+        if(onPad){base*=1.5;tags.push('杯垫×1.5')}
+        if(bottle.maxWobbleDeg>=16){base*=1.4;tags.push('极限+40%')}
+        else if(bottle.maxWobbleDeg<=3.8){base*=1.3;tags.push('秒稳+30%')}
+        if(streak>0){
+          base*=Math.min(3.5,1+streak*.3);
+          tags.push((streak+1)+' 连立');
+        }
+        points=Math.round(base);
+      }
+      return {points,clutch,perfect,flips,stuck,short,turns,tags,onPad};
+    }
+    function gainHeart(points,hearts){
+      const {HEART_THRESHOLD,REBIRTH_THRESHOLD,MAX_HEARTS}=CLASSIC_RULES;
+      return hearts>0&&hearts<MAX_HEARTS&&points>(hearts===1?REBIRTH_THRESHOLD:HEART_THRESHOLD);
+    }
+    function reset(){
+      bottle.vx = 0; bottle.vy = 0; bottle.angle = 0; bottle.omega = 0;
+      bottle.waterPos = 0; bottle.waterVel = 0; bottle.surfaceTilt = 0; bottle.surfaceVel = 0;
+      bottle.state = 'ready'; bottle.airSpin = 0; bottle.announcedTurns = 0;
+      bottle.passedApex = false; bottle.firstImpactDone = false;
+      bottle.postImpactTimer = 0; bottle.stillTimer = 0; bottle.sideTimer = 0;
+      bottle.maxWobbleDeg = 0; bottle.trail = [];
+      bottle.braked = false;
+      bottle.locked = '';
+      bottle.brakeAge = 0;
+      bottle.lateLock = false;
+
+      bottle.x=world.launchX;
+      bottle.y=world.tableY-getMassProps().comH;
+      bottle.anchored=false;
+      bottle.gravity=GRAVITY;bottle.airTime=0;bottle.duration=0;
+      carry=0;
+    }
+    function vector(power,aim,extra=0){
+      // Decouple direction from power. Spin stretches time along the
+      // same arc, so height, aim and release are independently trainable.
+      const p=power/100;
+      const speed=480+p*690;
+      const normalTime=2*speed/GRAVITY;
+      const duration=normalTime+.16*extra;
+      const ratio=normalTime/duration;
+      const omega=(7.7+19.5*p+(0.35-gear().fill)*3.0)*ratio+extra*TAU/duration;
+      const vx=Math.max(-35,Math.min(370,140+73*p+1.62*aim))*world.horizScale*ratio;
+      return {vx,vyUp:speed*ratio,omega,gravity:GRAVITY*ratio*ratio,duration,estTurns:omega*duration/TAU,power,aim,extra};
+    }
+    function launch(cfg){
+      reset();
+      Object.assign(bottle,{state:'air',vx:cfg.vx,vy:-cfg.vyUp,omega:cfg.omega,
+        surfaceVel:cfg.omega*.35,gravity:cfg.gravity,duration:cfg.duration});
+      bottle.y-=8;
+    }
+    function windowAt(angle=bottle.angle) {
+      const n=angle/TAU;
+      if(n<.38)return '';
+      const d=Math.abs(n-Math.round(n))*360;
+      return d<=GREEN_ARC?'upright':180-d<=GOLD_ARC?'cap':'';
+    }
+    function brake(){
+      if (bottle.state!=='air'||bottle.firstImpactDone||bottle.braked)return null;
+      const timing=windowAt(),raw=bottle.angle/TAU;
+      bottle.braked=true;
+      if(timing){
+        bottle.angle=Math.round(bottle.angle/Math.PI)*Math.PI;
+        bottle.airSpin=bottle.angle;
+      }else if(raw>.5 && getOrientationErrors().upDeg<=ASSIST_ARC){
+        const upright=Math.round(raw)*TAU;
+        bottle.angle+=(upright-bottle.angle)*.5;
+      }
+      bottle.omega=0;
+      bottle.surfaceVel+=2.5;
+      bottle.locked=timing;
+      return {timing,raw};
+    }
+    function settleLocked(dt){
+      bottle.postImpactTimer+=dt;
+      const t=Math.min(1,bottle.postImpactTimer/.20);
+      const cap=bottle.locked==='cap';
+      bottle.waterPos=cap?1:0;
+      const com=getMassProps().comH;
+      bottle.y=world.tableY-(cap?gear().v.H-com:com)-Math.sin(t*Math.PI)*4*(1-t);
+      if(t>=1)resolveAttempt(true,'',cap);
+    }
+    function step(dt){
+      // Fixed 120 Hz updates keep throws repeatable across refresh rates.
+      carry+=Math.min(.1,Math.max(0,dt));
+      while(carry>=1/120-1e-10){
+        carry-=1/120;
+        integrate(1/120);
+      }
+    }
+    function integrate(dt) {
+      const {v:currentVessel,fill:fillLevel}=gear();
+      if (bottle.state === 'finished') return;
+      const waveTarget = Math.max(-0.45, Math.min(0.45, -bottle.omega * 0.03 - bottle.vx * 0.0008));
+      bottle.surfaceVel += ((waveTarget - bottle.surfaceTilt) * 65 - bottle.surfaceVel * 5.5) * dt;
+      bottle.surfaceTilt += bottle.surfaceVel * dt;
+
+      if (bottle.state === 'ready') {
+        bottle.y = world.tableY - getMassProps().comH;
+        return;
+      }
+
+      if (bottle.state === 'celebrating') {
+        bottle.resetTimer -= dt;
+        if (bottle.resetTimer <= 0) {
+          completeThrow();
+        }
+        return;
+      }
+
+      if(bottle.anchored){settleLocked(dt);return}
+      const sweetSpot = Math.max(0, Math.sin(Math.pow(Math.min(1, fillLevel / 0.88), 0.75) * Math.PI));
+      const substeps = 4;
+      const h = dt / substeps;
+
+      for (let s = 0; s < substeps; s++) {
+        const p0 = getMassProps();
+        const L = p0.I * bottle.omega;
+
+        const gravAlong = (-GRAVITY * Math.cos(bottle.angle)) / currentVessel.H;
+        const centrif = (bottle.omega * bottle.omega) * (bottle.waterPos - 0.32) * 0.18;
+        bottle.waterVel += (gravAlong * 1.1 + centrif - bottle.waterVel * 9.0) * h;
+        bottle.waterPos += bottle.waterVel * h;
+        if (bottle.waterPos < 0) { bottle.waterPos = 0; bottle.waterVel *= -0.12; }
+        if (bottle.waterPos > 1) { bottle.waterPos = 1; bottle.waterVel *= -0.12; }
+
+        const p = getMassProps();
+        if (!bottle.firstImpactDone) bottle.omega = L / p.I;
+
+        bottle.vy += bottle.gravity * h;
+        if (bottle.vy > -30) bottle.passedApex = true;
+
+        bottle.x += bottle.vx * h;
+        bottle.y += bottle.vy * h;
+        bottle.angle += bottle.omega * h;
+
+        if (!bottle.firstImpactDone) {
+          bottle.airTime+=h;
+          if (bottle.braked) bottle.brakeAge += h;
+          bottle.airSpin += bottle.omega * h;
+          const fullTurns = Math.floor((Math.abs(bottle.airSpin) + 0.08) / (Math.PI * 2));
+          if (fullTurns > bottle.announcedTurns) {
+            bottle.announcedTurns = fullTurns;
+            onTurn(fullTurns);
+          }
+        }
+
+        if (bottle.y > world.tableY + 170) {
+          resolveAttempt(false, '飞出桌面啦！');
+          return;
+        }
+
+        if (bottle.passedApex || bottle.firstImpactDone) {
+          const verts = getHullVertices(p.comH);
+          const contacts = verts.filter(v => v.wy >= world.tableY && v.wx >= world.deskLeft && v.wx <= world.deskRight && bottle.y < world.tableY + 35);
+
+          if (contacts.length > 0) {
+            const { upDeg, capDeg } = getOrientationErrors();
+
+            if (!bottle.firstImpactDone) {
+              // Count simulation time up to the first touch, without the settling interval.
+              // Interpolate the last substep so a frame boundary cannot cost a last-second save.
+              if (bottle.locked === 'upright') {
+                const travel = bottle.vy * h + p.comH - p0.comH;
+                const overlap = bottle.y + p.comH - world.tableY;
+                if (travel > 0) bottle.brakeAge -= h * Math.max(0, Math.min(1, overlap / travel));
+              }
+              bottle.firstImpactDone = true;
+              bottle.state = 'settling';
+
+              const impactSpeed = Math.abs(bottle.vy);
+              onImpact(impactSpeed,upDeg < 38 || capDeg < 18);
+              bottle.surfaceVel += 5.5;
+              // A green/gold lock over a supported base should never turn
+              // into a random tip during the impulse solver's contact jitter.
+              const radius=bottle.locked==='cap'?currentVessel.rCap:currentVessel.rBase;
+              if(bottle.locked && bottle.x-radius>=world.deskLeft && bottle.x+radius<=world.deskRight) {
+                bottle.anchored=true;
+                bottle.impactX=bottle.x;
+                bottle.vy=bottle.vx=bottle.omega=0;
+                settleLocked(0);
+                return;
+              }
+
+              if (upDeg < 34) {
+                bottle.waterPos *= (1 - 0.78 * sweetSpot);
+                bottle.omega *= (0.20 + (1 - sweetSpot) * 0.45);
+                bottle.vx *= 0.35;
+              } else if (capDeg < 16 && !currentVessel.isCan) {
+                bottle.waterPos = 1 - (1 - bottle.waterPos) * (1 - 0.70 * sweetSpot);
+                bottle.omega *= (0.18 + (1 - sweetSpot) * 0.45);
+                bottle.vx *= 0.30;
+              }
+            }
+
+            if (upDeg < 40) bottle.maxWobbleDeg = Math.max(bottle.maxWobbleDeg, upDeg);
+
+            let maxPen = 0;
+            for (const ct of contacts) if (ct.wy - world.tableY > maxPen) maxPen = ct.wy - world.tableY;
+            bottle.y -= maxPen;
+
+            const rest = 0.22 * (1 - sweetSpot * 0.78);
+            const mu = 0.68;
+
+            for (const ct of contacts) {
+              const vcy = bottle.vy + bottle.omega * ct.rx;
+              if (vcy > 0) {
+                if (vcy > 140) impactSound(vcy / 900, upDeg < 35);
+                const denom = (1 / p.totalM) + (ct.rx * ct.rx) / p.I;
+                const jn = ((1 + rest) * vcy) / (denom * contacts.length);
+                bottle.vy -= jn / p.totalM;
+                bottle.omega -= (ct.rx * jn) / p.I;
+
+                const vcx2 = bottle.vx - bottle.omega * ct.ry;
+                const denomT = (1 / p.totalM) + (ct.ry * ct.ry) / p.I;
+                let jt = -vcx2 / (denomT * contacts.length);
+                jt = Math.max(-mu * jn, Math.min(mu * jn, jt));
+                bottle.vx += jt / p.totalM;
+                bottle.omega -= (ct.ry * jt) / p.I;
+              }
+            }
+
+            bottle.omega *= (1 - (1.8 + sweetSpot * 6.5) * h);
+            bottle.vx *= (1 - 4.2 * h);
+          }
+        }
+      }
+
+      if (bottle.state === 'air') {
+        bottle.trail.push({ x: bottle.x, y: bottle.y, angle: bottle.angle, alpha: 0.35 });
+        if (bottle.trail.length > 18) bottle.trail.shift();
+      }
+      for (const tr of bottle.trail) tr.alpha *= 0.94;
+
+      if (bottle.state === 'settling') {
+        bottle.postImpactTimer += dt;
+        const { upDeg, capDeg } = getOrientationErrors();
+        const linSpd = Math.hypot(bottle.vx, bottle.vy);
+        const angSpd = Math.abs(bottle.omega);
+
+        if ((upDeg < 4.5 || capDeg < 4.5) && angSpd < 0.32 && linSpd < 22) {
+          bottle.stillTimer += dt;
+          if (bottle.stillTimer >= 0.25) {
+            resolveAttempt(true, '', capDeg < 4.5);
+            return;
+          }
+        } else {
+          bottle.stillTimer = 0;
+        }
+
+        if (upDeg > 66 && capDeg > 66 && angSpd < 2.2) {
+          bottle.sideTimer += dt;
+          if (bottle.sideTimer >= 0.23) {
+            resolveAttempt(false, '啪嗒！倒了');
+            return;
+          }
+        } else {
+          bottle.sideTimer = 0;
+        }
+
+        if (bottle.postImpactTimer >= 2.5) {
+          if (upDeg < 9) resolveAttempt(true, '', false);
+          else if (capDeg < 8) resolveAttempt(true, '', true);
+          else resolveAttempt(false, '没站稳！');
+        }
+      }
+    }
+
+
+    return {reset,launch,step,vector,brake,windowAt,getMassProps,getOrientationErrors,calcRotationBaseScore,scoreLanding,gainHeart,GREEN_ARC,GOLD_ARC,ASSIST_ARC};
+}
+if(typeof module!=='undefined')module.exports={createClassicCore,classicVessels,CLASSIC_RULES};

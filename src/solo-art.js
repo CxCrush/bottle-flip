@@ -1,7 +1,6 @@
 // Cache each illustrated environment at device resolution. Moving effects,
 // the trajectory, the bottle, and all colliders share one arena transform.
-function createSoloArt({ctx,view,bottle,drawBottleAt,core,reducedMotion}) {
-  const sky=document.createElement('canvas');
+function createSoloArt({ctx,view,bottle,drawBottleAt,core,reducedMotion,sky}) {
   const {TAU,ICE,SPRING,GATE,CAP,RUSH,clamp}=core;
   const scenes=[
     ['#070d32','#31247a','#a680f3','#152552','#967df1','#82e5ff'],
@@ -21,7 +20,14 @@ function createSoloArt({ctx,view,bottle,drawBottleAt,core,reducedMotion}) {
   function box(x,y,width,height,fill,r=0){
     g.fillStyle=fill;
     if(!r){g.fillRect(x,y,width,height);return}
-    g.beginPath();g.roundRect(x,y,width,height,r);g.fill();
+    g.beginPath();
+    if(g.roundRect)g.roundRect(x,y,width,height,r);
+    else{
+      const d=Math.min(r,width/2,height/2),a=x+width,b=y+height;
+      g.moveTo(x+d,y);g.arcTo(a,y,a,b,d);g.arcTo(a,b,x,b,d);
+      g.arcTo(x,b,x,y,d);g.arcTo(x,y,a,y,d);g.closePath();
+    }
+    g.fill();
   }
   function poly(points,fill){
     g.fillStyle=fill;g.beginPath();
@@ -32,8 +38,12 @@ function createSoloArt({ctx,view,bottle,drawBottleAt,core,reducedMotion}) {
     g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);
     g.lineWidth=width;g.strokeStyle=color;g.stroke();
   }
+  function ellipse(x,y,rx,ry,tilt,a,b){
+    if(g.ellipse)return g.ellipse(x,y,rx,ry,tilt,a,b);
+    g.save();g.translate(x,y);g.rotate(tilt);g.scale(rx,ry);g.arc(0,0,1,a,b);g.restore();
+  }
   function oval(x,y,rx,ry,fill,stroke,width=1,tilt=0){
-    g.beginPath();g.ellipse(x,y,rx,ry,tilt,0,TAU);
+    g.beginPath();ellipse(x,y,rx,ry,tilt,0,TAU);
     if(fill){g.fillStyle=fill;g.fill()}
     if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
   }
@@ -94,7 +104,7 @@ function createSoloArt({ctx,view,bottle,drawBottleAt,core,reducedMotion}) {
       }
       g.restore();
       for(const [size,b] of [[.45,4],[.53,1]]) {
-        g.beginPath();g.ellipse(x,y,r*1.72,r*size,-.33,0,Math.PI);
+        g.beginPath();ellipse(x,y,r*1.72,r*size,-.33,0,Math.PI);
         g.lineWidth=b*u;g.strokeStyle=peak?'#ffe1b9a6':'#afedffaa';g.stroke();
       }
       oval(w*.24,floor*.49,9*u,9*u,gradient(w*.24-7*u,floor*.49-7*u,w*.24+7*u,floor*.49+7*u,'#fff2bf','#c686cd','#745ba3'));
@@ -417,7 +427,7 @@ function createSoloArt({ctx,view,bottle,drawBottleAt,core,reducedMotion}) {
     sx=Math.min(w/430,sy*2.1);
     u=clamp(Math.min(w,h)/405,.6,1.34);
     background();
-    g.save();g.setTransform(view.dpr,0,0,view.dpr,0,0);
+    g.save();g.scale(view.dpr,view.dpr);
     g.drawImage(sky,0,0,w,h);
     const t=now/1000;
     weather(p,t);
@@ -496,3 +506,4 @@ function createSoloArt({ctx,view,bottle,drawBottleAt,core,reducedMotion}) {
   }
   return {draw};
 }
+if(typeof module!=='undefined')module.exports=createSoloArt;

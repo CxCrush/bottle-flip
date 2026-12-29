@@ -1,34 +1,41 @@
 import INDEX_HTML from "../index.html";
-import { raceAPI } from "./race-api.js";
+import { archivedScores } from "./archived-scores.js";
 import { soloAPI } from "./solo-api.js";
+import analyticsPanel from "./analytics-panel.html" with {type:"text"};
+import {logActivity,analytics} from "./metrics-api.js";
+import trainingCSS from "./training.css" with {type:"text"};
+import classicCore from "./classic-core.js" with {type:"text"};
+import bottleArt from "./bottle-art.js" with {type:"text"};
+import trainingCore from "./training-core.js" with {type:"text"};
+import playMetrics from "./metrics.js" with {type:"text"};
+import trainingClient from "./training-client.js" with {type:"text"};
 import soloCSS from "./solo.css" with {type:"text"};
 import soloCore from "./solo-core.js" with {type:"text"};
 import soloArt from "./solo-art.js" with {type:"text"};
 import soloBoard from "./solo-board.js" with {type:"text"};
 import soloClient from "./solo-client.js" with {type:"text"};
-import raceCSS from "./race.css" with {type:"text"};
-import raceCore from "./race-core.js" with {type:"text"};
-import raceArt from "./race-art.js" with {type:"text"};
-import raceClient from "./race-client.js" with {type:"text"};
 
 // Local file previews use ordinary script tags. Inline the same sources on
 // Pages so a slow connection never mixes the physics and UI of two releases.
 const GAME_HTML = INDEX_HTML
+  .replace('<script src="./src/bottle-art.js"></script>', () => '<script>'+bottleArt+'</script>')
+  .replace('<link rel="stylesheet" href="./src/training.css">', () => '<style>'+trainingCSS+'</style>')
+  .replace('<script src="./src/classic-core.js"></script>', () => '<script>'+classicCore+'</script>')
+  .replace('<script src="./src/training-core.js"></script>', () => '<script>'+trainingCore+'</script>')
+  .replace('<script src="./src/metrics.js"></script>', () => '<script>'+playMetrics+'</script>')
+  .replace('<script src="./src/training-client.js"></script>', () => '<script>'+trainingClient+'</script>')
   .replace('<link rel="stylesheet" href="./src/solo.css">', () => `<style>${soloCSS}</style>`)
   .replace('<script src="./src/solo-core.js"></script>', () => `<script>${soloCore}</script>`)
   .replace('<script src="./src/solo-art.js"></script>', () => `<script>${soloArt}</script>`)
   .replace('<script src="./src/solo-board.js"></script>', () => `<script>${soloBoard}</script>`)
-  .replace('<script src="./src/solo-client.js"></script>', () => `<script>${soloClient}</script>`)
-  .replace('<link rel="stylesheet" href="./src/race.css">', () => `<style>${raceCSS}</style>`)
-  .replace('<script src="./src/race-core.js"></script>', () => `<script>${raceCore}</script>`)
-  .replace('<script src="./src/race-art.js"></script>', () => `<script>${raceArt}</script>`)
-  .replace('<script src="./src/race-client.js"></script>', () => `<script>${raceClient}</script>`);
+  .replace('<script src="./src/solo-client.js"></script>', () => `<script>${soloClient}</script>`);
 
 const MAX_BODY_BYTES = 4096;
 const PLAYER_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
-// 14 turns with the highest bottle, natural cap, coaster, wobble and streak bonuses
-// can yield 30,000 × 1.5 × 1.5 × 3 × 1.5 × 1.4 × 3.5 = 1,488,375 points.
-const MAX_SINGLE_POINTS = 1_500_000;
+// 36 turns with all compatible vessel, natural cap, coaster, wobble
+// and streak multipliers is below 4.77 million points.
+const MAX_FLIPS = 36;
+const MAX_SINGLE_POINTS = 4_800_000;
 const MAX_STREAK = 200;
 
 function jsonResponse(data, status = 200) {
@@ -189,7 +196,7 @@ function readThrow(body, singleScore, singleFlips, singleNote) {
   // Updated clients send a separate record. Older clients only report the
   // highest-spin throw, which can still be a new points record.
   const score = clampInt(body?.bestThrow?.score, 0, MAX_SINGLE_POINTS);
-  const flips = clampHalfStep(body?.bestThrow?.flips, 0, 14);
+  const flips = clampHalfStep(body?.bestThrow?.flips, 0, MAX_FLIPS);
   if (score > 0 && flips > 0 &&
       (singleFlips === 0 || score > singleScore || (score === singleScore && flips >= singleFlips))) {
     return { score, flips, note: sanitizeNote(body.bestThrow.note) };
@@ -308,7 +315,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>📊 疯狂立水瓶 · 玩家 IP 与地区后台</title>
+<title>📊 疯狂立水瓶 · 玩法分析</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; padding: 16px; background: #0b1120; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
@@ -341,7 +348,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <div id="loginView" class="card login-box hidden">
   <div style="font-size:32px;">🔐</div>
   <h2 style="margin:8px 0 4px; font-size:17px;">作者管理后台</h2>
-  <p style="margin:0; font-size:12px; color:#94a3b8;">输入管理口令查看玩家 IP 与归属地明细</p>
+  <p style="margin:0; font-size:12px; color:#94a3b8;">输入管理口令查看游戏统计和访客明细</p>
   <input id="keyInput" class="inp" type="password" placeholder="请输入管理口令" />
   <div id="loginErr" style="color:#ef4444; font-size:12px; margin-bottom:8px;"></div>
   <button id="loginBtn" class="btn btn-primary" style="width:100%; justify-content:center; padding:10px;">进入后台</button>
@@ -349,7 +356,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
 
 <div id="dashView" class="wrap hidden">
   <div class="card top">
-    <h1>📊 疯狂立水瓶 · 玩家 IP 与地区监控</h1>
+    <h1>疯狂立水瓶 · 玩法分析</h1>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <button id="refreshBtn" class="btn btn-primary">🔄 刷新数据</button>
       <a href="/" class="btn">🎮 返回游戏</a>
@@ -357,10 +364,12 @@ const ADMIN_HTML = `<!DOCTYPE html>
     </div>
   </div>
 
+  ${analyticsPanel}
+  <details><summary>查看历史榜单同步与访客明细</summary><div id="legacy">
   <div class="kpis">
     <div class="kpi"><div class="kpi-k">真实上榜玩家</div><div id="kPlayers" class="kpi-v">0</div></div>
     <div class="kpi"><div class="kpi-k">已记录独立访客 IP</div><div id="kIps" class="kpi-v">0</div></div>
-    <div class="kpi"><div class="kpi-k">累计游玩局数</div><div id="kGames" class="kpi-v">0</div></div>
+    <div class="kpi"><div class="kpi-k">上榜玩家同步次数</div><div id="kGames" class="kpi-v">0</div></div>
     <div class="kpi"><div class="kpi-k">累计访问请求</div><div id="kVisits" class="kpi-v">0</div></div>
   </div>
 
@@ -371,7 +380,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
     </div>
     <div id="playersTableWrap" class="table-wrap"></div>
     <div id="visitsTableWrap" class="table-wrap hidden"></div>
-  </div>
+  </div></div></details>
 </div>
 
 <script>
@@ -415,6 +424,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
   async function loadAdminData() {
     const key = localStorage.getItem(STORAGE_K) || '';
     if (!key) {
+      window.loadPlayAnalytics('');
       dashView.classList.add('hidden');
       loginView.classList.remove('hidden');
       return;
@@ -433,6 +443,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
 
       loginView.classList.add('hidden');
       dashView.classList.remove('hidden');
+      window.loadPlayAnalytics(key);
 
       const players = data.players || [];
       const visits = data.visits || [];
@@ -441,7 +452,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
       document.getElementById('kGames').textContent = players.reduce((s, p) => s + Number(p.play_count || 0), 0);
       document.getElementById('kVisits').textContent = visits.reduce((s, v) => s + Number(v.visit_count || 0), 0);
 
-      let pHtml = '<table><thead><tr><th>排名</th><th>玩家昵称</th><th>最高总分</th><th>最高圈数</th><th>局数</th><th>IP 地址</th><th>国家 / 省份 / 城市</th><th>运营商</th><th>设备端</th><th>最后活跃</th></tr></thead><tbody>';
+      let pHtml = '<table><thead><tr><th>排名</th><th>玩家昵称</th><th>最高总分</th><th>最高圈数</th><th>同步次数</th><th>IP 地址</th><th>国家 / 省份 / 城市</th><th>运营商</th><th>设备端</th><th>最后活跃</th></tr></thead><tbody>';
       players.forEach((p, idx) => {
         const geo = fmtGeo(p.country, p.region, p.city);
         pHtml += '<tr>' +
@@ -520,12 +531,19 @@ export default {
     const meta = extractClientMeta(request);
 
     try {
+      if (url.pathname === "/api/activity") return await logActivity(request,env.DB);
+      if (url.pathname === "/api/admin/analytics" && request.method === "GET") {
+        const authorized=await verifyAdminKey(request.headers.get("x-admin-key"),env.ADMIN_KEY);
+        if(!authorized)return jsonResponse({ok:false,error:"Unauthorized"},401);
+        return await analytics(env.DB);
+      }
       if (url.pathname === "/api/solo" || url.pathname === "/api/solo/leaderboard") {
         return await soloAPI(request, env.DB, sanitizeNickname);
       }
-      if (url.pathname === "/api/race" || url.pathname === "/api/race/leaderboard") {
-        return await raceAPI(request, env.DB, sanitizeNickname);
+      if (url.pathname === "/api/race/leaderboard" && request.method === "GET") {
+        return jsonResponse(await archivedScores(env.DB));
       }
+      if (url.pathname.startsWith("/api/race")) return jsonResponse({ok:false,error:"该模式已下线"},410);
       if (url.pathname === "/admin" && request.method === "GET") {
         return new Response(ADMIN_HTML, {
           status: 200,
@@ -622,9 +640,9 @@ export default {
         }
 
         const score = clampInt(body?.score, 0, MAX_SINGLE_POINTS * MAX_STREAK);
-        const runFlips = clampHalfStep(body?.runFlips, 0, 14);
+        const runFlips = clampHalfStep(body?.runFlips, 0, MAX_FLIPS);
         const streak = clampInt(body?.streak, 0, MAX_STREAK);
-        const singleFlips = clampHalfStep(body?.singleFlips, 0, 14);
+        const singleFlips = clampHalfStep(body?.singleFlips, 0, MAX_FLIPS);
         const singleScore = clampInt(body?.singleScore, 0, MAX_SINGLE_POINTS);
         const singleNote = sanitizeNote(body?.singleNote);
         const bestThrow = readThrow(body, singleScore, singleFlips, singleNote);

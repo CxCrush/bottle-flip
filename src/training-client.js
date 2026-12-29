@@ -1,0 +1,275 @@
+// One timing display and practice journal for every ruleset. Replaying a
+// shot restores the launch parameters, never the player's brake inputs.
+function createCoach({$,run,bottle,records,saveRecords,mode,gear,blocked,clearInput,
+  practice,repeat,sfx,metrics,core}){
+  const rules=createTrainingCore(),clock=rules.createClock(), c=clock.state;
+  const data=records.trainingV1||={};
+  const stats=data.all||=rules.createStats();
+  data.stats||={};data.last||={};data.drills||={};
+  const show=(el,on)=>el.classList.toggle('hidden',!on);
+  const set=(el,t)=>{if(el.textContent!==t)el.textContent=t};
+  const key=()=>mode()==='trail'?'trail'+run.level:mode()==='daily'?'daily':mode();
+  const today=()=>core.dayAt(Date.now());
+  const validLast=()=>{
+    const shot=data.last[key()];
+    return shot&&core.boosts.includes(shot.extra)&&shot.power>=7&&shot.power<=100&&Math.abs(shot.aim)<=100&&
+      shot.gear?.[0]>=0&&shot.gear[0]<=3&&shot.gear[1]>=10&&shot.gear[1]<=80&&
+      (mode()!=='daily'||shot.day===today())?shot:null;
+  };
+  const slow=$('slowBtn'),spin=$('spinBtn'),study=$('practiceBtn'),again=$('repeatBtn');
+  const rail=$('coachRail'),panel=$('studyPanel'),pointer=$('rhythmDot'),readout=$('rhythmNote');
+  const state={extra:0,flight:false,hit:null,phase:0,caption:'',gain:'',lastMode:'',result:null};
+  const canBrake=()=>bottle.state==='air'&&state.flight&&!state.hit&&!state.landed;
+  const earlyGuide=()=>stats.sticks<2||stats.shots<4;
+  function enter(){
+    if(state.lastMode!==mode())state.extra=0;
+    state.lastMode=mode();
+    Object.assign(state,{hit:null,flight:false,caption:'',gain:'',result:null,landed:false,phase:0});
+    clock.reset(run.practice,earlyGuide());
+    $('stageWrap').classList.toggle('training',run.practice);
+    show(panel,false);show(rail,false);refresh();
+  }
+  function refresh(){
+    const locked=blocked(),inAir=bottle.state==='air',free=bottle.state==='ready'||bottle.state==='celebrating'||bottle.state==='finished';
+    const enough=run.practice||c.stock>0;
+    const signature=[locked,inAir,free,run.practice,run.over,c.stock,c.active,c.armed,c.rate,c.used,canBrake(),state.extra,!!data.newSkin,!!validLast()].join('/');
+    if(signature===state.controls)return;
+    state.controls=signature;
+    const training=c.armed?(c.rate===.5?'半速':'慢镜'):'原速';
+    const msg=c.active?'慢镜中':c.armed?'慢镜就绪':enough?'慢镜':'待充能';
+    set($('slowText'),run.practice?(c.active?(c.rate===.5?'半速中':'慢镜中'):training+' ∞'):msg+(c.active||!enough?'':' ×'+c.stock));
+    if(slow.getAttribute('aria-pressed')!==String(c.armed||c.active))slow.setAttribute('aria-pressed',String(c.armed||c.active));
+    slow.disabled=locked||run.over||!enough||c.active||(inAir&&(!canBrake()||c.used));
+    $('stageWrap').classList.toggle('in-focus',c.active);
+    set($('spinText'),state.extra?'加旋 +'+state.extra:'加旋');
+    spin.classList.toggle('boosted',state.extra>0);
+    spin.disabled=locked||!free||run.over;
+    study.disabled=(locked&&!run.over)||!free;
+    $('growthBtn').disabled=(locked&&!run.over)||!free;
+    study.classList.toggle('learning',run.practice);
+    set($('practiceText'),run.practice?'回正式':'练习');
+    show(again,run.practice);show($('growthBtn'),!run.practice);
+    again.disabled=!free||!validLast()||locked;
+    $('growthBtn').classList.toggle('unseen',!!data.newSkin);
+  }
+  function aimHint(power,aim,tip='松开出手'){
+    const heading=aim===0?'直上':(aim>0?'右偏 ':'左偏 ')+Math.abs(aim)+'%';
+    return '力度 '+power+'% · '+heading+' · '+tip;
+  }
+  function start(params){
+    clock.start();
+    state.flight=true;state.landed=false;state.hit=null;state.phase=0;
+    state.gain='';state.caption='';state.result=null;state.inZone=false;state.milestone=0;
+    spins.classList.remove('milestone');
+    state.aimCap=!!params.aimCap;
+    state.shot={...params,gear:gear().slice(0,2),day:today()};
+    const last=validLast();
+    state.ghost=run.practice&&last&&['power','aim','extra','at','target'].every(k=>last[k]===params[k])&&
+      String(last.gear)===String(state.shot.gear)?last.brake:null;
+    metrics.launch(mode(),run.practice,params.extra);
+    show(rail,true);
+    refresh();
+  }
+  function speed(ms,toLand,available){
+    const active=c.active;
+    const value=clock.advance(ms,toLand,available&&canBrake());
+    if(!active&&c.active)sfx.haptic(15);
+    if(active!==c.active)refresh();
+    return value;
+  }
+  const spins=$('airTurns');
+  spins.addEventListener('animationend',()=>spins.classList.remove('milestone'));
+  function live(turns,hot,cap=false){
+    if(!canBrake())return;
+    const capOnly=state.aimCap||cap;
+    const n=turns-(capOnly ? .5 : 0);
+    const diff=(n-Math.round(n))*360;
+    const rising=!capOnly&&turns<.5;
+    const previous=state.inZone;
+    const hit=capOnly?hot==='cap':hot==='upright';
+    state.inZone=hit;
+    if(c.active&&hit&&!previous)sfx.haptic(8);
+    rail.className=(capOnly?'cap ':'')+(hit?'hot':'');
+    rail.style.setProperty('--goal',capOnly?'10.56%':'22.22%');
+    pointer.style.left=(rising?0:50+diff/3.6)+'%';
+    pointer.style.opacity=rising?'.5':'1';
+    const ghost=$('lastTapDot');
+    show(ghost,!!state.ghost&&state.ghost.phase===state.phase);
+    if(!ghost.classList.contains('hidden')){
+      const h=state.ghost.raw-(capOnly ? .5 : 0);
+      ghost.style.left=(50+(h-Math.round(h))*100)+'%';
+    }
+    const cue=hit?'现在点！':c.active&&diff<0&&diff>-110?'准备点':capOnly?'金区倒立':hot==='cap'?'金区可倒立':rising?'等转满一圈':'进绿区就点';
+    set(readout,(c.active&&cue.length<=4?(c.rate===.5?'半速 · ':'慢镜 · '):'')+cue);
+    const shown=hot?Math.round(turns*2)/2:Math.floor(turns*2)/2;
+    if(Math.floor(shown/4)>state.milestone){
+      state.milestone=Math.floor(shown/4);
+      spins.classList.add('milestone');
+    }
+    set(spins,shown+' 圈');
+  }
+  function brake(turns,lock){
+    state.hit=rules.timing(turns,state.aimCap,lock);
+    state.shot.brake={raw:turns,phase:state.phase};
+    clock.stop();refresh();
+    const h=state.hit;
+    pointer.style.opacity='1';
+    set(readout,h.good?h.cap?'倒立锁定':'正立锁定':h.diff<-180?'太早了':(h.diff>0?'晚了 ':'早了 ')+Math.abs(h.diff)+'°');
+    rail.style.setProperty('--goal',h.cap?'10.56%':'22.22%');
+    rail.className=(h.cap?'cap ':'')+(h.good?'hot':'miss');
+    pointer.style.left=Math.max(1,Math.min(99,50+h.diff/3.6))+'%';
+    set($('airTurns'),(h.good?h.center:Math.floor(turns*2)/2)+' 圈');
+    show($('lastTapDot'),false);
+  }
+  function contact(){
+    state.landed=true;clock.stop();show(rail,false);refresh();
+  }
+  function bounce(){
+    state.phase=1;state.hit=null;state.landed=false;
+    delete state.shot.brake;
+    show(rail,true);refresh();
+  }
+  function result(r){
+    if(!state.flight)return;
+    contact();state.flight=false;state.result=r;
+    const k=key(),saved=data.last[k]=state.shot;
+    const onTarget=state.hit?.good;
+    const error=r.success?'':r.error||state.hit?.error||'unstable';
+    const gained=clock.reward({...r,first:stats.sticks===0&&r.success,
+      high:r.points>=(mode()==='classic'?10000:2500)});
+    const was=rules.unlocked(stats);
+    const drill=run.practice?rules.drill(data.drills,k,saved,c,r.success&&onTarget):null;
+    const record={...r,error,lock:!!onTarget,aimCap:state.aimCap,mastered:drill?.mastered};
+    rules.count(stats,record);
+    const group=run.practice?'practice':mode();
+    rules.count(data.stats[group]||=rules.createStats(),record);
+    const newItems=rules.unlocked(stats).flatMap((yes,i)=>yes&&!was[i]?[rules.skins[i].name]:[]);
+    if(newItems.length)data.newSkin=true;
+    state.gain=newItems.length?'解锁 '+newItems.join('、'):gained?'慢镜 +1':r.success&&run.practice?'练习成功':'';
+    state.caption=rules.correction(record,state.hit);
+    if(gained&&!r.success)state.caption+=' · 已备慢镜';
+    if(run.practice&&state.hit&&state.ghost&&state.ghost.phase===state.phase){
+      const before = rules.timing(state.ghost.raw,state.hit.cap,state.hit.cap?'cap':'upright');
+      const delta=Math.abs(before.diff)-Math.abs(state.hit.diff);
+      if(delta>0&&r.success&&!newItems.length)state.gain='比上次准了 '+delta+'°';
+    }
+    if(drill?.earned){
+      if(drill.mastered)state.gain=newItems.includes('晴空')?'特训完成，解锁晴空':'三档全部达标';
+      else state.gain=drill.speed+'达标 · 试试'+drill.next;
+    }else if(drill&&r.success&&!onTarget)state.gain='立住了 · 精准刹车才算达标';
+    if(!run.practice&&earlyGuide()&&gained)c.armed=true;
+    saved.comment=state.caption;
+    saveRecords();
+    metrics.land({...record,braked:!!state.hit,slow:c.used,practice:run.practice});
+    refresh();
+  }
+  function feedback(){
+    if(!state.result)return '';
+    if(run.practice&&state.gain&&/达标|特训/.test(state.gain))return state.gain;
+    return state.gain&&state.result.success ? state.gain+' · '+(run.practice?'点「同投」再练':state.gain.startsWith('解锁')?'在成长中换装':'上划继续') : state.caption;
+  }
+  function prompt(){
+    if(run.over)return '';
+    if(bottle.state==='ready'&&earlyGuide()&&!state.result&&!run.practice&&c.armed){
+      return state.lastMode==='classic'?'直直上划半屏 · 落地前自动慢镜':'';
+    }
+    if(canBrake()&&clock.state.active)return state.aimCap?'慢镜 · 白点到金区就轻点':'慢镜 · 白点移到绿区就轻点';
+    if(bottle.state==='celebrating'||bottle.state==='ready'){
+      if(run.practice&&validLast()&&!state.result)return '点「同投」重放 · 点左下角切换速度';
+      if(!state.result&&run.practice)return '练习不限次数 · 慢镜不限量';
+      if(state.result&&(!state.result.success||run.practice||state.gain))return feedback();
+    }
+    return '';
+  }
+  function applySlow(){
+    if(slow.disabled||blocked())return;
+    if(canBrake()){if(clock.use())sfx.haptic(15)}
+    else clock.toggle();
+    refresh();
+  }
+  slow.onclick=applySlow;
+  function close(){
+    show(panel,false);
+    refresh();
+  }
+  function modal(title,body,footer){
+    clearInput();
+    set($('studyTitle'),title);
+    $('studyContent').innerHTML=body;
+    set($('studyClose'),footer||'返回游戏');
+    show(panel,true);
+    $('studyContent').scrollTop=0;
+    $('studyClose').focus({preventScroll:true});
+    refresh();
+  }
+  spin.onclick=()=>{
+    if(spin.disabled||blocked())return;
+    modal('选择加旋档位',`<p>上划控制高度，斜划调整距离。加旋延长飞行、提高转速，落点不变。遇到风和移动台，按虚线预判。</p>
+      <div class="spin-choices">${core.boosts.map(n=>`<button class="btn" data-boost="${n}" aria-pressed="${n===state.extra}"><b>${n?'+'+n:'原速'}</b>${n?'圈':' '}</button>`).join('')}</div>
+      <p>建议先用原速练刹车，再试 +4 圈。提前刹车只计算已经转过的圈数。</p>
+      <p>生存计时会继续走。加旋更适合冲高分。</p>`);
+  };
+  function practiceDialog(){
+    if(run.practice){practice(false);return}
+    if(!run.over&&blocked())return;
+    const prev=validLast();
+    const message=run.started&&!run.over?'进入练习会结束当前局，已保存的成绩保留。':'练习不会扣心、耗时、改变正式纪录或解锁下一关。';
+    modal('把这一投练熟',`<p>${message}</p>
+      <div class="practice-details"><b>免费慢镜 · 同一投重练</b>
+      <p>上划试投，或点「同投」复现上次的力度、方向、加旋和场地。刹车时机由你重新掌握。空心标记是上次刹车的位置。</p><p>出手前点左下角，切换慢镜、半速、原速。用同一投在三档各精准刹车立住一次，解锁「晴空」。慢镜和半速要等减速后再刹。</p></div>
+      ${prev?`<p>上一投　力度 ${prev.power}% · ${prev.extra?'加旋 '+prev.extra+' 圈':'原速'}</p>`:''}
+      <button data-study="start" class="btn btn-primary">${prev?'进入练习，保留上一投':'进入自由练习'}</button>`,'暂不练习');
+  }
+  function growth(){
+    if(blocked()&&!run.over)return;
+    const labels={classic:'经典冲榜',trail:'物理挑战',rush:'极限生存',daily:'每日一瓶',practice:'自由练习'};
+    const earned = rules.unlocked(stats);
+    const pct=s=>s.shots?Math.round(100*s.sticks/s.shots)+'%':'—';
+    const recent=stats.recent;
+    const rate=n=>n.length?Math.round(100*n.reduce((sum,v)=>sum+v,0)/n.length)+'%':'—';
+    const rows=Object.entries(labels).map(([name,label])=>{
+      const r=data.stats[name]||rules.createStats();
+      return `<div class="growth-line"><span>${label}</span><span>${r.sticks} / ${r.shots}</span><b>${pct(r)}</b></div>`;
+    }).join('');
+    const tip=stats.mastered?'你已完成同投三档训练，试试用原速刷新纪录。':stats.shots<2?'先练直上划，白点到绿区再轻点。':stats.early>stats.late?'刹车偏早，等白点靠近绿区中心再点。':
+      stats.late>stats.early?'刹车偏晚，试着在白点刚进绿区时点。':'试试同投练习，连续 2 次停在同一区域。';
+    data.newSkin=false;saveRecords();
+    modal('我的成长',`<div class="growth-target"><b>${rules.goal(stats)}</b><small>${earned.filter(Boolean).length} / ${earned.length} 款瓶身</small></div>
+      <div id="skinGrid">${rules.skins.map((v,i)=>`<button class="skin" data-skin="${i}" ${earned[i]?'':'disabled'} aria-pressed="${(data.skin||0)===i}">
+        <i style="--paint:${v.color}"></i><b>${v.name}</b><small>${earned[i]?((data.skin||0)===i?'使用中':'点按换装'):v.goal}</small></button>`).join('')}</div>
+      <h3>最近 ${recent.length} 投 · 立住率 ${rate(recent)}</h3>
+      <div class="growth-dots">${recent.map(n=>`<i class="${n?'made':''}"></i>`).join('')}</div>
+      <p>${tip} 刹车偏早 ${stats.early} 次，偏晚 ${stats.late} 次。</p>
+      <div class="growth-line"><b>玩法</b><b>立住 / 投掷</b><b>立住率</b></div>${rows}
+      <p>本机累计 · 最高 ${stats.maxTurns} 圈，最长 ${stats.maxChain} 连立。瓶身只改外观。</p>
+      <label class="usage"><input type="checkbox" id="usageToggle" ${metrics.enabled()?'checked':''}> 允许匿名玩法统计</label>
+      <small>用于分析上手、复玩和留存。使用随机标识，统计不含昵称、精确位置或操作轨迹。关闭后保留本机成长数据，排行榜和访问日志独立运行。</small>`);
+    $('usageToggle').onchange=e=>metrics.setEnabled(e.target.checked);
+  }
+  $('studyClose').onclick=close;
+  $('growthBtn').onclick=growth;
+  study.onclick=()=>practiceDialog();
+  again.onclick=()=>{if(!again.disabled&&run.practice&&validLast())repeat(validLast())};
+  $('studyContent').addEventListener('click',e=>{
+    const target=e.target.closest('button');if(!target||target.disabled)return;
+    const {skin,boost,study}=target.dataset;
+    if(boost!==undefined&&core.boosts.includes(+boost)){state.extra=+boost;close()}
+    if(skin!==undefined&&rules.unlocked(stats)[+skin]){data.skin=+skin;saveRecords();close()}
+    if(study==='start'){close();practice(true,validLast())}
+  });
+  let prepared=null,paint=null,style=null;
+  function dress(v){
+    const skin=rules.skins[data.skin];
+    if(!skin||!data.skin)return v;
+    if(v!==prepared||style!==skin){
+      prepared=v;style=skin;
+      paint={...v,liquidColor:skin.color+'b8',liquidTop:skin.color,labelColor:skin.color,capColor:skin.color,labelText:skin.label};
+    }
+    return paint;
+  }
+  function restore(shot){if(shot)state.extra=shot.extra;refresh()}
+  return {enter,start,aimHint,result,contact,bounce,speed,live,brake,feedback,prompt,refresh,close,dress,applySlow,restore,
+    armed:()=>c.armed,active:()=>c.active,practiceDialog,extra:()=>state.extra,earlyGuide,last:validLast,
+    trainingGuide:()=>rules.progress(validLast()&&data.drills[key()]),
+    goal:()=>rules.goal(stats),gain:()=>state.gain};
+}

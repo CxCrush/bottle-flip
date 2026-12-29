@@ -1,10 +1,11 @@
 {
   "name": "bottle-flip",
   "private": true,
-  "description": "疯狂立水瓶 · 单机挑战和双人跑酷",
+  "description": "疯狂立水瓶 · 翻瓶练习和单人冲榜",
   "engines": { "node": ">=24" },
   "scripts": {
     "build": "node scripts/build-pages.mjs",
+    "build:wechat": "node scripts/build-wechat.mjs",
     "test": "npm run build && node --test tests/*.test.cjs tests/*.test.mjs",
     "dev": "npm run build && node scripts/local-pages.mjs"
   },

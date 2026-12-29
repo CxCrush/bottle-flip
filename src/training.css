@@ -1,0 +1,169 @@
+/* Shared controls sit outside the canvas so a tool tap cannot also brake. */
+html[data-mode=daily] { --mode:#047366; --mode-wash:#d9f8f1; }
+html.dark[data-mode=daily] { --mode:#65efd0; --mode-wash:#0a393f; }
+[data-mode=daily] #soloGoals { color:#a0ffdf; text-shadow:0 1px 5px #001831; }
+[data-mode=daily] .vessel-btn:disabled:not(.active) { opacity:.54; }
+.training-controls {
+  display:grid; grid-template-columns:1.4fr 1.2fr 1fr 1fr; gap:7px; flex:none;
+}
+.training-controls button,.skin {
+  color:var(--fg); background:var(--card); border:1px solid var(--border); border-radius:12px;
+  font-size:14px; font-weight:700; cursor:pointer; min-width:0; position:relative;
+  display:flex; align-items:center; justify-content:center; gap:7px; padding:0;
+  height:42px; font-variant-numeric:tabular-nums;
+}
+.training-controls button:disabled,.skin:disabled { cursor:default; opacity:.55; }
+.training-controls button:enabled:active,.skin:enabled:active { transform:scale(.98); }
+.training-controls svg {
+  width:18px; height:18px; stroke:currentColor; stroke-width:2; fill:none;
+  stroke-linejoin:round; stroke-linecap:round;
+}
+#slowBtn { color:var(--ice); }
+#slowBtn[aria-pressed=true] {
+  color:#003944; background:linear-gradient(115deg,#9cfaed,#79d9ff); border-color:#9cefff;
+  box-shadow:0 2px 13px #2ecbfb2b; opacity:1;
+}
+#spinBtn.boosted,#practiceBtn.learning,#repeatBtn:enabled,.skin[aria-pressed=true],.spin-choices [aria-pressed=true] {
+  background:var(--mode-wash); border-color:var(--mode); color:var(--mode);
+}
+#growthBtn.unseen::before {
+  position:absolute; content:""; height:8px; width:8px; background:#ff955a; border-radius:50%;
+  right:7px; top:6px; box-shadow:0 0 8px #ff955a99;
+}
+#stageWrap.in-focus::after {
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  box-shadow:inset 0 0 0 2px #7dfaf1aa,inset 0 0 45px #44dfee4a;
+}
+#coachRail,#introGoal,#dailyGoal {
+  position:absolute; top:62px; left:50%; transform:translateX(-50%); pointer-events:none;
+  color:#e8f5ff; font-weight:700; font-size:13px; line-height:1.25; width:max-content;
+  max-width:96%; text-align:center; border:1px solid #a4d6ff3b; border-radius:14px;
+  padding:8px 14px; background:#0c1a36d9;
+}
+#introGoal { color:var(--mode); background:var(--card-alpha); border-color:var(--border); }
+#dailyGoal { color:#bfffe9; top:92px; background:#092b40ce; }
+#coachRail {
+  --color:#4bf5ac; --goal:22.22%; --glow:#4bf5ac47;
+  width:min(94%,455px); padding:9px 11px; display:grid;
+  grid-template-columns:56px minmax(0,1fr) 96px; align-items:center; gap:9px;
+  font-variant-numeric:tabular-nums; box-shadow:0 5px 25px #0001;
+}
+#coachRail.cap { --color:#ffd264; --glow:#fbaf3e61; }
+#coachRail.miss #rhythmNote { color:#ffb4a6; }
+#coachRail.hot { border-color:var(--color); }
+#coachRail.hot #rhythmNote { color:var(--color); }
+#coachRail .rhythm-line {
+  height:9px; border-radius:6px; position:relative; background:#506580;
+  box-shadow:0 0 0 1px #c0e0ff30;
+}
+#coachRail .rhythm-line i { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); }
+#coachRail .zone {
+  background:var(--color); border-radius:5px; width:var(--goal); height:13px;
+  box-shadow:0 0 10px var(--glow);
+}
+#coachRail .zone::after {
+  content:""; display:block; height:100%; width:2px; background:#122b513d; margin:auto;
+}
+#rhythmDot,#lastTapDot { width:14px; height:14px; border-radius:50%; }
+#rhythmDot { background:white; box-shadow:0 0 0 2px #1c2c46a6,0 0 8px #d9f3ffba; }
+#lastTapDot { width:20px; height:20px; border:2px solid #f0f8ffb8; }
+.in-focus #coachRail { background:#062f46ed; border-color:#72f5fb; }
+[data-solo] #coachRail,#coachRail { top:auto; bottom:3%; }
+#coachRail:not(.hidden)~#playHint { display:none; }
+#studyPanel { z-index:48; }
+#studyPanel .modal-box {
+  width:min(100%,430px); max-width:none; display:flex; flex-direction:column; max-height:100%;
+  padding:15px; gap:10px;
+}
+#studyTitle { margin:0; font-size:19px; }
+#studyContent { min-height:0; text-align:left; overflow-y:auto; overscroll-behavior:contain; padding:1px 3px; }
+#studyContent p,#studyContent small { color:var(--muted); line-height:1.65; margin:6px 0 10px; font-size:13px; }
+#studyContent small { font-size:12px; }
+#studyClose,#studyPanel .btn-primary { width:100%; justify-content:center; min-height:39px; flex:none; }
+.spin-choices { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin:14px 0; }
+.spin-choices button { flex-direction:column; height:63px; min-width:0; font-size:11px; gap:0; }
+.spin-choices button b { font-size:16px; }
+.practice-details,.growth-target {
+  padding:11px; background:var(--mode-wash); color:var(--mode); border-radius:12px;
+  font-size:13px;
+}
+.practice-details { margin-bottom:10px; }
+#studyContent .practice-details p { color:var(--fg); }
+.practice-details p:last-child { margin-bottom:0!important; }
+.growth-target,.growth-line,.usage { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+#studyPanel .growth-target small { margin:0; }
+#skinGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding-block:10px; }
+#skinGrid .skin { height:99px; flex-direction:column; gap:2px; padding:3px; }
+#skinGrid .skin:disabled { opacity:.75; }
+#skinGrid .skin:disabled i { filter:grayscale(.65); }
+#skinGrid .skin small { font-size:10px; line-height:1.35; margin:0; font-weight:600; }
+.skin b { font-size:12px; }
+.skin i {
+  width:21px; height:40px; margin:2px;
+  background:linear-gradient(90deg,#0d386344,transparent 20%,#fff9 28%,transparent 42%,#0d386339 92%),
+    linear-gradient(var(--paint) 15%,#e2fbff 15% 46%,var(--paint) 46% 74%,#d6f5ff 74% 80%,var(--paint) 80%);
+  clip-path:polygon(25% 0,75% 0,75% 18%,100% 30%,100% 96%,88% 100%,12% 100%,0 96%,0 30%,25% 18%);
+}
+#studyContent h3 { font-size:14px; margin:10px 0; }
+.growth-line { padding:7px 2px; border-bottom:1px solid var(--border); font-size:12px; font-variant-numeric:tabular-nums; }
+.growth-line>* { flex:1; }
+.growth-line>*:nth-child(2) { text-align:center; }
+.growth-line>*:last-child { color:var(--mode); text-align:right; }
+.growth-dots { display:grid; gap:3px; grid-template-columns:repeat(20,1fr); }
+.growth-dots i { height:13px; border-radius:4px; background:var(--border); }
+.growth-dots i.made { background:var(--mode); }
+.usage { font-size:13px; justify-content:flex-start; font-weight:700; padding:9px 0; }
+.usage input { width:18px; height:18px; }
+@media(max-width:900px) {
+  .training-controls { gap:5px; }
+  .training-controls button { font-size:12px; gap:4px; height:40px; border-radius:11px; }
+  .training-controls svg { width:16px; height:16px; }
+  #coachRail,#introGoal,#dailyGoal { font-size:12px; top:49px; }
+  #dailyGoal { top:76px; }
+  #coachRail,[data-solo] #coachRail { top:auto; bottom:3%; }
+  #coachRail { grid-template-columns:46px minmax(0,1fr) 85px; padding:8px; gap:6px; }
+  #studyPanel { padding:8px; }
+  #studyPanel .modal-box { padding:12px; }
+}
+@media(max-width:360px) {
+  .training-controls button { gap:2px; font-size:11px; }
+  .training-controls svg { width:13px; height:13px; }
+  #skinGrid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #coachRail { font-size:11px; grid-template-columns:40px minmax(0,1fr) 80px; }
+  #studyPanel .modal-box { padding:9px; }
+  #stageWrap:not([data-solo]) .live-pill { font-size:10px; }
+  #stageWrap:not([data-solo]) .heart-slot { width:13px; height:14px; }
+  .spin-choices { gap:3px; }
+  .spin-choices button b { font-size:13px; }
+  .spin-choices button { padding:3px; }
+}
+@media(max-height:670px) {
+  .training-controls button { height:34px; }
+  #coachRail,[data-solo] #coachRail { bottom:1.8%; padding-block:7px; }
+  #studyPanel .modal-box { gap:6px; padding:9px; }
+  #studyTitle { font-size:16px; }
+  #studyContent p { font-size:12px; margin-block:4px 7px; }
+  #studyClose { min-height:33px; }
+}
+@media(max-height:565px) {
+  .training-controls button { height:29px; font-size:11px; }
+  .wide-stage #coachRail,.wide-stage[data-solo="-1"] #coachRail,.wide-stage #introGoal,.wide-stage #dailyGoal {
+    left:9px; top:39px; bottom:auto; transform:none; max-width:36%; font-size:10px; padding:5px 7px;
+  }
+  .wide-stage #coachRail { grid-template-columns:1fr 1fr; gap:4px; }
+  .wide-stage .rhythm-line { order:2; grid-column:span 2; margin:2px 6px; }
+  .wide-stage[data-solo="-1"] #coachRail { top:48px; }
+  .wide-stage #dailyGoal { top:60px; }
+}
+
+
+#coachRail:not(.cap) .rhythm-line {
+  background:linear-gradient(to right,#ffd264 0 5.28%,#506580 5.28% 94.72%,#ffd264 94.72%);
+}
+@media(prefers-reduced-motion:no-preference) {
+  #airTurns.milestone { animation:milestone .52s ease-out; }
+  @keyframes milestone {
+    0%,100% { transform:none; }
+    30% { color:#ffe67d; text-shadow:0 0 9px #ffb430; transform:scale(1.17); }
+  }
+}

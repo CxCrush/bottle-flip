@@ -6,10 +6,11 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
 const file = path => fileURLToPath(new URL("../" + path, import.meta.url));
 
-export async function startLocal(port = 0) {
+export async function startLocal(port = 0, adminKey = process.env.LOCAL_ADMIN_KEY) {
   const worker = new Miniflare(convertV4MiniflareOptions({
     cf: false, host: "127.0.0.1", port, modules: true,
     scriptPath: file("dist/_worker.js"),
+    bindings: adminKey ? {ADMIN_KEY:adminKey} : {},
     compatibilityDate: "2026-11-01", d1Databases: ["DB"]
   }));
   try {
@@ -27,7 +28,7 @@ export async function startLocal(port = 0) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const {worker, url} = await startLocal(Number(process.env.PORT || 8788));
-  console.log("本地试玩 " + url + "?mode=duel");
+  console.log("本地试玩 " + url);
   console.log("使用独立的临时数据库，按 Ctrl+C 停止服务。");
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.once(signal, () => worker.dispose());

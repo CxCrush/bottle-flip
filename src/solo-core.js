@@ -39,28 +39,34 @@ function createSoloCore() {
     const span=clamp(size*.51,118,215);
     if(up<Math.max(11,span*.07))return null;
     const angle=Math.sign(dx)*Math.max(0,Math.abs(dx)-span*.035)/Math.max(span*.43,up*.73);
-    return [clamp(Math.round(up/span*100),7,100),clamp(Math.round(angle*100),-100,100)];
+    return [clamp(Math.round(up/span*100),7,100),clamp(Math.round(angle*100),-100,100)||0];
   }
   // Input tuple [release, power, direction, vessel, fill %, first brake,
   // rebound brake, ice brake]. All brakes are relative to release.
-  const command=(at,power,aim,vessel,fill)=>[at,power,aim,vessel,fill,-1,-1,-1];
-  const validRow=row=>Array.isArray(row)&&row.length===8&&int(row[0],0,8640000)&&
+  // Version 1 rows remain playable. An optional ninth field encodes
+  // deliberately selected extra turns, never points or a landing result.
+  const boosts=[0,4,8,12,16];
+  const command=(at,power,aim,vessel,fill,extra=0)=>[at,power,aim,vessel,fill,-1,-1,-1,...(extra?[extra]:[])];
+  const validRow=row=>Array.isArray(row)&&(row.length===8||(row.length===9&&boosts.includes(row[8])))&&int(row[0],0,8640000)&&
     int(row[1],7,100)&&int(row[2],-100,100)&&int(row[3],0,gear.length-1)&&int(row[4],10,80)&&
-    row.slice(5).every(v=>int(v,-1,500));
+    row.slice(5,8).every(v=>int(v,-1,650));
   function launch(level,row) {
     const [at,power,aim,index,fill]=row;
     const v=gear[index],moon=level===0;
     const half=v.height*.4, radius=v.radius*.8;
     const peak=(moon?64:49)+power*(moon?2.51:2.37);
     const g=moon?610:1120;
-    const duration=Math.round(HZ*Math.sqrt(8*peak/g));
-    const time=duration/HZ;
+    const travel=Math.round(HZ*Math.sqrt(8*peak/g));
+    const extra=row[8]||0;
+    const duration=travel+16*extra;
+    const time=travel/HZ;
     const vx=(116+.62*power+1.14*aim)*(moon ? .8 : 1);
     const wind=level===1?windAt(at):0;
     const x=FROM+vx*time+wind*time*time*.5;
     const offset=Math.abs(fill-35)/45;
-    const rate=(1.10+.027*power+Math.abs(aim)*.002)*v.rate*(1+(35-fill)*.005);
-    const s={level,at,fill,half,radius,rate,mult:v.mult,offset,vx,wind,peak,duration,x,last:x,land:duration,bounce:false};
+    const normal=(1.10+.027*power+Math.abs(aim)*.002)*v.rate*(1+(35-fill)*.005);
+    const rate=extra?(normal*travel+extra*HZ)/duration:normal;
+    const s={level,at,fill,half,radius,rate,mult:v.mult,offset,vx,wind,peak,duration,travel,extra,x,last:x,land:duration,bounce:false};
     if(level===SPRING && Math.abs(x-spring.x)<=spring.half) {
       const center=1-Math.abs(x-spring.x)/spring.half;
       s.bounce=true;
@@ -99,7 +105,7 @@ function createSoloCore() {
       const u=clamp((t-s.duration)/(s.land-s.duration),0,1);
       return {x:s.x+(s.last-s.x)*u,y:s.half+4*s.rise*u*(1-u)};
     }
-    const u=clamp(t/s.duration,0,1),seconds=u*s.duration/HZ;
+    const u=clamp(t/s.duration,0,1),seconds=u*s.travel/HZ;
     return {x:FROM+s.vx*seconds+s.wind*seconds*seconds*.5,y:s.half+4*s.peak*u*(1-u)};
   }
   function drift(s,t,row) {
@@ -172,7 +178,7 @@ function createSoloCore() {
         [isHeadwind(s.at),pad],
         [slide>=50,pad],
         [rot.delta>=1.95,pad],
-        [Math.abs(arc(s,(gate.x-FROM)/s.vx*HZ).y-gate.y)<=gate.center,cap],
+        [Math.abs(arc(s,(gate.x-FROM)/s.vx*HZ*s.duration/s.travel).y-gate.y)<=gate.center,cap],
         [pad,turns>=4.5]
       ][level];
       mask=1+(goals[0]?2:0)+(goals[1]?4:0);
@@ -181,6 +187,21 @@ function createSoloCore() {
     const base=100+100*turns*(turns+1)+precision;
     const points=safe?Math.round(base*s.mult*(cap?2:1)*(pad?1.5:1)*(natural?1.5:late?1.25:1)):0;
     return {end,why,safe,mask,points,turns,cap,pad,natural,late,slide,x,event};
+  }
+  function advice(s,r,row){
+    if(r.safe)return {};
+    const hints={
+      '碰到激光了':'调整上划幅度，让虚线穿过光窗中心',
+      '差一点才够到':'差一点 · 下次稍微向右划',
+      '飞过平台了':'飞太远 · 下次稍微向左收',
+      '没够到弹簧':'稍向右划，让虚线落在蓝色弹簧上',
+      '越过弹簧了':'缩短上划，让虚线落在蓝色弹簧上',
+      '滑出冰面了，落冰后轻点止滑':'落冰后再点一下，提前止滑',
+      '这关要用瓶盖倒立':'等白点进金区，轻点锁定倒立'
+    };
+    if(hints[r.why])return {error:r.why.includes('平台')||r.why.includes('够到')?'distance':'obstacle',hint:hints[r.why]};
+    if(!row.slice(5,7).some(n=>n>0)&&r.why==='再多转一点')return {error:'short'};
+    return {};
   }
   function legal(s,row) {
     const [, , , , ,a,b,i]=row;
@@ -250,7 +271,9 @@ function createSoloCore() {
     const readyAt=s.at+r.end;
     // Heat makes the last seconds hard to win indefinitely, even for a
     // perfect player. All grants are tenths of a second, never below 0.5s.
-    const base=.7+.48*r.turns+(r.pad ? .6 : 0)+(r.cap ? .9 : 0);
+    // A charged turn takes 160 ms longer and grants at most that much
+    // extra time. The high-risk boost is a score play, not free survival.
+    const base=.7+.48*r.turns-.32*Math.min(r.turns,s.extra)+(r.pad ? .6 : 0)+(r.cap ? .9 : 0);
     const factor=clamp(1-Math.max(0,readyAt-1800)/8200,.10,1);
     // Large early streaks shouldn't buy a minute of idle play. The extra
     // discount disappears as soon as the reserve drops back to 20 seconds.
@@ -279,9 +302,36 @@ function createSoloCore() {
   // A negative result means a ranks higher. Earliest achieved is the
   // final (database) tie break, not another personal improvement.
   const compare=(a,b)=>b.value-a.value||b.points-a.points;
+  const dayAt=ms=>Math.floor((ms+8*3600000)/86400000);
+  // Stable UTC+8 rotation. A daily run uses one vessel, one fill and the
+  // same initial arena phase on all three throws on every device.
+  function daily(day) {
+    const [level,vessel,fill,phase]=[
+      [0,0,35,0],[1,2,30,200],[2,1,42,0],[3,0,35,0],
+      [0,3,38,0],[4,2,35,0],[5,0,35,0]
+    ][(day+3)%7];
+    return {day,level,vessel,fill,phase};
+  }
+  function dailyRecord(day,rows) {
+    if(!int(day,1,1e6)||!Array.isArray(rows)||rows.length!==3)return null;
+    const {level,vessel,fill,phase}=daily(day);
+    const r={value:0,points:0,clears:0,chain:0};
+    for(const row of rows) {
+      const result=trial(level,row);
+      if(!result||row[0]!==phase||row[3]!==vessel||row[4]!==fill)return null;
+      if(result.safe){
+        r.clears++;
+        r.points+=result.points;
+        r.value=Math.max(r.value,result.points);
+        r.chain=Math.max(r.chain,Math.round(result.turns*2));
+      }
+    }
+    return r.clears?r:null;
+  }
   return {VERSION,HZ,FROM,ICE,SPRING,GATE,CAP,RUSH,GREEN,GOLD,TAU,INITIAL,FEVER,MAX_ROWS,
+    boosts,dayAt,daily,dailyRecord,validRow,
     clamp,count,levels,gear,star,gate,spring,windAt,isHeadwind,platform,gesture,command,
-    launch,windowAt,rotation,arc,drift,pose,crossing,evaluate,trial,improveStage,tally,campaign,
+    launch,windowAt,rotation,arc,drift,pose,crossing,evaluate,advice,trial,improveStage,tally,campaign,
     heat,survival,scoreRun,record,replay,compare};
 }
 if(typeof module!=='undefined')module.exports=createSoloCore;
