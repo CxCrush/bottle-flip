@@ -4,6 +4,12 @@
 
 [开始游戏](https://crazy-bottle-flip.pages.dev/) · [双人跑酷](https://crazy-bottle-flip.pages.dev/?mode=duel) · [跑酷积分榜](https://crazy-bottle-flip.pages.dev/?mode=duel&board=race) · [经典最长连立榜](https://crazy-bottle-flip.pages.dev/?board=streak)
 
+## 经典冲榜
+
+上划出手，空中轻点可以刹车一次。立住后，总分、单投得分、圈数或最长连立超过自己的历史纪录，就会点亮蓝绿色的「个人新高」星徽。追平纪录不会触发。同一投刷新多项会合并展示，登上榜首还会亮起金色 No.1 皇冠。
+
+庆祝时可以直接上划开始下一投。结算页会列出本局刷新的纪录。
+
 ## 双人跑酷
 
 上方橙色瓶子是对手，下方蓝色瓶子是你。双方在相同的三段赛道上跑过 18 处障碍，沿途有 37 颗星。开局前可点击电脑旁的难度按钮切换轻松、标准、高手，或选择联网对战、快速匹配和好友房间。

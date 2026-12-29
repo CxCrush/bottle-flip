@@ -643,6 +643,8 @@
       display:flex; flex-direction:column; align-items:center; pointer-events:none; gap:9px;
     }
     .result-stack.with-podium { top:max(31%,151px); }
+    .result-stack.with-best { top:max(30%,149px); }
+    .result-stack.with-best.with-podium { top:max(31%,161px); }
     .turn-toast {
       background:var(--card-alpha);
       color:var(--fg); border:1px solid var(--border); border-radius:16px; padding:12px 20px;
@@ -668,6 +670,56 @@
     }
     .rebirth .life-title { color:#fff598; text-shadow:0 1px 10px #ff6b13; }
     #rewardCanvas { position:absolute; inset:0; pointer-events:none; }
+    .with-best #turnToast:not(.life-win):not(.clutch-win) {
+      color:#f2fbff; border-color:#75fbe2;
+      background:radial-gradient(ellipse at 50% -25%,#126481,#0b2749 60%,#101933);
+      box-shadow:0 0 23px #1fe6db52,inset 0 1px 10px #9efff729,0 6px 22px #06143754;
+    }
+    .with-best #turnToast:not(.life-win):not(.clutch-win) small { color:#b8d7ee; }
+    #personalBest {
+      position:relative; margin:0 auto 9px; padding:0 2px 9px;
+      color:#c8f7ff; border-bottom:1px solid #a3f8ff38; line-height:1.2;
+    }
+    .best-heading { display:flex; align-items:center; justify-content:center; gap:6px; }
+    .best-heading svg { flex:none; filter:drop-shadow(0 0 7px #57ffe999); }
+    .best-heading b {
+      color:#bafff7; font-weight:1000; font-size:22px; letter-spacing:.05em; transform:skewX(-9deg);
+      background:linear-gradient(#fff 20%,#bcfff5 52%,#53ffdf 57%,#80deff);
+      -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+    }
+    .best-heading::before,.best-heading::after {
+      content:''; width:32px; height:12px; background:linear-gradient(90deg,#28e8ff00,#77ffe9);
+      clip-path:polygon(0 0,100% 0,94% 32%,0 32%,0 57%,90% 57%,83% 90%,0 90%);
+    }
+    .best-heading::after { transform:scaleX(-1); }
+    #bestMetrics {
+      display:flex; flex-wrap:wrap; justify-content:center; gap:4px 13px; margin-top:5px;
+      font-size:12px; font-weight:650; font-variant-numeric:tabular-nums;
+    }
+    #bestMetrics span { display:inline-flex; align-items:baseline; gap:4px; white-space:nowrap; }
+    #bestMetrics i { font-style:normal; color:#acd3e6; }
+    #bestMetrics b { font-size:15px; color:#84ffdf; font-weight:900; }
+    #bestMetrics span:only-child { font-size:14px; gap:7px; }
+    #bestMetrics span:only-child b { font-size:19px; }
+    #stageWrap:not(.wide-stage) .result-stack:not(.with-podium) #bestMetrics:has(span:nth-child(3)) {
+      gap:0; margin-inline:-5px;
+    }
+    #stageWrap:not(.wide-stage) .result-stack:not(.with-podium) #bestMetrics:has(span:nth-child(3)) span {
+      flex-direction:column; align-items:center; flex:1 0 auto; gap:2px; padding:0 var(--metric-gap,7px);
+    }
+    #stageWrap:not(.wide-stage) .result-stack:not(.with-podium) #bestMetrics:has(span:nth-child(3)) span+span {
+      border-left:1px solid #83ebf53d;
+    }
+    #turnToast:is(.life-win,.clutch-win) #personalBest {
+      background:linear-gradient(120deg,#103857,#123151);
+      border:1px solid #61ffe7a6; padding:4px 8px 7px; border-radius:11px;
+    }
+    .short-stage #personalBest { padding-bottom:5px; margin-bottom:5px; }
+    .short-stage .best-heading b { font-size:18px; }
+    .short-stage .best-heading svg { width:26px; height:26px; }
+    .short-stage #bestMetrics { --metric-gap:3px; margin-top:2px; gap:3px 9px; font-size:11px; }
+    .short-stage #bestMetrics b { font-size:13px; }
+    .short-stage #bestMetrics span:only-child b { font-size:15px; }
     #podium {
       position:relative; overflow:hidden; border:1px solid #ffda72; border-radius:16px; padding:7px 19px 9px;
       background:radial-gradient(ellipse at 50% -40%,#94512d,#352140 65%,#191833);
@@ -710,10 +762,52 @@
     .wide-stage.tiny-stage .result-stack { top:52%; justify-content:space-between; }
     .wide-stage.tiny-stage #podium,.wide-stage.tiny-stage #turnToast { width:33%; min-width:0; font-size:11px; padding:5px; }
     .wide-stage.tiny-stage #turnToast small { font-size:10px; }
+    .short-stage:not(.wide-stage) .result-stack.with-best { top:max(32%,107px); }
+    .wide-stage:not(.tiny-stage) .result-stack.with-best { top:max(30%,78px); }
+    .short-stage .with-best #turnToast.life-win { font-size:12px; line-height:1.2; }
+    .short-stage .with-best .life-title { display:inline; font-size:12px; margin-right:7px; }
+    :is(.with-podium,.wide-stage) #turnToast #personalBest {
+      display:flex; align-items:center; justify-content:center; padding:1px 6px 3px; gap:6px; margin-bottom:4px;
+    }
+    :is(.with-podium,.wide-stage) .best-heading { flex:none; gap:3px; }
+    :is(.with-podium,.wide-stage) .best-heading b { font-size:15px; }
+    :is(.with-podium,.wide-stage) .best-heading svg { width:23px; height:23px; }
+    :is(.with-podium,.wide-stage) .best-heading::before,
+    :is(.with-podium,.wide-stage) .best-heading::after,
+    :is(.with-podium,.wide-stage) #bestMetrics span:not(:only-child) b,
+    :is(.with-podium,.wide-stage) #bestMetrics i { display:none; }
+    :is(.with-podium,.wide-stage) #bestMetrics { margin:0; gap:1px 6px; }
+    .short-stage :is(.with-podium,.wide-stage .result-stack) .best-heading b { font-size:13px; }
+    .short-stage :is(.with-podium,.wide-stage .result-stack) .best-heading svg { width:19px; height:19px; }
+    :is(.with-podium,.wide-stage) #bestMetrics span:only-child { font-size:11px; gap:3px; }
+    @media (max-width:350px) {
+      .short-stage .with-best #turnToast.life-win { font-size:11px; padding:4px; }
+      .short-stage .with-best .life-title { font-size:11px; margin-right:4px; }
+      .short-stage .with-best #turnToast small { font-size:10px; margin-top:2px; }
+      .short-stage .with-best #turnToast.life-win #personalBest { padding:2px 5px 3px; margin-bottom:3px; }
+      .short-stage .with-best #podium { padding:3px 5px; gap:4px; }
+    }
     .rank-row.first-place { border-color:#ffbc3f88; background:linear-gradient(115deg,#ffbb341d,transparent 86%),var(--bg); }
     .first-place .rank-medal { width:26px; }
     .first-place .rank-medal::after { content:'No.1'; display:block; color:var(--fire); font:italic 900 10px/1.2 system-ui,sans-serif; }
     @media (prefers-reduced-motion:no-preference) {
+      .best-heading { animation:best-rise .38s ease-out both; }
+      .best-heading svg { animation:best-gem .65s ease-out; }
+      #bestMetrics { animation:best-rise .32s .11s ease-out both; }
+      #personalBest::after {
+        content:''; position:absolute; bottom:0; left:0; right:0; height:2px;
+        background:linear-gradient(90deg,transparent,#a2fff6,transparent);
+        animation:best-streak .7s .15s ease-out both;
+      }
+      @keyframes best-rise { from { transform:translateY(8px) scale(.9); opacity:0; } 72% { transform:scale(1.045); } }
+      @keyframes best-gem {
+        from { transform:scale(.25) rotate(-45deg); }
+        55% { transform:scale(1.26) rotate(9deg); filter:drop-shadow(0 0 11px #74fff4) brightness(1.5); }
+      }
+      @keyframes best-streak {
+        from { transform:scaleX(0); opacity:0; }
+        43% { opacity:1; } to { transform:scaleX(1); opacity:0; }
+      }
       .clutch-win,.life-win,#podium { animation:clutch-pop .28s ease-out; }
       .last-heart .heart-slot:first-child { animation:pulse .55s ease-in-out infinite alternate; }
       .heart-arrived { animation:heart-catch .52s ease-out; }
@@ -771,6 +865,7 @@
     .stat-v { overflow-wrap:anywhere; }
     #modalBadge { color:#ffba39; letter-spacing:4px; }
     #modalRankMsg { white-space:pre-line; }
+    .round-best { color:var(--mode); font-weight:800; }
     @media (max-height:670px) and (max-width:900px) {
       .overlay-modal { padding:7px; }
       .modal-box { padding:11px; }
@@ -784,6 +879,7 @@
       #brakeHelp .clutch-note { margin:7px 0; }
       #closeBrakeHelp { padding:8px; }
       #roundModal .modal-box { padding:8px; }
+      #roundModal:has(.round-best) #modalBadge { font-size:20px !important; line-height:1; }
     }
     @media (min-width:520px) and (max-height:360px) {
       #brakeHelp .modal-box,#roundModal .modal-box { max-width:494px; }
@@ -936,7 +1032,28 @@
               </div>
               <strong id="podiumBoards"></strong>
             </div>
-            <div id="turnToast" role="status" class="turn-toast hidden"></div>
+            <div id="turnToast" role="status" class="turn-toast hidden">
+              <div id="personalBest" class="hidden">
+                <div class="best-heading">
+                  <svg viewBox="0 0 44 44" width="34" height="34" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="bestGem" x1=".2" y1="0" x2=".8" y2="1">
+                        <stop stop-color="#ebffff"/><stop offset=".4" stop-color="#48ffe2"/><stop offset="1" stop-color="#1784ff"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="M22 2 40 12 39 29 22 42 5 29 4 12Z" fill="url(#bestGem)" stroke="#bafff3" stroke-width="1.4"/>
+                    <path d="m5 29 7-5 10 18Zm34 0-7-5-10 18Z" fill="#1367c9"/>
+                    <path d="m4 12 18 2 18-2L22 2Z" fill="#dbfffc" fill-opacity=".58"/>
+                    <path d="M22 7 36 15 34 27 22 36 10 27 8 15Z" fill="#083b62" stroke="#a2fff8"/>
+                    <path d="m22 10 3.2 7.5 8.1.8-6.1 5.3 1.8 7.8-7-4.2-7 4.2 1.8-7.8-6.1-5.3 8.1-.8Z" fill="#aaffea"/>
+                    <path d="m22 10 3.2 7.5 8.1.8-11.3 3.6-7 9.5 1.8-7.8-6.1-5.3 8.1-.8Z" fill="#fff"/>
+                  </svg>
+                  <b>个人新高</b>
+                </div>
+                <div id="bestMetrics"></div>
+              </div>
+              <div id="throwDetails"></div>
+            </div>
           </div>
           <canvas id="rewardCanvas" class="hidden" aria-hidden="true" width="1" height="1"></canvas>
 
@@ -1663,7 +1780,7 @@
     };
 
     const fx = { confetti: [], floatTexts: [], ripples: [], shake: 0, slowMo: 1.0, camZoom: 1.0,
-      clutchBurst: null, life: null, podium: null };
+      clutchBurst: null, life: null, podium: null, personal: null };
     const input = {
       dragging: false,
       startX: 0,
@@ -1712,7 +1829,7 @@
     const formatScore = score => score.toLocaleString();
     function resetModeState(levelIndex) {
       Object.assign(run, {
-        hearts: START_HEARTS, heartsEarned: 0, rebirths: 0, session: Symbol(), pendingBoards: [],
+        hearts: START_HEARTS, heartsEarned: 0, rebirths: 0, session: Symbol(), pendingBoards: [], newBests: new Set(),
         score: 0, streak: 0, maxStreak: 0, maxFlipsInRun: 0, bestThrowScore: 0,
         over: false, attempts: 0, sticks: 0, hits: 0, started: false, history: [], clutches: 0,
         level: Math.min(levelIndex, unlockedLevel()), earned: 0, phase: 0, target: .55,
@@ -1927,21 +2044,23 @@
       renderLeaderboard();
     }
 
-    function showThrowResult(headline, detail, clutch = false, life = null) {
+    function showThrowResult(headline, detail, clutch = false, life = null, improvements = []) {
       const toast = $('turnToast');
       toast.classList.toggle('clutch-win', clutch);
       toast.classList.toggle('life-win', !!life);
       toast.classList.toggle('rebirth', !!life?.rebirth);
-      toast.replaceChildren(headline);
+      const body = $('throwDetails');
+      body.replaceChildren(headline);
       if (life) {
         const title = document.createElement('strong');
         title.className = 'life-title';
         title.textContent = life.rebirth ? '🔥 绝境重生  ♥ +1' : '♥ 高分续命 +1';
-        toast.prepend(title);
+        body.prepend(title);
       }
       const sub = document.createElement('small');
       sub.textContent = detail;
-      toast.append(sub);
+      body.append(sub);
+      if (improvements.length) showPersonalBest(improvements);
       toast.classList.remove('hidden');
     }
 
@@ -1959,6 +2078,29 @@
     }
 
     const BOARD_LABELS = { total:'总分榜', single:'单次最高分榜', spin:'圈数榜', streak:'最长连立榜' };
+    const BEST_LABELS = { total:'总分', single:'单投', spin:'圈数', streak:'连立' };
+    function showPersonalBest(items) {
+      const repeat = items.every(item => run.newBests.has(item.key));
+      fx.personal = { age:0, repeat };
+      const metrics = $('bestMetrics');
+      metrics.replaceChildren();
+      for (const {key,previous,value} of items) {
+        run.newBests.add(key);
+        const row = document.createElement('span');
+        row.textContent = BEST_LABELS[key];
+        if (items.length === 1 && previous > 0) {
+          const old = document.createElement('i');
+          old.textContent = formatScore(previous) + ' →';
+          row.append(old);
+        }
+        const best = document.createElement('b');
+        best.textContent = formatScore(value);
+        row.append(best);
+        metrics.append(row);
+      }
+      $('personalBest').classList.remove('hidden');
+      $('resultStack').classList.add('with-best');
+    }
     function celebrateFirst(improved, data, submitted = null) {
       if (mode !== 'classic' || run.over) return;
       // The server returns each board in its final order, including tie breaks.
@@ -1985,11 +2127,20 @@
       $('podiumBoards').textContent = (isHosted ? '' : '本地 · ') + boards.map(k => BOARD_LABELS[k]).join(' · ');
       $('podium').classList.remove('hidden');
       $('resultStack').classList.add('with-podium');
+      if (fx.personal) fx.personal.anchor = null;
       if (bottle.state === 'celebrating') bottle.resetTimer = Math.max(2.1, bottle.resetTimer);
     }
 
     function recordClassic(turns, points, cap, clutch) {
       run.bestThrowScore = Math.max(run.bestThrowScore, points);
+      // Snapshot all four values before any local or network update. A better
+      // tiebreak can move a row up the board without beating its main value.
+      const improvements = [
+        {key:'total', previous:records.bestTotalScore, value:run.score},
+        {key:'single', previous:records.bestThrow?.score || 0, value:points},
+        {key:'spin', previous:records.bestSingleFlips, value:turns},
+        {key:'streak', previous:records.bestStreak, value:run.maxStreak}
+      ].filter(item => item.value > item.previous);
       const best = run.score > records.bestTotalScore;
       const newStreak = run.maxStreak > records.bestStreak;
       const previousLeader = cloud.online ? cloud.streakBoard[0] : getActiveStreakBoard()[0];
@@ -2019,7 +2170,7 @@
           streakBoard:getActiveStreakBoard()
         });
       }
-      return high ? '单投新高' : best ? '总分新高' : '';
+      return improvements;
     }
 
 
@@ -2067,6 +2218,7 @@
       stageWrap.classList.toggle('tiny-stage', view.h < 210);
       if (fx.life) fx.life.target = null;
       if (fx.podium) fx.podium.center = null;
+      if (fx.personal) fx.personal.anchor = null;
 
       if (run.target != null) positionTarget();
       if (bottle.state === 'ready') {
@@ -2422,11 +2574,11 @@
       } else if (stuck) {
         const life = awardClassicHeart(points);
         if (!life && run.hearts === MAX_HEARTS && points > HEART_THRESHOLD) tags.push('生命已满');
-        const newRecord = recordClassic(turns, points, isCapStand, clutch);
+        const improvements = recordClassic(turns, points, isCapStand, clutch);
         const style = clutch ? '极限绝杀' : isCapStand ? '瓶盖倒立' : perfect ? '完美刹车'
           : bottle.braked ? '刹车立住' : '自然立住';
-        const headline = `${style} · ${turns} 圈  +${formatScore(points)}${newRecord ? '  ' + newRecord : ''}`;
-        showThrowResult(headline, tags.join(' · '), clutch, life);
+        const headline = `${style} · ${turns} 圈  +${formatScore(points)}`;
+        showThrowResult(headline, tags.join(' · '), clutch, life, improvements);
         pickTarget();
       } else {
         run.hearts = Math.max(0, run.hearts - 1);
@@ -2441,7 +2593,8 @@
         }
       }
       showPendingFirst();
-      bottle.resetTimer = fx.life || fx.podium ? 2.3 : clutch ? 1.8 : stuck ? 1.45 : bottle.braked ? 1.1 : .82;
+      bottle.resetTimer = fx.life || fx.podium ? 2.3 : fx.personal && !fx.personal.repeat ? 1.95 :
+        clutch ? 1.8 : stuck ? 1.45 : bottle.braked ? 1.1 : .82;
       updateHUD();
       renderLeaderboard();
     }
@@ -3093,10 +3246,18 @@
     }
     function clearRewards() {
       fx.life = null;
+      fx.personal = null;
+      $('personalBest').classList.add('hidden');
+      $('resultStack').classList.remove('with-best');
       hidePodium();
       rewardCanvas.classList.add('hidden');
     }
     function updateRewards(dt) {
+      if (fx.personal) {
+        const best = fx.personal;
+        if (!best.repeat && best.age < .36 && best.age + dt >= .36) sfx.playSpinTick(6);
+        best.age += dt;
+      }
       const life = fx.life;
       if (life) {
         life.age += dt;
@@ -3122,7 +3283,9 @@
       glow.closePath();
       glow.fill();
     }
-    function rewardBurst(x, y, age, radius) {
+    const goldSparks = ['#ffe077','#fff9db','#ff9c39'];
+    const bestSparks = ['#7dffe0','#f4ffff','#5ad9ff'];
+    function rewardBurst(x, y, age, radius, colors = goldSparks) {
       if (age < 0 || age >= 1) return;
       glow.save();
       glow.globalAlpha = 1 - age * age;
@@ -3131,9 +3294,43 @@
         const a = i * Math.PI / 7 + .25;
         const d = radius * spread * (i%2 ? .66 : 1);
         rewardSpark(x + d * Math.cos(a), y + d * Math.sin(a) + age*age*14,
-          (1-age)*5+1, ['#ffe077','#fff9db','#ff9c39'][i%3]);
+          (1-age)*5+1, colors[i%3]);
       }
       glow.restore();
+    }
+    function drawPersonalBest(best) {
+      // Lead two stars from the bottle to the outer edges of the badge.
+      // Keep the middle clear for the score and leave the heart its own path.
+      if (!best.anchor) {
+        const toast = $('turnToast'), box = canvas.getBoundingClientRect(), panel = toast.getBoundingClientRect();
+        if (!panel.height) return;
+        const badge = $('personalBest').getBoundingClientRect();
+        // Account for the entrance scale on a clutch/life toast.
+        const x = panel.left-box.left+panel.width/2, y = panel.top-box.top+panel.height/2;
+        const top = y+(badge.top-box.top-y)*toast.offsetHeight/panel.height;
+        best.anchor = { left:x-toast.offsetWidth/2, right:x+toast.offsetWidth/2,
+          y:top+Math.min(18,$('personalBest').offsetHeight/2) };
+      }
+      const {left,right,y} = best.anchor;
+      const compact = best.repeat || fx.life || fx.podium || view.h < 350;
+      const startX = view.ox + bottle.x*view.scale;
+      const startY = view.oy + (world.tableY-currentVessel.H*.65)*view.scale;
+      for (const side of [-1,1]) {
+        const endX = side < 0 ? Math.max(7,left-7) : Math.min(view.w-7,right+7);
+        if (!compact && best.age < .55) {
+          glow.save();
+          for (let i=12;i>=0;i--) {
+            const t = (best.age-i*.013)/.38;
+            if (t < 0 || t > 1) continue;
+            const x = startX+(endX-startX)*(1-(1-t)**3)+side*14*Math.sin(t*Math.PI);
+            const lift = startY+(y-startY)*t*t;
+            glow.globalAlpha = 1-i/13;
+            rewardSpark(x,lift,i===0?9:4-i*.24,bestSparks[i%3]);
+          }
+          glow.restore();
+        }
+        rewardBurst(endX,y,(best.age-.33)/.73,compact?22:39,bestSparks);
+      }
     }
     function drawRebirthFlames(x, y, age, size) {
       const t = unit(age / .84);
@@ -3226,7 +3423,8 @@
       }
     }
     function drawRewards() {
-      if (reducedMotion.matches || (!fx.life && !fx.podium)) {
+      const personal = fx.personal && fx.personal.age < 1.06;
+      if (reducedMotion.matches || (!fx.life && !fx.podium && !personal)) {
         if (!rewardCanvas.classList.contains('hidden')) rewardCanvas.classList.add('hidden');
         return;
       }
@@ -3237,6 +3435,7 @@
       rewardCanvas.classList.remove('hidden');
       glow.setTransform(dpr,0,0,dpr,0,0);
       glow.clearRect(0,0,view.w,view.h);
+      if (personal) drawPersonalBest(fx.personal);
       const podium = fx.podium;
       if (podium) {
         if (!podium.center) {
@@ -3718,6 +3917,12 @@
       $('modalBadge').textContent = icon;
       $('modalTitle').textContent = title;
       $('modalRankMsg').textContent = msg;
+      if (classic && run.newBests.size) {
+        const best = document.createElement('span');
+        best.className = 'round-best';
+        best.textContent = '个人新高 · ' + [...run.newBests].map(key => BEST_LABELS[key]).join('、');
+        $('modalRankMsg').append('\n', best);
+      }
       $('playAgainBtn').textContent = again;
       $('roundStats').replaceChildren();
       for (const [label,value] of stats) {
