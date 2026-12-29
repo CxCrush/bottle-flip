@@ -45,7 +45,7 @@ test("score wins before time, equal scores use raw time and identical runs draw"
   assert.equal(race.compare(slow,{...slow}),0);
 });
 
-test("holding plants the bottle for a bounded time, tapping cannot launch it",()=>{
+test("older hold/cancel replays stay bounded, tapping cannot launch a runner",()=>{
   const r=race.runner();
   assert.equal(race.gesture(0,1,390),null);
   assert.equal(race.gesture(65,-4,390),null);
@@ -85,7 +85,7 @@ test("preview and live flight agree on distance, hazards and golden landings",()
     for(const power of [12,28,53,74,96,100])for(const aim of [-100,-68,-20,0,33,70,100]){
       const r=structuredClone(base),v=race.preview(r,power,aim);
       statuses.add(v.status);
-      assert.ok(act(r,'throw',power,aim));
+      assert.ok(race.fire(r,power,aim));
       wait(r,v.stop);
       assert.equal(r.score-r.bonus-base.score-(r.stars-base.stars)*race.reward.star,v.points);
       if(v.status==='hit'||v.status==='pit') {
@@ -105,7 +105,7 @@ test("brake target predicts a crash or the precise landing award across all legs
   for(const [t,op,power,aim] of inputs) {
     if(op!=='throw')continue;
     const base=race.replay(inputs,t);
-    act(base,'throw',power,aim);
+    assert.ok(race.fire(base,power,aim));
     assert.equal(race.brakePreview(base),null);
     for(let age=6;age<base.airtime;age+=3){
       const r=wait(structuredClone(base),age);
@@ -123,7 +123,7 @@ test("one air swipe rescues a short jump across a wide gap; a third is rejected"
   const t=inputs.filter(e=>e[1]==='throw')[7][0];
   const r=race.replay(inputs,t);
   assert.equal(race.preview(r,60,15).status,'pit');
-  assert.ok(act(r,'throw',60,15));
+  assert.ok(race.fire(r,60,15));
   assert.ok(!act(r,'throw',95,89));
   wait(r,40);
   const v=race.preview(r,80,95);

@@ -940,7 +940,7 @@
           </div>
           <canvas id="rewardCanvas" class="hidden" aria-hidden="true" width="1" height="1"></canvas>
 
-          <div id="raceStage" aria-label="双人跑酷，上方是对手，下方是你。按住上滑瞄准，松手翻瓶。">
+          <div id="raceStage" aria-label="双人跑酷，上方是对手，下方是你。光带亮起时上划起跳，快落地时可提前上划接跳。">
             <div class="race-lane" id="raceUpper"></div>
             <div class="race-lane" id="raceLower"></div>
             <div id="raceVersus" aria-hidden="true">VS</div>
@@ -1042,7 +1042,7 @@
 
         <div id="raceDock">
           <div id="raceLobby">
-            <div class="race-tip"><span>上滑调高度，左右斜滑调距离</span><button id="raceRules" type="button">玩法与计分</button></div>
+            <div class="race-tip"><span>光带亮起就上划，落地前可接跳</span><button id="raceRules" type="button">玩法与计分</button></div>
             <div class="race-buttons">
               <button id="raceSolo" class="race-button race-primary">
                 <svg viewBox="0 0 24 24"><path d="M12 4v4M3 13H1m20 0h2"/><circle cx="12" cy="3" r="1"/><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M8 12v2m8-2v2m-6 3h4"/></svg>
@@ -1055,11 +1055,11 @@
             </div>
           </div>
           <div id="racePlaying" class="hidden">
-            <div class="race-tip"><span id="raceTip">按住上滑瞄准，松手翻瓶</span><b id="raceLimit">限时 90 秒</b></div>
+            <div class="race-tip"><span id="raceTip">光带亮起时上划起跳</span><b id="raceLimit">限时 90 秒</b></div>
             <div class="race-buttons">
               <button id="raceJump" class="race-button race-primary">
                 <svg viewBox="0 0 24 24"><path d="m5 18 7-6 7 6M5 11l7-6 7 6"/></svg>
-                <span id="raceAction">从这里向上滑</span>
+                <span id="raceAction">上划起跳</span>
               </button>
               <button id="racePause" class="race-button">暂停</button>
             </div>

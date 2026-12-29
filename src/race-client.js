@@ -7,10 +7,11 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
   const text=(el,s)=>{if(el.textContent!==s) el.textContent=s};
   const msLabel=ms=>(ms/1000).toFixed(2)+' 秒';
   const timeText=ms=>(ms/1000).toFixed(2);
-  const pts=n=>n.toLocaleString('en-US')+' 分';
+  const number=new Intl.NumberFormat('en-US');
+  const pts=n=>number.format(n)+' 分';
   const touch=matchMedia('(pointer: coarse)');
   const oldBoardLabel='原计时榜';
-  const changes=Object.freeze({hit:'会撞路障',pit:'落点在坑里',short:'还没过障碍',gold:'瞄准金垫',safe:'安全落点'});
+  const changes=Object.freeze({hit:'会撞路障',pit:'距离不够',short:'还没过障碍',gold:'金垫',safe:'安全落点'});
   let boardTab='score',legacy=[],legacyMe=null;
   const playerName=()=>records.playerName||'挑战者';
   const labels=['你','对手'];
@@ -80,15 +81,24 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
     if(kind==='fall'){sfx.playFail();sfx.haptic([18,20,16])}
     if(kind==='finish')sfx.playStickFanfare(5);
   }
-  function drawLane(p,i,now) {
+  function drawLane(p,i,now,part=0) {
     const r=i?p.them:p.you,lane=lanes[i];
-    lane.art.draw(r,now,p.phase==='lobby'||p.phase==='waiting',i?null:p.plan,i?null:p.brake);
-    text(lane.points,pts(r.score));
+    const link=p.queued||p.shot;
+    const idle=p.phase==='lobby'||p.phase==='waiting';
+    lane.art.draw(r,now,i?{idle,part}:{
+      idle,part,plan:p.plan,brake:p.brake,cue:p.linkCue,link:link?.linked?link:null,
+      press:p.drag&&!r.jump?Math.min(1,(r.tick-p.drag.start+part)/7):0
+    });
+    if(lane.score!==r.score){
+      lane.score=r.score;
+      text(lane.points,pts(r.score));
+      text($(i?'bestFlipText':'scoreText'),number.format(r.score));
+    }
     text(lane.area,`${r.leg+1}/3 · ${core.legs[r.leg].name}`);
     text(lane.stars,String(r.stars));
     const pct=r.x*100/core.FINISH;
     text(lane.pct,Math.floor(pct)+'%');
-    lane.bar.style.width=pct.toFixed(2)+'%';
+    lane.bar.style.transform='translateX('+(pct-100).toFixed(3)+'%)';
     hidden(lane.flash,lane.until<=r.tick || core.ended(r) || (!i&&!!p.plan));
     const done=core.ended(r);
     hidden(lane.note,!done);
@@ -109,58 +119,75 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
   }
   function hud(p) {
     const r=p.you,done=core.ended(r),o=core.hazards[r.next];
-    text($('scoreText'),r.score.toLocaleString('en-US'));
-    text($('bestFlipText'),p.them.score.toLocaleString('en-US'));
     let tip='',action='',state='idle';
     p.brake=null;
     const wait=p.phase==='waiting';
+    p.linkCue=!done&&!p.queued&&!p.shot?core.linkTarget(r):null;
     if(wait){
       tip='双方就绪后自动开始';action='等待对手';
     } else if(done){
       tip='对手正在冲线';action=p.online?'等待对手':'直接结算';
     } else if(r.fall){
-      tip='回到箭头前，重新瞄准';action='重回赛道…';
+      tip='看前方的发光带，上划起跳';action='重回赛道…';
+    } else if(p.queued?.linked || (p.shot?.linked && !p.plan)) {
+      const shot=p.queued||p.shot,short=shot.plan.status==='pit';
+      tip=short?'接跳偏短 · 可再向右上划调整':shot.wide?'长断崖 · 起跳后仍可续飞':'到下一条光带自动起跳';
+      action=p.queued?'接跳就绪 · 轻点取消':'松手接下一跳';
+      state=short?'short':shot.wide?'wide':'link';
     } else if(p.plan){
       const v=p.plan;
       const deg=Math.round(Math.atan(v.vy/v.vx)*180/Math.PI);
       tip=`高 ${(v.height/100).toFixed(2)}m · 远 ${(v.distance/100).toFixed(2)}m · ${deg}°`;
       action=`${changes[v.status]} · ${v.turns} 圈${v.points?' +'+v.points:''}`;
       state=v.status;
-    } else if(p.drag && !r.jump) {
-      tip='向上滑得越长，瓶子飞得越高';action='↖ 收短　↑ 升高　↗ 抛远';
+    } else if(p.linkCue) {
+      const wide=p.linkCue.wide;
+      tip=wide?'下一跳是长断崖':'双箭头亮起 · 可提前接跳';
+      action=wide?'右上划接跳':'上划接下一跳';
+      state=wide?'wide':'link';
+      if(r.jump&&!r.braked){
+        p.brake=core.brakePreview(r);
+        if(core.inGreen(r)&&p.brake?.points>0) {
+          tip='轻点刹车 +'+core.reward.brake+' · 上划接跳';
+          state='green';
+        }
+      }
     } else if(r.jump && r.braked) {
-      tip=r.perfect?'绿区锁转 · 成功过障再奖 300 分':'已收短飞行距离';
-      action='等待落地';
+      tip=r.perfect?'完美刹车 · 过障再奖 300 分':'已收短飞行距离';
+      action='双箭头亮起可接跳';
     } else if(r.jump) {
       p.brake=core.brakePreview(r);
       const green=core.inGreen(r)&&p.brake?.points>0;
       const risky=['hit','pit'].includes(p.brake?.status);
-      tip=risky?'红色落点 · 现在刹车会失误':r.jump===1?'上滑续飞 · 白点进绿区轻点刹车':'白点进绿区轻点刹车';
-      action=green?(p.brake.status==='gold'?'金垫刹车':'现在刹车')+' +'+core.reward.brake:r.jump===1?'上滑续飞 / 点按刹车':'点按刹车';
+      tip=risky?'刹车会撞障碍或掉落':r.jump===1?'再上划续飞 · 点按刹车':'白点进绿区轻点刹车';
+      action=green?(p.brake.status==='gold'?'金垫刹车':'现在刹车')+' +'+core.reward.brake:
+        r.jump===1?'上划续飞 / 点按刹车':'点按刹车';
       state=green?'green':'air';
+    } else if(!o){
+      tip='已越过全部障碍';action='冲向终点！';
     } else {
-      tip=!touch.matches?'空格蓄力，左右调角，松开出手':o?.wide&&o.marker-r.x<335?'长断崖 · 右上远抛或空中再滑':
-        r.chain&&o?`金垫 ${r.chain} 连 · 下次连中多奖 ${core.comboReward(r.chain+1)} 分`:
-        r.next>0?'瞄准金垫 · 连续命中有额外分':'到箭头时按住上滑，松手翻瓶';
-      action=touch.matches?'从这里向上滑':'拖动瞄准 / 按住空格';
+      const ready=r.x>=o.start&&r.x<=o.end;
+      tip=!touch.matches?'↑ 快跳 · 空格蓄力 · 左右调角':o.wide?'紫色长断崖 · 右上斜划或续飞':
+        r.chain>1?`金垫 ${r.chain} 连 · 下次连中多奖 ${core.comboReward(r.chain+1)} 分`:
+        r.next>0?'上划越长飞得越高 · 斜划调距离':'看到光带亮起，轻轻上划';
+      action=ready?(o.wide?'右上斜划！':'现在上划！'):touch.matches?'上划起跳':'上拖起跳 / 按 ↑';
+      if(ready)state=o.wide?'wide':'ready';
     }
     text($('raceLimit'),wait?'同图竞速':'剩余 '+Math.ceil((core.LIMIT-r.tick)/core.HZ)+' 秒');
     text($('raceTip'),tip);text($('raceAction'),action);
-    const grip=core.gripping(r)?(1-(r.tick-r.hold)/core.HOLD).toFixed(3):'0';
-    if(grip!==p.grip){p.grip=grip;$('raceJump').style.setProperty('--hold',grip)}
     if($('raceJump').dataset.state!==state)$('raceJump').dataset.state=state;
     text($('racePause'),wait?'取消':done?'返回':p.online?'退出':'暂停');
   }
   function fresh(phase,online=false) {
     const p={phase,online, you:core.runner(),them:core.runner(),inputs:[],remote:[],
-      drag:null,plan:null,think:core.robot(saved.raceSkill), rivalName:'',start:0,last:performance.now(),paused:false,
+      drag:null,plan:null,shot:null,queued:null,think:core.robot(saved.raceSkill), rivalName:'',start:0,last:performance.now(),paused:false,
       best:false,posted:false,ranked:false,settled:false,crowned:false,step:0,
       nextSync:0,waitingSince:0,sending:false,ack:0,rtt:450,error:'',fastForward:false};
     p.event=(key,value)=>event(p,0,key,value);
     p.remoteEvent=(key,value)=>event(p,1,key,value);
     current=p;
     for (const lane of lanes) {
-      lane.art.reset();lane.until=0;hidden(lane.flash,true);hidden(lane.note,true);
+      lane.art.reset();lane.until=0;lane.score=-1;hidden(lane.flash,true);hidden(lane.note,true);
     }
     laneLabels(p);
     $('scoreLabel').textContent='我方得分';
@@ -205,11 +232,12 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
   function rulesHtml() {
     const v=core.reward;
     return `<div class="race-help">
-      <section><h3>上方是对手，下方是你</h3><p>到地面箭头时按住，最多可停 2 秒。<b>上滑越长飞得越高，↗ 抛远，↖ 收短。</b>看虚线瞄准金垫，松手出发。</p></section>
-      <section><h3>空中还可以变招</h3><p>再上滑一次可以续飞。倒三角标出刹车落点，红色代表危险。白点进绿区时轻点刹车，过障另奖 <b>${v.brake} 分</b>。刹车后不能再续飞。</p></section>
+      <section><h3>上方是对手，下方是你</h3><p>瓶子会一直向前跑。<b>蓝绿光带亮起时上划</b>，松手就跳。划得越长飞得越高，↗ 抛远，↖ 收短。紫色双箭头是长断崖，试试右上斜划。</p></section>
+      <section><h3>在空中接下一跳</h3><p>途中再上划可以续飞一次。<b>快落地时，看到瓶子旁的双箭头再上划</b>，瓶子就会跑到下一条光带自动起跳。轻点可取消。</p></section>
+      <section><h3>点按刹车</h3><p>倒三角是刹车落点，红色代表危险。白点进绿区时轻点刹车，过障另奖 <b>${v.brake} 分</b>。刹车后仍可提前接跳。</p></section>
       <section><h3>收星、翻圈、连踩金垫</h3><p>每颗星 +${v.star}。安全落地后，每过一障 +${v.pass}，每翻一圈 +${v.turn}，落在金垫 +${v.pad}。连中每次多奖 ${v.chainStep}，最高 +${v.maxChain}。失误回到障碍前，星星保留。</p></section>
       <section><h3>90 秒闯三关</h3><p>冲线时每剩 1 秒 +${v.second} 分。完赛者优先，<b>积分高者胜，同分比用时</b>。仅完赛计榜，人机和联网共用一个榜。</p></section>
-      ${touch.matches?'':'<section><h3>键盘</h3><p>按住空格蓄力，用左右键调角度，松开出手。空中按 ↑ 续飞，空格刹车。</p></section>'}
+      ${touch.matches?'':'<section><h3>键盘</h3><p>按 ↑ 快跳，按住空格蓄力，左右键调角度。空中按 ↑ 续飞或接跳，空格刹车。已预备接跳时，空格可取消。</p></section>'}
     </div>`;
   }
   function renderBoard() {
@@ -566,13 +594,31 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
     } else pause();
   }
   // Only accepted commands are sent. Pointer coordinates stay on this device.
-  function act(p,op,...args) {
-    const entry=[p.you.tick,op,...args];
-    if(p.inputs.length>=core.MAX_INPUTS || !core.input(p.you,entry,p.event))return false;
-    p.inputs.push(entry);
+  function changed(p) {
     p.nextSync=0;
     if(p.online&&!p.sending)synchronize(p);
-    return true;
+  }
+  function brake(p) {
+    const entry=[p.you.tick,'brake'];
+    if(p.inputs.length>=core.MAX_INPUTS||!core.input(p.you,entry,p.event))return;
+    p.inputs.push(entry);
+    changed(p);
+  }
+  function fire(p,shot) {
+    if(core.fire(p.you,shot.power,shot.aim,p.event,p.inputs)){
+      if(shot.linked)lanes[0].art.effect('link',p.you);
+      changed(p);
+    }
+  }
+  // Fire a buffered jump on the precise simulation tick even on a slow frame.
+  function advanceYou(p,tick) {
+    const q=p.queued;
+    if(q && tick>=q.at) {
+      p.queued=null;
+      core.advance(p.you,q.at,null,p.event);
+      if(p.you.tick===q.at)fire(p,q);
+    }
+    core.advance(p.you,tick,null,p.event);
   }
   function canPlay(p) {
     return p && active() && p.phase==='go' && !p.paused && !blocked();
@@ -588,45 +634,50 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
   function begin(p,id,x=0,y=0) {
     if(!canPlay(p) || p.drag || core.ended(p.you))return;
     const r=p.you;
-    if(r.fall || r.braked)return;
+    if(r.fall)return;
     if(p.inputs.length>=core.MAX_INPUTS-1){signal(0,'fall','本局操作次数已达上限');return}
-    if(!r.jump && !act(p,'hold'))return;
-    p.drag={id,x,y,air:!!r.jump,lift:r.lift,start:r.tick,last:r.tick,aim:0,power:null,moved:0};
-    hud(p);
+    // Touching the screen only tracks a gesture. Never hold the runner or
+    // send a packet until release. A new gesture replaces a queued jump.
+    p.drag={id,x,y,air:!!r.jump,replace:!!p.queued,start:r.tick,last:r.tick,
+      aim:0,power:null,moved:0,scale:Math.min(innerWidth,innerHeight)};
+    p.queued=null;
     return true;
   }
   function cancelDrag(p) {
-    if(!p?.drag)return;
-    p.drag=p.plan=null;
-    if(p.you.hold>=0)act(p,'cancel');
+    if(p)p.drag=p.plan=p.shot=null;
   }
-  function updatePlan(p) {
+  function updatePlan(p,releasing=false) {
     const d=p.drag,r=p.you;
     if(!d)return;
-    if(r.fall||core.ended(r)||(d.air?(!r.jump||r.lift!==d.lift):r.hold<0)) {
-      cancelDrag(p);return;
-    }
+    if(r.fall||core.ended(r)){cancelDrag(p);return}
     if(typeof d.id==='string') {
-      const phase=(r.tick-d.start)%140;
-      d.power=Math.round(10+90*Math.min(phase,140-phase)/70);
-      d.aim=Math.min(100,Math.max(-100,d.aim+((d.right?1:0)-(d.left?1:0))*(r.tick-d.last)*2));
+      const phase=(r.tick-d.start)%84;
+      d.power=Math.round(43+57*Math.min(phase,84-phase)/42);
+      d.aim=Math.min(100,Math.max(-100,d.aim+((d.right?1:0)-(d.left?1:0))*(r.tick-d.last)*3));
       d.last=r.tick;
     }
-    p.plan=d.power!==null && r.jump<2 ? core.preview(r,d.power,d.aim) : null;
+    // Keep the aiming overlay out of a quick flick. Resolve every release
+    // immediately, even when down, move and up arrive on the same frame.
+    if(!releasing && r.tick-d.start<14)return;
+    p.shot=d.power===null?null:core.shot(r,d.power,d.aim,d.start,d.replace);
+    p.plan=p.shot?.at===r.tick?p.shot.plan:null;
   }
   function release(p) {
     if(!canPlay(p)){cancelDrag(p);return}
-    updatePlan(p);
+    updatePlan(p,true);
     if(!p.drag)return;
-    const {power,aim,air,moved}=p.drag;
-    p.drag=p.plan=null;
-    if(power!==null) {
-      if(!act(p,'throw',power,aim) && air)signal(0,'lock','每次起跳只能续飞一次',44);
-    } else if(air) {
-      if(moved<16)act(p,'brake');
-    } else {
-      act(p,'cancel');
-      signal(0,'hint','按住往上滑，松手翻瓶',72);
+    const {power,air,moved,replace}=p.drag,shot=p.shot;
+    cancelDrag(p);
+    if(shot) {
+      if(shot.at>p.you.tick){
+        p.queued=shot;
+        if(shot.linked){sfx.playSpinTick(1);sfx.haptic(8)}
+      } else fire(p,shot);
+    } else if(power!==null && air) {
+      signal(0,'hint','快落地时上划可接跳',38);
+    } else if(!replace&&moved<16) {
+      if(air && p.you.jump)brake(p);
+      else if(!air)signal(0,'hint','轻轻上划就能跳',50);
     }
     hud(p);
   }
@@ -643,9 +694,8 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
     if(!canPlay(p)){cancelDrag(p);return}
     const dx=e.clientX-d.x,up=d.y-e.clientY;
     d.moved=Math.max(d.moved,Math.hypot(dx,up));
-    const v=core.gesture(dx,up,Math.min(innerWidth,innerHeight));
+    const v=core.gesture(dx,up,d.scale);
     d.power=v?v[0]:null;d.aim=v?v[1]:0;
-    updatePlan(p);hud(p);
   }
   function onCancel(e) {
     if(current?.drag?.id===e.pointerId)cancelDrag(current);
@@ -666,9 +716,10 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
     if(down) {
       if(p.drag)return;
       if(core.ended(p.you)){finishBot();return}
-      if(p.you.jump && !p.you.fall) {
-        if(code==='Space')act(p,'brake');
-        else act(p,'throw',65,25);
+      if(p.queued && code==='Space')p.queued=null;
+      else if(p.you.jump && code==='Space')brake(p);
+      else if(code!=='Space'){
+        if(begin(p,code))release(p);
       } else begin(p,code);
     } else if(p.drag?.id===code)release(p);
     hud(p);
@@ -716,7 +767,7 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
       p.phase='go';text(count,'GO!');sfx.playSpinTick(5);
     }
     if(elapsed>470){hidden(count,true);hidden($('raceVersus'),false)}
-    core.advance(p.you,tick,null,p.event);
+    advanceYou(p,tick);
     updatePlan(p);
     if(p.you.finish&&!p.posted)saveFinish(p);
     if(p.online) {
@@ -725,7 +776,10 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
       const away=now-p.remoteSeen>10500&&!p.rivalState;
       network(p.error||(away?'等待对手重连…':p.rivalState==='quit'&&!p.you.finish?'对手退出 · 完赛仍可上榜':''));
     } else advanceBot(p,tick);
-    hud(p);drawLane(p,0,now);drawLane(p,1,now);
+    const part=elapsed/10-tick;
+    const rivalTime=p.online?(elapsed-p.delay)/10:tick+part;
+    hud(p);drawLane(p,0,now,part);
+    drawLane(p,1,now,Math.max(0,rivalTime-p.them.tick));
     const rivalDone=p.online ? (!!p.rivalState || p.left || tick>=core.LIMIT+500) : core.ended(p.them);
     if(core.ended(p.you)&&rivalDone)settle(p);
   }
@@ -757,7 +811,7 @@ function createRaceGame({ $, sfx, run, records, saveRecords, isHosted, blocked,
   });
   window.addEventListener('pointercancel',onCancel);
   window.addEventListener('blur',()=>cancelDrag(current));
-  window.addEventListener('resize',()=>cancelDrag(current));
+  window.addEventListener('orientationchange',()=>cancelDrag(current));
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden&&current&&!current.online&&['count','go'].includes(current.phase)&&!core.ended(current.you)&&modal.classList.contains('hidden'))pause();
   });

@@ -35,9 +35,10 @@ html[data-mode=duel] #raceStage {
 .race-progress>div { position:relative; flex:1; height:5px; border-radius:6px; background:#020e2180; box-shadow:0 0 0 1px #c1ebff55; }
 .race-progress>div::before,.race-progress>div::after { content:''; width:2px; height:9px; border-radius:2px; position:absolute; left:28.615%; top:-2px; background:#e3f8ffb0; }
 .race-progress>div::after { left:61.538%; }
-.race-progress i { display:block; position:relative; height:100%; border-radius:inherit; background:var(--rider); width:0; }
+.race-progress>div { overflow:hidden; }
+.race-progress i { display:block; position:relative; height:100%; border-radius:inherit; background:var(--rider); transform:translateX(-100%); }
 .race-progress i::after {
-  content:''; display:block; position:absolute; right:-4px; top:-2px; width:9px; height:9px;
+  content:''; display:block; position:absolute; right:-2px; top:0; width:5px; height:100%;
   border-radius:50%; background:white; box-shadow:0 0 7px var(--rider);
 }
 .race-progress b { min-width:31px; text-align:right; }
@@ -90,10 +91,9 @@ html[data-mode=duel] #raceDock { display:block; flex:none; background:var(--card
 #raceJump,#raceStage { touch-action:none; -webkit-touch-callout:none; }
 #raceJump { position:relative; overflow:hidden; padding:0 6px; font-variant-numeric:tabular-nums; cursor:grab; }
 #raceJump:active { cursor:grabbing; transform:none; }
-#raceJump::after {
-  content:''; position:absolute; inset:auto 3% 3px; height:3px; border-radius:4px;
-  background:currentColor; opacity:.5; transform-origin:left; transform:scaleX(var(--hold,0));
-}
+#raceJump[data-state=ready] { background:linear-gradient(170deg,#d2ffed,#41ffb2); color:#03382f; border-color:#bcffdb; }
+#raceJump[data-state=wide] { background:linear-gradient(170deg,#f7eaff,#b995ff); color:#381c6e; border-color:#efcaff; }
+#raceJump[data-state=link] { background:linear-gradient(170deg,#c9fff2,#80dcff); color:#0b4366; border-color:#d8ffff; }
 #raceJump[data-state=gold] { background:linear-gradient(170deg,#ffe78a,#ffbc5c); color:#543020; border-color:#ffeca9; }
 #raceJump[data-state=green] { background:linear-gradient(170deg,#c7ff8a,#71f7a3); color:#08463b; border-color:#e9ffad; }
 #raceJump:is([data-state=hit],[data-state=pit]) { background:linear-gradient(170deg,#ffd0a8,#ff8a92); color:#511e33; border-color:#ffcfbd; }

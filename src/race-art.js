@@ -9,7 +9,13 @@ function createRaceArt(canvas, core, orange, reduced) {
   ];
   const ink=orange?'#ff8532':'#04b8f1', pale=orange?'#ffdb6a':'#acfaff', deep=orange?'#c74617':'#0660c4';
   let w=0,h=0,d=1,sx=1,sy=1,size=1,floor=0,tileW=0,theme=-1,sky,town,cacheKey='';
-  let effects=[],trail=[],lastTick=-1;
+  let effects=[],trail=[],lastTick=-1,dirty=true;
+  let previousX=0,lead=0;
+  // Reading layout for both lanes after every HUD update stalls mobile
+  // browsers. Re-measure only when the stage changes size or becomes visible.
+  if(typeof ResizeObserver==='function'){
+    new ResizeObserver(()=>{dirty=true}).observe(canvas);
+  } else window.addEventListener('resize',()=>{dirty=true});
   function random(seed) {
     let n=seed;
     return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296};
@@ -148,9 +154,13 @@ function createRaceArt(canvas, core, orange, reduced) {
     g.restore();
   }
   function resize(leg) {
-    const rect=canvas.getBoundingClientRect(), resolution=Math.min(2,devicePixelRatio||1);
+    const resolution=Math.min(2,devicePixelRatio||1);
+    if(!dirty && leg===theme && resolution===d)return;
+    const rect=canvas.getBoundingClientRect();
+    if(rect.width<2||rect.height<2)return;
+    dirty=false;
     const key=[rect.width,rect.height,resolution,leg].join('/');
-    if(key===cacheKey || rect.width<2 || rect.height<2)return;
+    if(key===cacheKey)return;
     cacheKey=key;theme=leg;
     w=rect.width;h=rect.height;d=resolution;
     canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
@@ -217,17 +227,31 @@ function createRaceArt(canvas, core, orange, reduced) {
     for (const xx of [4*size,width-4*size])disk(c,xx,height-5*size,1.3*size,'#57193c');
     c.restore();
   }
-  function marker(x,active,long,t) {
-    c.save();c.translate(x,floor);c.scale(size,size);
-    const col=long?'#c7a6ff':'#84ffe0';
-    if (active)halo(c,0,-6,38,col+'bb');
-    box(c,-18,-4,36,7,3,'#123758',active?'#fff':col,1.35);
-    c.fillStyle=col;c.fillRect(-12,-2,24,3);
-    c.translate(0,-12-Math.sin(t*6)*2);
-    c.lineJoin='round';c.lineCap='round';
-    for(let i=0;i<(long?2:1);i++){
+  function marker(o,X,active,armed,t) {
+    const x=X(o.marker),a=X(o.start),b=X(o.end),span=b-a;
+    const lit=active||armed;
+    const col=o.wide?'#c49bff':'#51ffcf',edge=o.wide?'#402575':'#05485a';
+    c.save();c.translate(a,floor);c.lineCap='round';c.lineJoin='round';
+    if(lit) {
+      c.fillStyle=grad(c,0,-47*size,[col+'bf',col+'00']);
+      c.fillRect(0,-47*size,span,47*size);
+    }
+    box(c,0,-5*size,span,10*size,3*size,edge,lit?'white':col,1.5*size);
+    const n=Math.max(3,Math.floor(span/(10*size)));
+    for(let j=0;j<n;j++){
+      const u=(j+.42)/n;
+      c.globalAlpha=lit?1:.52+.45*Math.pow(Math.max(0,Math.cos(u*4-t*6)),2);
+      path(c,[span*u-1.8*size,-2.4*size,span*u+1.8*size,0,span*u-1.8*size,2.4*size],
+        null,lit&&j%2?'#ffffff':col,2*size);
+    }
+    c.globalAlpha=1;
+    c.translate(x-a,(-18-Math.sin(t*6)*2)*size);
+    c.scale(size,size);
+    if(lit)halo(c,0,-3,30,col+'bd');
+    if(o.wide)c.rotate(Math.PI*.235);
+    for(let i=0;i<(o.wide||armed?2:1);i++){
       const pts=[-8,-i*8,0,-6-i*8,8,-i*8];
-      path(c,pts,null,'#163b59',6);path(c,pts,null,active?'white':col,3.3);
+      path(c,pts,null,'#0f314e',6.4);path(c,pts,null,lit?'white':col,3.6);
     }
     c.restore();
   }
@@ -323,6 +347,23 @@ function createRaceArt(canvas, core, orange, reduced) {
     path(c,[-7,0,7,0],null,color,2.2);
     c.restore();
   }
+  function linkArrows(x,y,wide,t) {
+    // Place the cue behind the bottle so the next obstacle stays visible.
+    const color=wide?'#d9b5ff':'#62ffdb';
+    const radius=Math.max(9,11*size);
+    c.save();
+    c.translate(Math.max(radius*1.35,x-43*size),y-2-Math.sin(t*14)*2*size);
+    c.scale(radius/11,radius/11);
+    if(wide)c.rotate(Math.PI*.235);
+    halo(c,0,0,23,color+'ab');
+    c.lineJoin='round';c.lineCap='round';
+    for(const dy of [-4,5]){
+      const pts=[-7,dy+3,0,dy-3,7,dy+3];
+      path(c,pts,null,'#082c4b',7);
+      path(c,pts,null,dy<0?'#fff':color,3.7);
+    }
+    c.restore();
+  }
   function gate(x,finish) {
     c.save();c.translate(x,floor);
     const hh=Math.min(floor-34,124*size);
@@ -341,18 +382,19 @@ function createRaceArt(canvas, core, orange, reduced) {
     }
     c.restore();
   }
-  function bottle(x,y,r,t,fall) {
+  function bottle(x,y,r,t,fall,press) {
     const lift = r.jump ? 0 : Math.sin(t*15)*.045;
-    const squash=fall?0:Math.max(0,1-(r.tick-r.landed)/13);
-    const a=r.angle+lift+fall*5.6;
-    if (r.jump && !fall && !reduced.matches) {
-      if (r.tick!==lastTick) {
-        trail.push({x:r.x,y:r.y});if(trail.length>8)trail.shift();
+    const squash=fall?0:Math.max(0,1-(r.tick-r.landed)/13,press*.66);
+    const a=r.angle+lift+fall*5.6-press*.105;
+    if(r.jump && !fall && !reduced.matches) {
+      if(r.tick>lastTick)trail.push({x:r.x,y:r.y,at:r.tick});
+      while(trail.length && r.tick-trail[0].at>14)trail.shift();
+      for(const pt of trail){
+        const f=1-(r.tick-pt.at)/14;
+        c.globalAlpha=.24*f;
+        disk(c,x-(r.x-pt.x)*sx,y+(r.y-pt.y)*sy,(3+10*f)*size,
+          r.chain>=3&&f<.68?'#ffec84':pale);
       }
-      trail.forEach((pt,i)=>{
-        c.globalAlpha=.035+i*.035;
-        disk(c,x-(r.x-pt.x)*sx,y+(r.y-pt.y)*sy,(3+i*1.25)*size,pale);
-      });
       c.globalAlpha=1;
     } else trail.length=0;
     lastTick=r.tick;
@@ -386,7 +428,7 @@ function createRaceArt(canvas, core, orange, reduced) {
   }
 
   function effect(type,r,value) {
-    if (!['star','land','finish','gate','fall','respawn','flip','brake','bank'].includes(type))return;
+    if (!['star','land','finish','gate','fall','respawn','flip','brake','bank','link'].includes(type))return;
     const s=type==='star'?core.stars[value]:null;
     effects.push({type,at:r.tick,x:s?s.x:r.x,y:s?s.y:r.y+6,extra:value});
   }
@@ -397,6 +439,13 @@ function createRaceArt(canvas, core, orange, reduced) {
       const x=(e.x-cam)*sx,y=floor-e.y*sy;
       const star=e.type==='star'||e.type==='bank'&&e.extra.gold,bad=e.type==='fall',big=e.type==='finish'||e.type==='gate';
       if(!reduced.matches){
+        if(e.type==='link'){
+          const spread=Math.min(1,f*2.4);
+          c.save();c.globalAlpha=1-spread;
+          c.strokeStyle='#befff6';c.lineWidth=(3-2*spread)*size;
+          c.beginPath();c.ellipse(x,y,(12+42*spread)*size,(4+10*spread)*size,0,0,TAU);c.stroke();
+          c.restore();continue;
+        }
         const count=big?27:star?9:6;
         c.globalAlpha=1-f;
         for(let i=0;i<count;i++){
@@ -410,17 +459,44 @@ function createRaceArt(canvas, core, orange, reduced) {
       }
     }
   }
-  function draw(r,ms,idle=false,plan=null,brake=null) {
+  // Extrapolate just the remaining fraction of a 10 ms tick for display.
+  // Collision, scoring, inputs and peer replays stay on integer ticks.
+  function pose(r,part) {
+    if(r.fall||core.ended(r)||core.gripping(r))return r;
+    if(!(part>0&&part<1))part=0;
+    const tick=r.tick+part,age=tick-r.lift;
+    const x=Math.min(core.FINISH,r.x+part*(r.jump?r.vx:core.legs[r.leg].speed)/core.HZ);
+    const y=r.jump?Math.max(0,core.arc(r.origin,r.vy,age/core.HZ)):0;
+    let angle=r.angle;
+    if(r.jump&&!r.braked) angle=r.turnStart+(r.turns*TAU-r.turnStart)*age/r.airtime;
+    if(r.braked&&!reduced.matches){
+      const duration=Math.min(9,r.lift+r.airtime-r.brakeAt);
+      const f=Math.min(1,(tick-r.brakeAt)/duration);
+      angle+=(r.brakeFrom-angle)*(1-f)**2;
+    }
+    return {...r,tick,x,y,angle};
+  }
+  function draw(state,ms,{idle=false,plan=null,brake=null,link=null,part=0,cue=null,press=0}) {
+    const r=pose(state,part);
     resize(r.leg);
     if (!sky)return;
     const t=reduced.matches ? .5 : ms/1000;
     const p=palettes[theme];
+    // Follow changes of horizontal speed over a few frames. Ground motion
+    // stays 1:1 and a rewind, resync or respawn resets the visual offset.
+    const dt=(r.tick-lastTick)/core.HZ;
+    if(lastTick<0||dt<0||dt>.25||r.x<previousX||r.fall||reduced.matches)lead=0;
+    else if(dt>0) {
+      const extra=r.x-previousX-core.legs[r.leg].speed*dt;
+      lead=clamp((lead+extra)*Math.exp(-dt/.085),-7,12);
+    }
+    previousX=r.x;
     const origin=Math.min(.184*w,152);
-    const cam=Math.min(r.x-origin/sx,core.FINISH-w*.70/sx);
+    const cam=Math.min(r.x-lead-origin/sx,core.FINISH-w*.70/sx);
     const X=x=>(x-cam)*sx;
     c.setTransform(d,0,0,d,0,0);
     c.drawImage(sky,0,0,w,h);
-    const shift=reduced.matches?0:(r.x*.23*sx)%tileW;
+    const shift=reduced.matches?0:((r.x-lead)*.23*sx)%tileW;
     c.drawImage(town,-shift,0,tileW,h);
     if(shift>tileW-w)c.drawImage(town,tileW-shift,0,tileW,h);
     let left=-400;
@@ -435,8 +511,9 @@ function createRaceArt(canvas, core, orange, reduced) {
     }
     for(const o of core.hazards){
       const x=X(o.x);
-      if(X(o.goal)<-40 || X(o.marker)>w+36)continue;
-      if(X(o.marker)>-22)marker(X(o.marker),Math.abs(r.x-o.marker)<24,o.wide,t);
+      if(X(o.goal)<-40 || X(o.start)>w+36)continue;
+      if(X(o.end)>-22)marker(o,X,!r.fall&&!r.jump&&r.x>=o.start&&r.x<=o.end,
+        link&&link.x>=o.start&&link.x<=o.end,t);
       if(X(o.goal)<w+40)landingPad(X(o.goal),plan?.status==='gold'&&Math.abs(o.goal-r.x-plan.distance)<=core.padRadius,t);
       if (x<w+8)hazard(o,x,t);
     }
@@ -459,8 +536,29 @@ function createRaceArt(canvas, core, orange, reduced) {
       else {bx-=f*50*size;by-=Math.sin(f*Math.PI)*37*size}
       c.globalAlpha=clamp(1.6-f*1.8,0,1);
     } else if (idle)by-=Math.max(0,Math.sin(t*3+(orange?2:0)))*1.9*size;
-    bottle(bx,by,r,t,f);
+    if(!idle&&!r.jump&&!r.fall&&!reduced.matches) {
+      c.save();c.translate(bx,by);c.scale(size,size);
+      const glow=r.chain>1?'#ffea86':pale;
+      for(let j=0;j<3;j++){
+        const u=(t*3+j*.37)%1,len=(r.chain>1?38:22)*u;
+        c.globalAlpha=(1-u)*.82;
+        path(c,[-8-len,4+j*7,-25-len,4+j*7],null,glow,1.8);
+      }
+      c.restore();
+    }
+    if(link&&!r.fall) {
+      const dest=X(link.x);
+      c.save();c.translate(bx,floor);
+      halo(c,0,-16*size,32*size,'#6affff91');
+      if(dest-bx>22*size) {
+        c.setLineDash([3*size,5*size]);c.lineDashOffset=-t*36;
+        path(c,[10*size,-8*size,dest-bx,-8*size],null,'#e8fffd',2*size);
+      }
+      c.restore();
+    }
+    bottle(bx,by,r,t,f,reduced.matches?0:press);
     if(!orange && r.jump && !r.fall && !r.braked && !plan)brakeDial(bx,by,r);
+    if(cue)linkArrows(bx,by,cue.wide,t);
     c.globalAlpha=1;
     paintEffects(r,cam);
     if(r.fall && !reduced.matches){
@@ -468,5 +566,5 @@ function createRaceArt(canvas, core, orange, reduced) {
       c.fillStyle=v;c.fillRect(0,0,w,h);
     }
   }
-  return { draw, effect, reset(){effects=[];trail=[];lastTick=-1} };
+  return { draw, effect, reset(){effects=[];trail=[];lastTick=-1;dirty=true} };
 }
