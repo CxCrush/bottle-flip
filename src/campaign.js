@@ -5,7 +5,7 @@
 const ROUTE_VERSION=2;
 const CLASSIC_STAGES=[
   {at:0,name:'普通重力',icon:'bottle',bonus:500,opening:true,slow:1,need:1,target:1000,
-    goal:'正立或倒立，累计翻瓶得分',tip:'直直上划半屏，转几圈后点绿区。可以分几投凑够 1,000 分，过关获得首个慢镜。'},
+    goal:'正立或倒立，累计翻瓶得分',tip:'直直上划半屏，转几圈后点绿区。可以分几投凑够 1,000 分。'},
   {at:1000,name:'月面初航',boost:4,icon:'moon',bonus:1000,moon:true,min:2,target:1500,
     goal:'低重力转满 2 圈立住',tip:'试试转 3 至 4 圈再刹车，瞄准金垫可多拿 50% 翻瓶分。'},
   {at:5000,name:'逆风着陆',icon:'wind',bonus:2000,wind:-42,pad:254,width:52,target:4000,
@@ -129,8 +129,16 @@ function createCampaign({world,bottle,run,records={}}){
   }
   // Only a completed objective unlocks a gear. A high score on its own
   // never unlocks one. The best clear survives restarts and offline play.
-  const best=()=>Math.max(s.cleared,Number.isInteger(records.bestCleared)&&records.bestCleared<=stages.length?records.bestCleared:0);
-  const canBoost=n=>flipControls.boosts.includes(n)&&flipControls.requiredStage(n)<=best();
+  // bestCleared belongs to a single ranked run. A saved journey may extend
+  // beyond it, but must never contribute a stage or a point to a leaderboard.
+  const validCount=n=>Number.isInteger(n)&&n>=0&&n<=stages.length?n:0;
+  const progress=()=>Math.max(validCount(records.bestCleared),validCount(records.journeyCleared));
+  records.journeyCleared=progress();
+  function resumeIndex(){
+    const n=progress();
+    return n>0&&n<stages.length?n:null;
+  }
+  const canBoost=n=>flipControls.boosts.includes(n)&&flipControls.requiredStage(n)<=Math.max(s.cleared,progress());
   const unlocked=()=>flipControls.boosts.reduce((max,n)=>canBoost(n)?n:max,0);
   const nextBoost=()=>flipControls.boosts.find(n=>!canBoost(n));
   const spinReward=v=>v.boost?(canBoost(v.boost)?'已解锁':'首通解锁')+'加旋 +'+v.boost+' 圈':'';
@@ -165,11 +173,11 @@ function createCampaign({world,bottle,run,records={}}){
   }
   const hearts=v=>v.hearts===6?' · 补满 6 心':v.hearts?' · +1 心':'';
   function report(){
-    if(s.practice||!s.cleared)return null;
+    if(!s.ranked||!s.cleared)return null;
     return {version:ROUTE_VERSION,bottlePoints:run.score-s.bonus,total:run.score,ratings:s.history.map(r=>r.score.value),
       goals:s.history.map(r=>r.tally)};
   }
-  const extraReward=v=>v.slow?'慢镜 +1':v.boost?spinReward(v):hearts(v).slice(3);
+  const extraReward=v=>v.slow?(progress()?'':'首通慢镜 +1'):v.boost?spinReward(v):hearts(v).slice(3);
   const reward=v=>'保底 +'+money(v.bonus)+' · 表现最高 +'+money(v.bonus)+(extraReward(v)?' · '+extraReward(v):'');
   const number=i=>String(i+1).padStart(2,'0');
 
@@ -177,8 +185,14 @@ function createCampaign({world,bottle,run,records={}}){
     s.tally={points:0,count:0,caps:0,capChain:0};
     s.marks=[0,0,0];
   }
-  function reset(practice=false,sample=null){
-    Object.assign(s,{practice,cleared:0,bonus:0,performance:0,history:[],index:-1,notice:'',intro:0,result:null,phase:0,
+  // Only a fresh start (null) is ranked. Replaying the opening stage
+  // (explicit index 0) is a journey too, even though both begin at zero.
+  function reset(practice=false,sample=null,from=null){
+    const ranked=!practice&&from===null;
+    const startIndex=practice||ranked?0:from;
+    if(!Number.isInteger(startIndex)||!stages[startIndex]||startIndex>progress())throw new RangeError('Stage not unlocked');
+    Object.assign(s,{practice,ranked,startIndex,replay:!practice&&!ranked&&startIndex<progress(),
+      cleared:startIndex,bonus:0,performance:0,history:[],index:-1,notice:'',intro:0,result:null,phase:0,
       aimCap:false,reverse:false,startPhase:0,remaining:0,extensions:0,started:false,expired:false,gateHit:null,flying:false});
     clearTally();
     if(practice&&sample)study(sample);
@@ -211,7 +225,9 @@ function createCampaign({world,bottle,run,records={}}){
     }
     if(stage()||s.cleared>=stages.length||run.over)return;
     const next=stages[s.cleared];
-    if(run.score<next.at)return;
+    // Journeys open the next objective directly. No artificial points or
+    // skipped-stage rewards are added to the new run.
+    if(s.ranked&&run.score<next.at)return;
     s.index=s.cleared;s.phase=0;s.remaining=next.seconds||0;
     // The announcement is visual only. This same swipe can already launch.
     s.intro=next.opening?3.5:next.need?5:4;
@@ -302,10 +318,12 @@ function createCampaign({world,bottle,run,records={}}){
       const score=rating(v),performance=Math.round(v.bonus*score.value/100);
       const bonus=v.bonus+performance;
       const unlock=v.boost&&!canBoost(v.boost)?v.boost:0;
+      const slow=v.slow&&!progress()?v.slow:0;
       run.score+=bonus;
       s.cleared++;s.bonus+=bonus;s.performance+=performance;
+      records.journeyCleared=Math.max(progress(),s.cleared);
       s.started=false;
-      Object.assign(result,{clear:true,score,unlock,base:v.bonus,performance,bonus,hearts:v.hearts||0,slow:v.slow||0,
+      Object.assign(result,{clear:true,score,unlock,base:v.bonus,performance,bonus,hearts:v.hearts||0,slow,
         final:s.cleared===stages.length});
       s.history.push({score,bonus,performance,tally:{...s.tally}});
     }else if(s.started){
@@ -431,7 +449,7 @@ function createCampaign({world,bottle,run,records={}}){
     return (bottle.duration-bottle.airTime)*1000;
   }
   reset();
-  return {s,stages,stage,number,money,canBoost,unlocked,nextBoost,spinReward,report,reward,extraReward,wind,windLabel,hearts,weights,maxTurns,reset,study,sample,ready,accept,position,launch,step,resolve,
+  return {s,stages,stage,number,money,progress,resumeIndex,canBoost,unlocked,nextBoost,spinReward,report,reward,extraReward,wind,windLabel,hearts,weights,maxTurns,reset,study,sample,ready,accept,position,launch,step,resolve,
     compact,targetText,scoreGoal,scoreLine,goalLine,requirements,fraction,capNeeded,aimCap,objective,liveObjective,guide,status,adjust,preview,xAfter,cross,rebound,timeToLand,scale,spring,gateX};
 }
 // Historical scores have no stage history. Only attach a badge to a run

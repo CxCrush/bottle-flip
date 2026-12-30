@@ -342,3 +342,72 @@ test('an ice landing needs the manual stop, while the extra heart shares the nor
   assert.equal(f.heartReward(1000,1,6).gain,5);
   assert.equal(f.heartReward(200000,6,r.hearts),null);
 });
+
+test('saved progress continues without phantom points or a ranked report, even across score gates',()=>{
+  const {c,records,run,s,attempt}=arena({record:1});
+  assert.equal(c.resumeIndex(),1);
+  c.reset(false,null,c.resumeIndex());c.ready();
+  assert.equal(s.index,1);assert.equal(s.ranked,false);
+  assert.equal(run.score,0);assert.equal(s.cleared,1);
+  assert.equal(s.history.length,0);assert.equal(c.report(),null);
+  assert.equal(attempt({points:1499}).clear,false);
+  const r=attempt({points:1500});
+  assert.ok(r.clear);assert.equal(r.unlock,4);
+  assert.equal(records.journeyCleared,2);assert.equal(records.bestCleared,1);
+  assert.equal(s.history.length,1);assert.equal(c.report(),null);
+  assert.equal(run.score,2999+r.bonus);
+  assert.ok(run.score<stages[2].at);
+  c.ready();assert.equal(s.index,2);
+  assert.equal(c.resumeIndex(),2);assert.ok(c.canBoost(4));
+  assert.equal(s.tally.points,0);
+  assert.throws(()=>c.reset(false,null,3),/not unlocked/);
+  assert.throws(()=>c.reset(false,null,-1),/not unlocked/);
+  assert.equal(s.index,2);
+  // Back in a ranked run, every score gate and submitted rating is required.
+  run.score=0;c.reset();c.ready();
+  assert.ok(s.ranked);assert.equal(s.cleared,0);assert.equal(c.report(),null);
+  assert.equal(attempt({points:1000,turns:1,perfect:false,onPad:false},0,95).slow,0);
+  assert.equal(attempt({points:1500,turns:2,perfect:false,onPad:false},0,95).unlock,0);
+  assert.ok(run.score<stages[2].at);
+  c.ready();assert.equal(s.index,-1);assert.equal(c.progress(),2);
+  assert.equal(clearedStages(c.report(),run.score),2);
+});
+
+test('opening gift is only for a first clear, replay zero is unranked, practice does not consume the gift',()=>{
+  const {c,s,records,run,attempt}=arena();
+  assert.equal(c.resumeIndex(),null);
+  c.reset(true,{stage:0});c.ready();
+  assert.ok(!attempt().clear);assert.equal(c.progress(),0);assert.equal(c.report(),null);
+  run.score=0;c.reset();c.ready();assert.match(c.extraReward(c.stage()),/慢镜/);
+  assert.equal(attempt({points:1000}).slow,1);
+  assert.equal(records.journeyCleared,1);assert.equal(c.resumeIndex(),1);
+  run.score=0;c.reset(false,null,0);c.ready();
+  assert.equal(s.index,0);assert.equal(s.ranked,false);assert.ok(s.replay);
+  assert.equal(c.extraReward(c.stage()),'');
+  assert.equal(attempt({points:1000}).slow,0);assert.equal(c.report(),null);
+  records.bestCleared=7;
+  assert.equal(c.progress(),7);assert.equal(c.unlocked(),12);
+  run.score=0;c.reset(false,null,0);c.ready();
+  assert.equal(attempt({points:1100}).slow,0);
+  assert.equal(c.resumeIndex(),7);assert.equal(records.bestCleared,7);
+  assert.equal(c.unlocked(),12);
+});
+
+test('a saved final challenge resets quotas and clocks and completes only its own grade',()=>{
+  const {c,s,records,attempt,run}=arena({record:4});
+  records.journeyCleared=19;
+  c.reset(false,null,c.resumeIndex());c.ready();
+  assert.equal(s.index,19);assert.equal(s.started,false);assert.equal(s.remaining,30);
+  assert.equal(run.score,0);assert.ok(c.canBoost(16));
+  const hit=()=>attempt({cap:true,turns:11.5,points:500000},2,0,true);
+  hit();hit();assert.equal(s.tally.caps,2);
+  run.score=0;c.reset(false,null,c.resumeIndex());c.ready();
+  assert.equal(s.tally.count,0);assert.equal(s.tally.capChain,0);
+  assert.equal(s.remaining,30);assert.equal(s.started,false);
+  for(let i=0;i<6;i++)assert.ok(!hit().clear);
+  assert.ok(hit().final);c.ready();
+  assert.equal(s.history.length,1);assert.equal(s.notice,'final');
+  assert.equal(c.progress(),20);assert.equal(records.bestCleared,4);
+  assert.equal(c.resumeIndex(),null);assert.equal(c.report(),null);
+  c.accept();c.ready();assert.equal(s.index,-1);assert.equal(s.notice,'');
+});

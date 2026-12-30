@@ -156,6 +156,7 @@
     .score-label {
       font-size: 10px;
       color: var(--muted);
+      white-space: nowrap;
     }
     .score-val {
       font-size: 16px;
@@ -1011,8 +1012,12 @@
             <div class="status-line">
               <div id="heartsDisplay" class="hearts-row"></div>
               <div id="liveRankPill" class="live-pill"></div>
+              <div id="entrySwitch" class="hidden" role="group" aria-label="开局方式">
+                <button type="button" id="quickResume" title="保留闯关进度，本局不计榜" aria-pressed="false">继续闯关</button>
+                <button type="button" id="quickRank" title="从第 1 关出发，计入全球五榜" aria-pressed="false">从头冲榜</button>
+              </div>
               <button id="brakeHelpBtn" class="quick-reset-btn" aria-haspopup="dialog" aria-controls="brakeHelp">玩法</button>
-              <button id="newRunBtn" class="quick-reset-btn" title="重新开始">↻ 重开</button>
+              <button id="newRunBtn" class="quick-reset-btn" title="选关与重开" aria-controls="switchModal" aria-haspopup="dialog">选关</button>
             </div>
           </div>
           <div id="coachRail" class="hidden" aria-hidden="true">
@@ -1101,7 +1106,8 @@
                 <p><b>高分续命</b> · <span id="heartBase"></span></p>
                 <div id="heartTiers"></div>
                 <p><b>慢镜道具</b> · <span id="slowRule"></span></p>
-                <p><b>经典闯关</b> · 共 20 关，从普通重力开始。顶部显示目标和进度，提示出现时就能上划。每投立住都得分，只有进关后完成指定动作的翻瓶分计入目标。连立关失手会清空本关进度，总分保留。点顶部进度条可查看目标和奖励。</p>
+                <p><b>经典闯关</b> · 共 20 关。首次从普通重力开始，过关后自动存档。续关直达下一关，点「选关」可重玩。每局 3 颗心起步，分数和连立重新累计。续关能跳过已通过的关卡，全球五榜只比较从第 1 关出发的冲榜局。</p>
+                <p><b>过关目标</b> · 顶部显示目标和进度，提示出现时就能上划。每投立住都得分，只有进关后完成指定动作的翻瓶分计入目标。连立关失手会清空本关进度，总分保留。点顶部进度条可查看目标和奖励。</p>
                 <p><b>加旋</b> · 首次通过第 2、4、7、10 关，依次解锁 +4、+8、+12、+16 圈。重开保留。</p>
               </div>
               <button id="closeBrakeHelp" class="btn btn-primary">继续游戏</button>
@@ -1109,9 +1115,26 @@
           </div>
           <div id="switchModal" class="overlay-modal hidden" style="z-index:37" role="dialog" aria-modal="true" aria-labelledby="switchTitle">
             <div class="modal-box">
-              <h3 id="switchTitle"></h3><p id="switchDescription" style="font-size:13px;color:var(--muted)"></p>
-              <button class="btn" id="cancelSwitch">继续本局</button>
-              <button class="btn btn-primary" id="confirmSwitch">重新开始</button>
+              <header class="journey-heading">
+                <h2 id="switchTitle">选关与重开</h2>
+                <span id="pocketCount"></span>
+              </header>
+              <div id="switchBody">
+                <div class="journey-progress">
+                  <b id="savedProgress"></b><span id="rankProgress"></span>
+                </div>
+                <div id="savedTrack" aria-hidden="true"></div>
+                <p id="switchDescription"></p>
+                <button class="run-choice" type="button" id="resumeRunBtn">
+                  <span class="choice-icon"></span><span><b>继续闯关</b><small id="resumeTarget"></small></span>
+                </button>
+                <button class="run-choice" type="button" id="confirmSwitch">
+                  <span class="choice-icon"></span><span><b>从头冲榜</b><small>第 01 关出发 · 计入全球五榜</small></span>
+                </button>
+                <div id="replayHeading">重玩已通过的关卡 <span>不上榜</span></div>
+                <div id="replayList"></div>
+              </div>
+              <button class="btn" type="button" id="cancelSwitch">返回本局</button>
             </div>
           </div>
           <!-- Round Over Summary Modal -->
@@ -1132,9 +1155,10 @@
                 <button id="shareScoreBtn" class="btn" style="flex:1; padding:10px;">分享给朋友</button>
                 <button id="modalRankBtn" class="btn mobile-only" style="flex:1; padding:10px;">🏆 看全网榜</button>
               </div>
-              <button id="playAgainBtn" class="btn btn-primary" style="width:100%; padding:11px; font-size:13px;">
-                再来一局
-              </button>
+              <div class="round-actions">
+                <button id="playAgainBtn" class="btn btn-primary">再来一局</button>
+                <button id="rankedAgainBtn" class="btn">从头冲榜</button>
+              </div>
             </div>
           </div>
           <!-- Welcome / Username Setup Modal (Unlocks Audio + Custom/Random Nickname!) -->
@@ -1176,7 +1200,7 @@
         <div class="training-controls">
           <button type="button" id="slowBtn" aria-keyshortcuts="F" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M12 3v4M6 8 4 6M18 8l2-2M12 14l4-4"/><circle cx="12" cy="14" r="8"/></svg>
-            <span id="slowStatus" aria-live="polite" aria-atomic="true"><b id="slowName">慢镜 ×0</b><small id="slowGoal">过关可得</small></span>
+            <span id="slowStatus" aria-live="polite" aria-atomic="true"><b id="slowName">慢镜 ×0</b><small id="slowGoal">首通可得</small></span>
           </button>
           <button type="button" id="spinBtn"><svg viewBox="0 0 24 24"><path d="M4 8a9 9 0 1 1 0 8M4 3v6h6M9 13h7m-3.5-3.5v7"/></svg><span id="spinText">加旋</span></button>
           <button type="button" id="practiceBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 21 3m-5 0h5v5"/></svg><span id="practiceText">练习</span></button>
@@ -1238,7 +1262,7 @@
           <div id="clearTrack" aria-hidden="true"></div>
           <div id="clearGoal"></div>
         </div>
-        <div id="clearRule" class="hidden">只取单局最高纪录，通关数相同则并列</div>
+        <div id="clearRule" class="hidden">只计从头冲榜的单局纪录，同关数并列</div>
         <div id="leaderboardList" class="rank-list"></div>
 
         <div id="classicRules" class="rules-card">
@@ -1255,7 +1279,7 @@
           <div>最后 0.2 秒绿区刹车并立住，再加 50%。</div>
           <div>金色杯垫 ×1.5 · 极限不倒 +40% · 秒稳 +30%</div>
           <div data-heart-rule></div>
-          <div>闯关保底分和表现分计入本局总分，单投成绩只算翻瓶分。点顶部进度条查看 20 关。</div>
+          <div>全球榜只统计「从头冲榜」的成绩。保底和表现分计入总分，单投只算翻瓶分。</div>
         </div>
       </aside>
     </div>
@@ -1586,10 +1610,12 @@
       };
     }
 
+    let canStore=true;
     function saveRecords() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-      } catch (e) {}
+        canStore=true;
+      } catch { canStore=false; }
     }
 
     const records = loadRecords();
@@ -1648,8 +1674,10 @@
       };
       const bestThrow = cloud.me?.bestThrow || cloud.singleBoard.find(row => row.playerId === records.playerId);
       records.bestTotalScore = Math.max(records.bestTotalScore, total?.score || 0, cloud.me?.bestScore || 0);
+      const priorProgress=course.progress();
       const confirmed=cloud.me?.bestCleared||total?.cleared||0;
       records.bestCleared=Math.max(confirmed,records.bestCleared||0);
+      records.journeyCleared=course.progress();
       if(confirmed>=records.bestCleared)records.progressPending=null;
       if(cloud.me?.bestScore>=records.bestTotalScore)records.totalPending=false;
       records.bestRunFlips = Math.max(records.bestRunFlips, total?.maxFlips || 0);
@@ -1667,7 +1695,15 @@
         records.throwPending = false;
       }
       saveRecords();
-      if(!run.practice)$('bestFlipText').textContent = records.bestSingleFlips + '圈';
+      // Cloud progress can unlock a later starting stage on a restored
+      // profile. Never pull a player out of a chosen mode or an active swipe.
+      if(course.progress()>priorProgress){
+        if(initialSession===run.session&&!run.started&&!input.dragging&&!input.spaceCharging&&!coach.reserved()&&
+           !stageWrap.querySelector('.overlay-modal:not(.hidden)')){
+          startNewRun(false,null,course.resumeIndex());
+        }else journey.refreshChoices();
+      }
+      if(course.s.ranked)$('bestFlipText').textContent = Math.max(run.maxFlipsInRun,records.bestSingleFlips) + '圈';
       renderLeaderboard();
     }
 
@@ -1697,6 +1733,9 @@
     async function syncScoreToCloud(onlyRename = false, throwOnly = false, improved = null) {
       if (!isHosted) return;
       const session = run.session;
+      // Renaming and retries can happen during a journey or practice.
+      // Only a ranked run may contribute live numbers to those requests.
+      const ranked=course.s.ranked;
       cloud.submitting++;
       try {
         const payload = {
@@ -1706,9 +1745,9 @@
           throwOnly,
           bestThrow: records.bestThrow,
           progress:records.progressPending,
-          score: Math.max(run.practice?0:run.score, records.bestTotalScore),
-          runFlips: Math.max(run.practice?0:run.maxFlipsInRun, records.bestRunFlips),
-          streak: Math.max(run.practice?0:run.maxStreak, records.bestStreak || 0),
+          score: Math.max(ranked?run.score:0, records.bestTotalScore),
+          runFlips: Math.max(ranked?run.maxFlipsInRun:0, records.bestRunFlips),
+          streak: Math.max(ranked?run.maxStreak:0, records.bestStreak || 0),
           singleFlips: records.bestSingleFlips,
           singleScore: records.bestSingleScore,
           singleNote: records.bestSingleNote
@@ -1723,7 +1762,7 @@
         applyLeaderboard(data);
         // Only a live scoring submission can celebrate. A refresh, reconnect,
         // rename or a late reply from a previous game never replays the award.
-        if (improved && data.ok && session === run.session) celebrateFirst(improved, data, payload);
+        if (ranked && improved && data.ok && session === run.session) celebrateFirst(improved, data, payload);
       } catch (e) {
         // Keep a pending throw in local storage until the server confirms it.
       } finally {
@@ -1818,13 +1857,13 @@
     });
     const {getMassProps}=physics;
     const formatScore = score => score.toLocaleString();
-    function resetModeState(practice=false,sample=null) {
+    function resetModeState(practice=false,sample=null,from=null) {
       Object.assign(run, {
         hearts: START_HEARTS, heartsEarned: 0, rebirths: 0, session: Symbol(), pendingBoards: [], newBests: new Set(),
         score: 0, streak: 0, maxStreak: 0, maxFlipsInRun: 0, bestThrowScore: 0,
         over:false, started:false, practice, clutches:0, target:.55
       });
-      course.reset(practice,sample);
+      course.reset(practice,sample,from);
       pickTarget(true);course.ready();
     }
 
@@ -2003,7 +2042,6 @@
     }
 
     function recordClassic(turns, points, cap, clutch) {
-      run.bestThrowScore = Math.max(run.bestThrowScore, points);
       // Snapshot all five values before any local or network update. A better
       // tiebreak can move a row up the board without beating its main value.
       const improvements = [
@@ -2137,6 +2175,7 @@
       coach.start({power:cfg.power,aim:cfg.aim,extra:cfg.extra,target:run.target,
         course:course.sample(),aimCap:course.aimCap()});
       run.started = true;
+      journey.refreshChoices();
       clearRewards(); lockGear(true);
       $('gameHud').classList.add('in-air');
       physics.launch(cfg);
@@ -2181,14 +2220,15 @@
       } else if (stuck) {
         const life = awardClassicHeart(points,challenge?.hearts);
         if (!life && run.hearts === MAX_HEARTS && points > HEART_THRESHOLD) tags.push('生命已满');
-        const improvements = run.practice?[]:recordClassic(turns, points, isCapStand, clutch);
+        run.bestThrowScore = Math.max(run.bestThrowScore, points);
+        const improvements = course.s.ranked?recordClassic(turns, points, isCapStand, clutch):[];
         const style = clutch ? '极限绝杀' : isCapStand ? '瓶盖倒立' : perfect ? '完美刹车'
           : bottle.braked ? '刹车立住' : '自然立住';
         const headline = `${style} · ${turns} 圈  +${formatScore(points)}`;
         showThrowResult(headline, tags.join(' · '), clutch, life, improvements);
         if(coach.earned()&&!challenge?.slow) addFloatText(x,world.tableY-150,'慢镜 +1','#8affea',true);
         if(challenge?.clear){
-          journey.prizeBox(challenge);
+          journey.prizeBox(challenge,coach.earned());
           fx.stage={age:0};
           if(!reducedMotion.matches)spawnConfetti(bottle.x,world.tableY-60,55);
         }
@@ -2203,10 +2243,10 @@
         if (!run.hearts) {
           run.over = true;
           metrics.finish();
-          if (run.score > 0) syncScoreToCloud(false);
+          if (course.s.ranked && run.score > 0) syncScoreToCloud(false);
         }
       }
-      if(!run.practice)showPendingFirst();
+      if(course.s.ranked)showPendingFirst();
       bottle.resetTimer = challenge?.clear ? 2.8 : fx.life || fx.podium ? 2.3 : fx.personal && !fx.personal.repeat ? 1.95 :
         clutch ? 1.8 : stuck ? 1.45 : bottle.braked ? 1.1 : .82;
       updateHUD();
@@ -2307,7 +2347,7 @@
         else if ($('leaderPanel').classList.contains('open')) toggleSheet(false);
         else if (!$('brakeHelp').classList.contains('hidden')) $('closeBrakeHelp').click();
         else if (!$('routeDialog').classList.contains('hidden')) journey.close();
-        else if (!$('switchModal').classList.contains('hidden')) $('switchModal').classList.add('hidden');
+        else if (!$('switchModal').classList.contains('hidden')) $('cancelSwitch').click();
         else if (!$('qrModal').classList.contains('hidden')) $('qrModal').classList.add('hidden');
         else if (!$('welcomeModal').classList.contains('hidden')) $('welcomeModal').classList.add('hidden');
         else clearInput();
@@ -2862,11 +2902,12 @@
          </span>`).join('');
       label.textContent = run.over ? '本局结束' : run.hearts===MAX_HEARTS ? '生命已满' : run.hearts === 1
         ? `超 ${rebirthTarget}重生` : `超 ${heartTarget} +1 ♥`;
-      $('scoreLabel').textContent = '本局得分';
+      $('scoreLabel').textContent = course.s.ranked?'冲榜得分':course.s.replay?'重玩·不上榜':'续关·不上榜';
       $('flipLabel').textContent = '最高圈数';
       $('scoreText').textContent = formatScore(run.score);
-      $('bestFlipText').textContent = Math.max(run.maxFlipsInRun,records.bestSingleFlips) + '圈';
-      $('newRunBtn').textContent = '↻ 重开';
+      $('bestFlipText').textContent = Math.max(run.maxFlipsInRun,course.s.ranked?records.bestSingleFlips:0) + '圈';
+      if(!run.practice&&!course.s.ranked)$('flipLabel').textContent='本局最高';
+      journey.refreshChoices();
       if(run.practice){
         status.removeAttribute('role');status.removeAttribute('title');status.removeAttribute('aria-label');
         status.textContent='练习中';label.textContent='不限次数 · 不上榜';
@@ -2959,7 +3000,7 @@
       $('myCleared').textContent = best;
       $('clearLimit').textContent = stages.length;
       $('clearGoal').textContent = best === stages.length ? '星海征服者 · 已通过全部关卡'
-        : best ? '下一目标 · 第 '+course.number(best)+' 关　'+stages[best].name
+        : best ? '冲榜目标 · 第 '+course.number(best)+' 关　'+stages[best].name
         : stages[0].name+' · 翻瓶累计 '+formatScore(stages[0].target)+' 分';
       $('clearTrack').innerHTML = stages.map((v,i) =>
         '<i class="'+(i<best?'passed':i===best?'target':'')+'"></i>').join('');
@@ -3039,11 +3080,11 @@
         statusEl.textContent = `⚪ 本地榜单模式`;
       }
 
-      const bestAny = Math.max(run.practice?0:run.score, records.bestTotalScore);
+      const bestAny = Math.max(course.s.ranked?run.score:0, records.bestTotalScore);
       const myRank = computeCurrentRank(bestAny);
-      document.getElementById('openRankBtn').textContent = bestAny > 0 ? `🏆 #${myRank}` : '🏆 榜单';
+      document.getElementById('openRankBtn').textContent = course.s.ranked && bestAny > 0 ? `🏆 #${myRank}` : '🏆 榜单';
 
-      if (!run.practice && !course.stage() && run.score > 0 && run.hearts > 1) {
+      if (course.s.ranked && !course.stage() && run.score > 0 && run.hearts > 1) {
         const current = getActiveTotalBoard(run.score);
         const runRank = current.findIndex(r => r.isPlayer) + 1;
         const nextRival = current[runRank - 2];
@@ -3080,10 +3121,11 @@
       });
     }
 
-    function startNewRun(practice=false,sample=null) {
+    let initialSession;
+    function startNewRun(practice=false,sample=null,from=null) {
       $('introGoal').classList.add('hidden');
       clearInput();
-      resetModeState(practice,sample);
+      resetModeState(practice,sample,from);
       for (const name of ['roundModal','turnToast','switchModal','brakeHelp']) $(name).classList.add('hidden');
       $('gameHud').classList.remove('in-air');
       fx.floatTexts.length = fx.ripples.length = fx.confetti.length = 0;
@@ -3105,7 +3147,8 @@
       $('roundModal').classList.remove('hidden');
       $('gameHud').classList.remove('in-air');
       $('playHint').textContent = '';
-      $('roundNick').classList.remove('hidden');
+      const {ranked,history}=course.s;
+      $('roundNick').classList.toggle('hidden',!ranked);
       $('modalRankBtn').textContent = '看榜单';
       $('modalNameInput').value = records.playerName;
       const stats = [['最终总分', formatScore(run.score)], ['最高圈数',run.maxFlipsInRun+' 圈'], ['最长连立',run.maxStreak+' 连']];
@@ -3114,13 +3157,19 @@
       const title = run.score ? `本局${cloud.online ? '全网' : '本地'}第 ${rank} 名` : '下次一定立住！';
       let msg = run.score ? `经典最高分 ${formatScore(records.bestTotalScore)} · 本局绝杀 ${run.clutches} 次\n本局最高一投 ${formatScore(run.bestThrowScore)} 分`
         : '试试 35% 水量，等白点转一圈进绿区再刹车。';
-      if (course.s.cleared) {
+      if (ranked&&course.s.cleared) {
         msg+='\n闯关 '+course.s.cleared+'/'+course.stages.length+' · 翻瓶 '+formatScore(run.score-course.s.bonus)+
           ' 分\n保底 +'+formatScore(course.s.bonus-course.s.performance)+' · 表现 +'+formatScore(course.s.performance);
       }
       if (run.heartsEarned) msg += `\n累计回复 ${run.heartsEarned} 颗心` + (run.rebirths ? ` · 绝境重生 ${run.rebirths} 次` : '');
-      $('modalBadge').textContent = icon;
-      $('modalTitle').textContent = title;
+      if(!ranked){
+        const n=course.progress();
+        msg=(canStore?'已存进度 ':'本页进度 ')+n+' / '+course.stages.length+' 关 · 慢镜 ×'+(records.slowStock||0)+
+          '\n本局通过 '+history.length+' 关 · 本局得分不计入全球榜';
+      }
+      if(!canStore)msg+='\n无法保存到本机，请允许此网站使用存储空间。';
+      $('modalBadge').textContent = ranked?icon:'🏁';
+      $('modalTitle').textContent = ranked?title:!canStore?'本局结束':course.progress()===course.stages.length?'已打通全部关卡':'闯关进度已保存';
       $('modalRankMsg').textContent = msg;
       if (run.newBests.size) {
         const best = document.createElement('span');
@@ -3128,7 +3177,9 @@
         best.textContent = '个人新高 · ' + [...run.newBests].map(key => BEST_LABELS[key]).join('、');
         $('modalRankMsg').append('\n', best);
       }
-      $('playAgainBtn').textContent = '再来一局';
+      const next=course.resumeIndex();
+      $('playAgainBtn').textContent = next===null?'从头冲榜':'继续闯关 · 第 '+course.number(next)+' 关';
+      $('rankedAgainBtn').classList.toggle('hidden',next===null);
       $('roundStats').replaceChildren();
       for (const [label,value] of stats) {
         const stat = document.createElement('div');
@@ -3138,17 +3189,13 @@
       $('playAgainBtn').focus({preventScroll:true});
     }
 
-    $('newRunBtn').onclick = () => {
+    $('newRunBtn').onclick=()=>{
       if(blocked())return;
-      clearInput();
-      if(!run.started||run.practice||run.over){startNewRun(run.practice);return}
-      $('switchTitle').textContent='重新开始本局？';
-      $('switchDescription').textContent='本局分数和关卡进度将重置，已获得的最高纪录会保留。';
-      $('switchModal').classList.remove('hidden');
+      if(run.practice)startNewRun(true);
+      else journey.choose();
     };
-    $('confirmSwitch').onclick = () => startNewRun();
-    $('cancelSwitch').onclick = () => $('switchModal').classList.add('hidden');
-    $('playAgainBtn').onclick = () => startNewRun();
+    $('playAgainBtn').onclick = () => startNewRun(false,null,course.resumeIndex());
+    $('rankedAgainBtn').onclick = () => startNewRun();
 
     // Mobile Sheet Open / Close
     const leaderPanel = document.getElementById('leaderPanel');
@@ -3344,6 +3391,9 @@
         : records.bestCleared ? '我在疯狂立水瓶一局闯过了 '+records.bestCleared+' 关，你能超过我吗？'
         : '来挑战疯狂立水瓶，看看谁一局能闯过更多关！';
       if ((!board||board==='total')&&records.bestCleared)headline='我在疯狂立水瓶最高闯过 '+records.bestCleared+' 关，最高分 '+formatScore(score)+'。你能超过我吗？';
+      if(!board&&!course.s.ranked&&course.progress()){
+        headline='我在疯狂立水瓶已通过 '+course.progress()+' / '+course.stages.length+' 关，来一起闯关吧！';
+      }
       const title = '疯狂立水瓶 · 经典闯关';
       const shareText = `${title}，${headline} ${shareUrl}`.trim();
       if (navigator.share) {
@@ -3414,7 +3464,7 @@
       updateWaterLabel();renderVesselPicker();lockGear(false);
     }
     function practice(enable,shot) {
-      startNewRun(enable,enable?shot?.course:null);
+      startNewRun(enable,enable?shot?.course:null,enable?null:course.resumeIndex());
       if(enable&&shot){
         setGear(shot.gear);
         coach.restore(shot);
@@ -3432,7 +3482,23 @@
     }
     const metrics=createPlayMetrics({isHosted,records,saveRecords,dayAt:core.dayAt,stageCount:course.stages.length});
     const coach=createCoach({$,run,bottle,course,records,saveRecords,mode:()=>mode,gear,blocked,clearInput,practice,repeat,sfx,metrics,core});
-    const journey=createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMotion,sfx});
+    const journey=createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMotion,sfx,
+      canStore:()=>canStore,start:from=>startNewRun(false,null,from)});
+    // Other tabs can spend a stored item or clear a stage while this page
+    // is in the background. Don't let an older tab undo either on its next save.
+    window.addEventListener('storage',e=>{
+      if(e.key!==STORAGE_KEY||!e.newValue)return;
+      let other;
+      try{other=JSON.parse(e.newValue)}catch{return}
+      if(other?.playerId!==records.playerId)return;
+      const n=other.journeyCleared;
+      if(Number.isInteger(n)&&n>course.progress()&&n<=course.stages.length)records.journeyCleared=n;
+      if(Number.isInteger(other.slowStock)){
+        records.slowStock=other.slowStock;
+        coach.restoreStock();
+      }
+      journey.refreshChoices();coach.refresh();
+    });
 
     // Bootstrap
     $('heartBase').textContent=heartBase;
@@ -3450,7 +3516,8 @@
     }
     updateWaterLabel();
     renderVesselPicker();
-    startNewRun();
+    startNewRun(false,null,course.resumeIndex());
+    initialSession=run.session;
     const requestedBoard = new URLSearchParams(location.search).get('board');
     const openBoard = Object.hasOwn(BOARD_LABELS, requestedBoard);
     if (openBoard) selectBoard(requestedBoard);

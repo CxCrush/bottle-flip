@@ -37,7 +37,7 @@ test('classic recovery takes the best single-throw tier and caps the actual gain
 });
 
 test('a high first clear only gives one item and manual slow throws can still heal',()=>{
-  const g=createPlay({saved:{bestCleared:9}});
+  const g=createPlay({saved:{bestCleared:9}});g.enter();
   g.slow();assert.equal(g.focus.armed,false);
   g.state.extra=16;g.launch([100,0]);g.slow();stand(g,22);
   assert.equal(g.data.classic,126360+g.course.s.bonus);assert.equal(g.data.classicSingle,126360);
@@ -63,7 +63,7 @@ test('a cap stand can heal three hearts or refill from the last heart, never in 
   for(const [turns,initial,score,hearts,title] of [
     [15.5,2,210600,5,'高分续命 +3'],[21.5,1,315900,6,'绝境重生 · 满心 +5'],[21.5,3,315900,6,'一投满心 +3']
   ]){
-    const g=createPlay({saved:{bestCleared:9}});g.run.hearts=initial;g.state.extra=16;
+    const g=createPlay({saved:{bestCleared:9}});g.enter();g.run.hearts=initial;g.state.extra=16;
     g.launch([100,0]);stand(g,turns);
     const total=score+g.course.s.bonus;assert.equal(g.run.score,total);assert.equal(g.data.classicSingle,score);
     assert.equal(g.run.hearts,hearts);
@@ -79,7 +79,7 @@ test('a cap stand can heal three hearts or refill from the last heart, never in 
 test('a missed reward throw costs one heart and the next landing can earn it back',()=>{
   // The pad normally moves after a success. Cover both landing positions.
   for(const [pad,score,badge] of [[219,210600,'高分续命 +1'],[289,315900,'一投满心 +1']]){
-    const g=createPlay({saved:{bestCleared:9}});
+    const g=createPlay({saved:{bestCleared:9}});g.enter();
     g.state.extra=16;
     g.launch([100,0]);stand(g,21.5);assert.equal(g.run.hearts,6);
     waitFor(g,'ready');
@@ -175,57 +175,65 @@ test('completing a stage with a small throw cannot turn its bonus into a high th
   assert.equal(g.focus.stock,0);assert.equal(g.data.bestCleared,4);
 });
 
+// Power, aim, turns, boost and (for a spring) turns before bouncing.
+// Take each shot as soon as the bottle returns so the moving pads line up.
+const stages=[
+  [[100,0,5.5,0]], // 普通重力
+  [[85,10,4.5,0]], // 月面初航
+  [[85,20,8.5,4]], // 逆风着陆
+  [[85,10,6,4],[85,10,6,4]], // 十秒双响
+  [[65,20,7,8]], // 冰面急停
+  [[65,40,7,8],[65,40,7,8]], // 穿越星门
+  [[50,-40,1.5,8,6],[50,-40,1,8,6]], // 弹簧接力
+  [[74,-27,8,8],[75,-28,8,8],[76,4,8,8]], // 追月飞行
+  [[85,30,6,4],[85,30,6.5,4],[85,30,6,4]], // 风暴连击
+  [[52,18,6.5,4],[52,18,6,4],[52,18,6.5,4]], // 极光冰桥
+  [[75,-15,2.5,8,7],[75,-15,2,8,7],[75,-15,2.5,8,7]], // 凌空接力
+  [[55,18,9.5,8],[55,-1,9.5,8]], // 倒悬星轨
+  [[60,45,6,4],[60,80,6,4],[60,34,9.5,8],[60,37,9.5,8],[60,86,9.5,8]], // 天穹之巅
+  [[57,37,11.5,12],[57,39,10,12],[56,42,12.5,12],[55,39,10,12]], // 月影穿梭
+  [[58,-41,2.5,12,12],[58,-41,2,12,12],[58,-41,2.5,12,12],[58,-41,2.5,12,12]], // 极地飞跃
+  [[65,46,13.5,12],[66,-32,11,12],[64,49,13.5,12],[65,0,11,12],[65,84,13.5,12]], // 季风交替
+  [[54,66,13,12],[54,66,13.5,12],[54,66,13,12],[54,66,13.5,12],[54,66,13.5,12]], // 极夜冰环
+  [[66,10,2.5,16,14],[66,-23,2.5,16,14],[65,-16,2,16,14],[66,11,2.5,16,14],[66,-17,2.5,16,14]], // 星轨回弹
+  [[57,60,15.5,16],[56,6,15.5,16],[57,57,15.5,16],[57,2,15.5,16]], // 倒悬双星
+  [[58,72,15.5,16],[58,-9,12,12],[58,63,15.5,16],[58,-17,12,12],[58,53,15.5,16],[58,4,15.5,16],[58,74,15.5,16]], // 星海终章
+];
+
+function execute(g,[power,aim,turns,extra,first]){
+  const s=g.course.s,v=g.course.stage();
+  assert.ok(g.selectBoost(extra));
+  assert.ok(g.launch([power,aim]));
+  assert.equal(s.intro,0);
+  if(v?.spring){
+    until(g,()=>g.pose()?.angle>=first-.045);g.brake();
+    until(g,()=>g.bottle.bounced);
+    assert.equal(g.pose().braked,false);
+  }
+  until(g,()=>g.pose()?.angle>=turns-.045);
+  g.brake();
+  if(v?.ice){
+    until(g,()=>g.bottle.state==='sliding'&&g.bottle.x>=g.run.coasterX);g.brake();
+  }
+  waitFor(g,'celebrating');
+  const r=s.result;
+  if(v)assert.equal(r.hit,true,v.name+' '+r.hint);
+  return r;
+}
+
 test('real swipes, double brakes, ice stops and cap streaks beat all twenty stages in one uninterrupted run',()=>{
   const g=createPlay(),s=g.course.s,unlocks=[];
   assert.equal(g.course.unlocked(),0);assert.equal(g.selectBoost(4),false);
-  // Power, aim, turns, boost and (for a spring) turns before bouncing.
-  // Take each shot as soon as the bottle returns so the moving pads line up.
-  const plans=[
-    [100,0,5.5,0], // 普通重力
-    [85,10,4.5,0], // 月面初航
-    [85,20,8.5,4], // 逆风着陆
-    [85,10,6,4],[85,10,6,4], // 十秒双响
-    [65,20,7,8], // 冰面急停
-    [65,40,7,8],[65,40,7,8], // 穿越星门
-    [50,-40,1.5,8,6],[50,-40,1,8,6], // 弹簧接力
-    [74,-27,8,8],[75,-28,8,8],[76,4,8,8], // 追月飞行
-    [85,30,6,4],[85,30,6.5,4],[85,30,6,4], // 风暴连击
-    [52,18,6.5,4],[52,18,6,4],[52,18,6.5,4], // 极光冰桥
-    [75,-15,2.5,8,7],[75,-15,2,8,7],[75,-15,2.5,8,7], // 凌空接力
-    [55,18,9.5,8],[55,-1,9.5,8], // 倒悬星轨
-    [60,45,6,4],[60,80,6,4],[60,34,9.5,8],[60,37,9.5,8],[60,86,9.5,8], // 天穹之巅
-    [57,37,11.5,12],[57,39,10,12],[56,42,12.5,12],[55,39,10,12], // 月影穿梭
-    [58,-41,2.5,12,12],[58,-41,2,12,12],[58,-41,2.5,12,12],[58,-41,2.5,12,12], // 极地飞跃
-    [65,46,13.5,12],[66,-32,11,12],[64,49,13.5,12],[65,0,11,12],[65,84,13.5,12], // 季风交替
-    [54,66,13,12],[54,66,13.5,12],[54,66,13,12],[54,66,13.5,12],[54,66,13.5,12], // 极夜冰环
-    [66,10,2.5,16,14],[66,-23,2.5,16,14],[65,-16,2,16,14],[66,11,2.5,16,14],[66,-17,2.5,16,14], // 星轨回弹
-    [57,60,15.5,16],[56,6,15.5,16],[57,57,15.5,16],[57,2,15.5,16], // 倒悬双星
-    [58,72,15.5,16],[58,-9,12,12],[58,63,15.5,16],[58,-17,12,12],[58,53,15.5,16],[58,4,15.5,16],[58,74,15.5,16], // 星海终章
-  ];
+  const plans=stages.flat();
   let total=0,topThrow=0,notices=0;
-  for(const [power,aim,turns,extra,first] of plans){
+  for(const plan of plans){
     const v=g.course.stage();
     assert.equal(s.notice,'');
     if(s.intro){
       assert.equal(s.index,notices++);assert.equal(s.started,false);
       assert.equal(s.tally.points,0);assert.equal(s.tally.count,0);
     }
-    assert.ok(g.selectBoost(extra));
-    assert.ok(g.launch([power,aim]));
-    assert.equal(s.intro,0);
-    if(v?.spring){
-      until(g,()=>g.pose()?.angle>=first-.045);g.brake();
-      until(g,()=>g.bottle.bounced);
-      assert.equal(g.pose().braked,false);
-    }
-    until(g,()=>g.pose()?.angle>=turns-.045);
-    g.brake();
-    if(v?.ice){
-      until(g,()=>g.bottle.state==='sliding'&&g.bottle.x>=g.run.coasterX);g.brake();
-    }
-    waitFor(g,'celebrating');
-    const r=s.result;
-    if(v)assert.equal(r.hit,true,v.name+' '+r.hint);
+    const r=execute(g,plan);
     const points=r?.points||g.data.classicSingle;
     topThrow=Math.max(points,topThrow);
     total+=points+(r?.bonus||0);
@@ -269,15 +277,18 @@ test('standalone mini-game build boots without a browser and registers native to
   assert.deepEqual(readdirSync(temp).sort(),['game.js','game.json','project.config.json']);
   const cfg=JSON.parse(readFileSync(join(temp,'project.config.json')));
   assert.equal(cfg.compileType,'game');assert.equal(cfg.appid,'touristappid');
-  const events={},labels=[];
+  const events={},labels=[],positions=new Map();
+  let local;
   const gradient={addColorStop(){}};
   const ctx=new Proxy({
     measureText:s=>({width:s.length*10}),
-    fillText(s){labels.push(s)},
+    fillText(s,x,y){labels.push(s);positions.set(s,{clientX:x,clientY:y,identifier:1})},
     createRadialGradient:()=>gradient,createLinearGradient:()=>gradient
   },{get:(o,k)=>o[k]||(()=>{})});
   const wx={
-    createCanvas:()=>({getContext:()=>ctx}),getStorageSync(){},setStorageSync(){},
+    createCanvas:()=>({getContext:()=>ctx}),
+    getStorageSync(){return structuredClone(local)},
+    setStorageSync(key,value){local=structuredClone(value)},
     getWindowInfo:()=>({windowWidth:375,windowHeight:765,pixelRatio:2})
   };
   for(const k of ['onTouchStart','onTouchMove','onTouchEnd','onTouchCancel','onHide','onShow','onShareAppMessage'])
@@ -314,4 +325,89 @@ test('standalone mini-game build boots without a browser and registers native to
   events.onHide();raf(time+20);events.onShow({});raf(time+40);
   assert.ok(labels.includes('已暂停'));
   assert.match(events.onShareAppMessage().query,/^mode=classic&target=/);
+  assert.equal(local.journeyCleared,1);assert.equal(local.slowStock,1);
+  const render=()=>{labels.length=0;positions.clear();raf(time+=16)};
+  const tap=label=>{
+    assert.ok(positions.has(label),label+' missing from '+labels.join(' / '));
+    const event={changedTouches:[positions.get(label)]};
+    events.onTouchStart(event);events.onTouchEnd(event);render();
+  };
+  runInNewContext(source,{wx,requestAnimationFrame:f=>{raf=f}});
+  render();
+  assert.ok(labels.includes('续关 · 不计榜'));
+  assert.ok(labels.some(s=>s.includes('第 02 关 · 月面初航')));
+  assert.ok(labels.includes('慢镜 ×1'));
+  tap('从头冲榜');
+  assert.ok(labels.includes('经典冲榜'));
+  assert.ok(labels.some(s=>s.includes('第 01 关 · 普通重力')));
+  assert.ok(!labels.some(s=>s.includes('首通慢镜')));
+  tap('继续闯关');tap('选关');
+  assert.ok(labels.includes('选关与重开'));assert.ok(!labels.includes('02  月面初航'));
+  tap('01  普通重力');assert.ok(labels.includes('重玩 · 不计榜'));
+  tap('选关');tap('继续闯关 · 第 02 关');
+  assert.ok(labels.some(s=>s.includes('第 02 关 · 月面初航')));
+  assert.ok(labels.includes('慢镜 ×1'));
+});
+
+test('a player can reopen at every checkpoint and beat the entire route with zero starting combo',()=>{
+  let profile={},original;
+  for(const [index,plan] of stages.entries()){
+    const g=createPlay({saved:profile,save:data=>{profile=structuredClone(data)}});
+    const {course,run,data}=g;
+    assert.equal(course.s.ranked,index===0);
+    assert.equal(course.s.index,index);
+    assert.equal(run.hearts,3);assert.equal(run.streak,0);assert.equal(run.score,0);
+    assert.equal(course.s.started,false);assert.equal(course.s.tally.points,0);
+    // From zero streak the original route sometimes needs an extra cap
+    // landing. All shots still use the default bottle, original time limits
+    // and only the gears already earned before this checkpoint.
+    const shots=plan.map(([power,aim,turns,extra,first])=>
+      [power,aim,index<8?turns:Math.floor(turns)+.5,extra,index===17?18:first]);
+    if(index===15)shots.push([65,22,17.5,16]);
+    if(index===19)shots.push([58,20,17.5,16]);
+    for(const shot of shots.concat(shots)){
+      const r=execute(g,shot);
+      if(r.clear)break;
+      waitFor(g,'ready');
+    }
+    assert.equal(course.progress(),index+1,course.stage().name);
+    assert.equal(profile.journeyCleared,index+1);
+    assert.equal(course.s.history.length,1);
+    assert.equal(data.bestCleared,1);
+    const ranked=[data.classic,data.classicTurn,data.classicSingle,data.classicStreak];
+    if(index===0){original=ranked;assert.equal(profile.slowStock,1)}
+    else {assert.deepEqual(ranked,original);assert.equal(course.report(),null)}
+    waitFor(g,'ready');
+    if(index===19)assert.equal(course.s.notice,'final');
+    else assert.equal(course.s.index,index+1);
+  }
+  const full=createPlay({saved:profile});
+  assert.ok(full.course.s.ranked);assert.equal(full.course.progress(),20);
+  assert.equal(full.focus.stock,3);assert.equal(full.course.resumeIndex(),null);
+  full.enter(false,19);
+  assert.equal(full.course.stage().name,'星海终章');assert.equal(full.course.s.replay,true);
+  assert.ok(full.selectBoost(16));assert.equal(full.focus.stock,3);
+});
+
+test('replay, free practice and paid slow motion keep the same local inventory after restart',()=>{
+  let saved={};
+  const g=createPlay({save:data=>{saved=structuredClone(data)}});
+  g.launch([85,10]);stand(g,4);
+  assert.equal(saved.slowStock,1);assert.equal(saved.bestCleared,1);
+  g.enter(false,0);assert.equal(g.course.s.ranked,false);
+  g.launch([85,10]);stand(g,4);
+  assert.equal(g.course.s.result.slow,0);
+  assert.equal(saved.slowStock,1);assert.equal(g.focus.earned,false);
+  g.enter(true);assert.ok(g.repeat());stand(g,4);
+  assert.equal(saved.slowStock,1);assert.equal(saved.journeyCleared,1);
+  g.enter();assert.ok(g.slow());assert.ok(g.launch([85,0]));
+  assert.equal(saved.slowStock,1);
+  until(g,()=>g.focus.active);
+  assert.equal(saved.slowStock,0);assert.equal(g.bottle.state,'air');
+  const restored=createPlay({saved});
+  assert.equal(restored.focus.stock,0);assert.equal(restored.focus.armed,false);
+  assert.equal(restored.course.s.index,1);
+  restored.launch([85,10]);stand(restored,4.5);
+  assert.equal(restored.data.slowStock,1);assert.equal(restored.data.bestCleared,1);
+  assert.equal(restored.course.progress(),2);
 });

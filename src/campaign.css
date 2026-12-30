@@ -241,3 +241,103 @@
   #routeContinue { min-height:35px; }
   .final-grades { max-width:350px; margin-block:7px; }
 }
+
+/* The two quick starts share the old live hint slot, keeping the throw
+   surface and its touch coordinates unchanged. */
+#entrySwitch {
+  display:flex; align-items:stretch; flex:1; max-width:205px; margin-right:auto;
+  background:var(--card-alpha); padding:2px; gap:2px;
+  border:1px solid var(--border); border-radius:11px; pointer-events:auto;
+}
+#entrySwitch button {
+  appearance:none; font-size:12px; font-weight:750; line-height:1; white-space:nowrap;
+  flex:1; min-height:28px; padding:0 5px; cursor:pointer;
+  border:0; border-radius:8px; color:var(--fg); background:transparent;
+}
+#entrySwitch [aria-pressed=true] { color:var(--card); background:var(--mode); }
+#switchModal { overflow:hidden; background:#02091abc; }
+#switchModal .modal-box {
+  display:flex; flex-direction:column; gap:12px; max-height:100%; max-width:388px;
+  color:var(--fg); padding:18px; overflow:hidden;
+  background:linear-gradient(155deg,var(--mode-wash),transparent 41%),var(--card);
+  border:1px solid color-mix(in srgb,var(--mode) 30%,var(--border));
+  box-shadow:0 20px 70px #0006;
+}
+.journey-heading,.journey-progress,#mapChoose {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+}
+#switchTitle { margin:0; letter-spacing:.03em; font-weight:850; font-size:19px; }
+#pocketCount {
+  color:var(--mode); border:1px solid var(--border); border-radius:20px;
+  padding:5px 10px; background:var(--bg); font-size:12px; font-weight:750;
+}
+#switchBody {
+  min-height:0; overflow:auto; overscroll-behavior:contain; text-align:left;
+  padding:3px; font-size:13px; font-variant-numeric:tabular-nums;
+}
+#savedProgress { color:var(--mode); }
+#rankProgress,#switchBody p,#replayHeading span,#replayList b { font-size:12px; color:var(--muted); }
+#switchBody p { line-height:1.5; margin:10px 0; }
+#savedTrack { display:flex; gap:3px; margin-top:8px; }
+#savedTrack i { height:6px; border-radius:2px; background:var(--border); flex:1; }
+#savedTrack .passed { background:var(--mode); }
+#savedTrack .target { box-shadow:inset 0 0 0 1px var(--mode); }
+.run-choice {
+  --tint:var(--mode);
+  display:flex; align-items:center; gap:12px; width:100%; padding:12px;
+  cursor:pointer; color:var(--fg); text-align:left; margin-top:8px;
+  border:1px solid color-mix(in srgb,var(--tint) 45%,var(--border));
+  border-radius:14px; background:linear-gradient(110deg,color-mix(in srgb,var(--tint) 12%,var(--bg)),var(--bg));
+}
+#confirmSwitch { --tint:var(--fire); }
+.choice-icon { display:grid; place-items:center; background:color-mix(in srgb,var(--tint) 14%,transparent); border-radius:10px; width:39px; height:39px; flex:none; }
+.choice-icon svg { width:22px; height:22px; fill:none; stroke:var(--tint); stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.run-choice b { color:var(--tint); font-size:16px; }
+.run-choice small { display:block; font-size:12px; margin-top:3px; color:var(--fg); }
+.run-choice::after { content:"›"; margin-left:auto; color:var(--tint); font-size:23px; }
+#replayHeading { margin:18px 0 9px; font-weight:750; }
+#replayHeading span { margin-left:5px; font-weight:500; }
+#replayList { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+#replayList p { grid-column:1/-1; }
+#replayList button,#mapChoose {
+  min-height:42px; color:var(--fg); padding:8px 10px; font-weight:650;
+  border-radius:11px; border:1px solid var(--border); background:var(--bg); cursor:pointer;
+  text-align:left; font-size:13px;
+}
+#replayList b { margin-right:9px; color:var(--mode); }
+#mapChoose { width:100%; background:#193452; border-color:#426589; color:#c4d7ef; margin-bottom:9px; }
+#mapChoose b { color:var(--hue); }
+#cancelSwitch { min-height:42px; flex:none; width:100%; justify-content:center; font-size:14px; }
+#replayList button:active,.run-choice:active,#mapChoose:active { border-color:var(--mode); }
+.round-actions { display:flex; gap:7px; }
+.round-actions .btn { flex:auto; padding:11px 4px; justify-content:center; font-size:13px; }
+@media(max-width:900px){
+  #switchModal { position:fixed; padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom)); }
+  .canvas-card:has(#switchModal:not(.hidden)) { z-index:25; }
+  #entrySwitch { max-width:175px; }
+  #entrySwitch button { min-height:26px; font-size:11px; padding:0 3px; }
+}
+@media(max-width:365px),(max-height:565px){
+  #switchModal .modal-box { padding:12px; gap:7px; }
+  #entrySwitch button { font-size:10px; min-height:23px; }
+  .status-line:has(#entrySwitch:not(.hidden)) { gap:3px; }
+  .status-line:has(#entrySwitch:not(.hidden)) .hearts-row { padding:5px 4px; gap:1px; font-size:9px; }
+  .run-choice { padding:9px; gap:8px; }
+  .run-choice b { font-size:14px; }
+  .run-choice small { font-size:11px; }
+  #replayList button { font-size:12px; padding:6px; }
+  #replayList b { margin-right:5px; }
+}
+@media(max-width:319px){
+  #gameHud:has(#entrySwitch:not(.hidden)) .heart-slot { width:10px; height:10px; }
+  #gameHud:has(#entrySwitch:not(.hidden)) .quick-reset-btn { padding-inline:3px; font-size:10px; }
+  #entrySwitch button { padding-inline:1px; }
+}
+@media(max-height:565px) and (min-width:520px){
+  #switchModal .modal-box { max-width:550px; }
+  #switchBody { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 8px; }
+  #switchBody > :not(.run-choice),#resumeRunBtn.hidden + #confirmSwitch { grid-column:1/-1; }
+  #switchBody p,#savedTrack,.run-choice,#replayHeading { margin:0; }
+  #replayList { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #cancelSwitch { min-height:32px; }
+}

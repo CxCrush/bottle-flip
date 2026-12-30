@@ -101,7 +101,7 @@ test('manual activation takes exactly one item immediately and cannot recharge o
   assert.equal(c.use(),false);
   c.reward({success:false,points:0});
   c.start();assert.ok(c.reward({success:true,points:50000}));assert.equal(c.state.stock,2);
-  c.reset();assert.equal(c.state.stock,0);assert.equal(c.state.armed,false);
+  c.reset();assert.equal(c.state.stock,2);assert.equal(c.state.armed,false);
 });
 
 test('preselection can be canceled and is paid for only when the chosen window starts',()=>{
@@ -172,4 +172,49 @@ test('the three-speed medal requires precise brakes on an identical throw',()=>{
   assert.equal(attempt(slow).mastered,true);
   assert.equal(attempt(slow).earned,false);
   assert.equal(attempt(slow,true,{...shot,gear:[2,35]}).mask,1);
+});
+
+test('a saved slow item is paid at activation and survives a reload before landing',()=>{
+  const profile={slowStock:2},saves=[];
+  const clock=rules.createClock(profile,doc=>saves.push({...doc}));
+  assert.equal(clock.state.stock,2);
+  clock.toggle();clock.reset();
+  assert.equal(clock.state.stock,2);assert.equal(clock.state.armed,false);
+  assert.equal(saves.length,0);
+  clock.toggle();clock.start();
+  clock.advance(15,1200);clock.advance(45,700,false);
+  clock.reward({success:true,points:1});
+  assert.equal(saves.length,0);
+  clock.toggle();clock.start();clock.advance(20,520);
+  assert.ok(clock.state.active);assert.equal(clock.state.stock,1);
+  assert.deepEqual(saves,[{slowStock:1}]);
+  assert.equal(clock.use(),false);
+  const reopened=rules.createClock(saves[0]);
+  assert.equal(reopened.state.stock,1);assert.equal(reopened.state.active,false);
+  assert.equal(reopened.state.armed,false);assert.equal(reopened.state.flying,false);
+  clock.reset(true);
+  assert.equal(clock.state.stock,0);clock.start();assert.ok(clock.use());
+  clock.reward({success:true,points:100000,slow:1});
+  assert.equal(profile.slowStock,1);assert.equal(saves.length,1);
+  clock.reset();clock.start();assert.ok(clock.use());
+  assert.deepEqual(saves,[{slowStock:1},{slowStock:0}]);
+  assert.equal(clock.reward({success:true,points:12000}),false);
+  assert.equal(profile.slowStock,0);
+});
+
+test('inventory is bounded per player and only a completed high throw can recharge it',()=>{
+  for(const [stored,expected] of [[undefined,0],[null,0],[-4,0],[3.5,0],['2',0],[15,3],[1,1]]){
+    const r={slowStock:stored},clock=rules.createClock(r);
+    assert.equal(clock.state.stock,expected);
+    assert.equal(r.slowStock,expected);
+  }
+  const a={slowStock:1},b={slowStock:2};
+  const first=rules.createClock(a),second=rules.createClock(b);
+  first.start();assert.ok(first.use());first.reward({success:true,points:100000});
+  second.start();assert.ok(!second.reward({success:true,points:9999}));
+  second.start();assert.ok(second.reward({success:true,points:10000,slow:1}));
+  second.start();assert.ok(!second.reward({success:true,points:10000}));
+  assert.equal(a.slowStock,0);assert.equal(b.slowStock,3);
+  first.reset();second.reset();
+  assert.equal(first.state.stock,0);assert.equal(second.state.stock,3);
 });

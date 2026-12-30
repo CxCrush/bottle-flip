@@ -1,6 +1,6 @@
 // The route lives inside a classic run. Its header doubles as the pause and
 // score breakdown button so it never competes with a swipe on the canvas.
-function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMotion,sfx}){
+function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMotion,sfx,start,canStore}){
   const {s,stages,money,number,stage}=course;
   const main=$('routeBtn'),modal=$('routeDialog'),body=$('routeBody'),button=$('routeContinue');
   const toast=$('stageToast'),prize=$('routePrize'),canvas=$('routeFx'),g=canvas.getContext('2d');
@@ -18,6 +18,59 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
   };
   const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${shapes[k]}"/></svg>`;
   const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value};
+  const selector=$('switchModal'),entry=$('entrySwitch');
+  function refreshChoices(){
+    const pick=$('newRunBtn');
+    text('newRunBtn',run.practice?'重练':'选关');
+    pick.title=run.practice?'重开自由练习':'选关与重开';
+    pick.setAttribute('aria-haspopup',run.practice?'false':'dialog');
+    const enabled=course.resumeIndex()!==null&&!run.started&&!run.practice&&!run.over&&!s.replay;
+    entry.classList.toggle('hidden',!enabled);
+    $('liveRankPill').classList.toggle('hidden',enabled);
+    $('quickResume').setAttribute('aria-pressed',String(!s.ranked));
+    $('quickRank').setAttribute('aria-pressed',String(s.ranked));
+    if(!selector.classList.contains('hidden'))populate();
+  }
+  function populate(){
+    const n=course.progress(),next=course.resumeIndex();
+    text('pocketCount','慢镜 ×'+(records.slowStock||0)+' / 3');
+    text('savedProgress','已通过 '+n+' / '+stages.length+' 关');
+    text('rankProgress','冲榜最高 '+(records.bestCleared||0)+' 关');
+    $('savedTrack').innerHTML=stages.map((v,i)=>'<i class="'+(i<n?'passed':i===next?'target':'')+'"></i>').join('');
+    text('switchDescription',!canStore()?'无法写入本机存档。关卡和慢镜仅在当前页面有效。':(run.started&&!run.over?'选择后结束本局。':'')+'新局 3 颗心，分数和连立归零，保留加旋和慢镜。');
+    $('resumeRunBtn').classList.toggle('hidden',next===null);
+    if(next!==null){
+      $('resumeRunBtn').firstElementChild.innerHTML=icon(stages[next].icon);
+      text('resumeTarget','第 '+number(next)+' 关 · '+stages[next].name+' · 不上榜');
+    }
+    $('confirmSwitch').firstElementChild.innerHTML=icon('crown');
+    $('replayHeading').classList.toggle('hidden',!n);
+    $('replayList').innerHTML=n?stages.slice(0,n).map((item,i)=>
+      '<button type="button" data-replay="'+i+'" aria-label="重玩第 '+(i+1)+' 关 '+item.name+'"><b>'+number(i)+'</b>'+item.name+'</button>'
+    ).join(''):'<p>通过第 1 关即可续关，也能随时重玩。</p>';
+  }
+  function choose(){
+    if(blocked())return;
+    clearInput();populate();
+    selector.classList.remove('hidden');
+    $('switchBody').scrollTop=0;
+    $('cancelSwitch').focus({preventScroll:true});
+  }
+  $('cancelSwitch').onclick=()=>{
+    selector.classList.add('hidden');
+    $('newRunBtn').focus({preventScroll:true});
+  };
+  $('quickResume').onclick=()=>{
+    const next=course.resumeIndex();
+    if(!blocked()&&!run.started&&s.ranked&&next!==null)start(next);
+  };
+  $('quickRank').onclick=()=>{if(!blocked()&&!run.started&&!s.ranked)start(null)};
+  $('resumeRunBtn').onclick=()=>start(course.resumeIndex());
+  $('confirmSwitch').onclick=()=>start(null);
+  $('replayList').onclick=e=>{
+    const target=e.target.closest('[data-replay]');
+    if(target&&Number(target.dataset.replay)<course.progress())start(Number(target.dataset.replay));
+  };
   let signature='',startedAt=0;
   function render(){
     const v=stage(),next=stages[s.cleared],r=s.result;
@@ -26,7 +79,7 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
     const time=timed?Math.ceil(s.remaining*10)/10:0;
     const announcing=!!(running&&s.intro&&bottle.state==='ready');
     const p=s.tally;
-    const key=[s.index,p.count,p.points,p.caps,p.capChain,s.cleared,s.practice,!!r?.clear,run.score,s.expired,run.over,announcing,records.bestCleared].join('/');
+    const key=[s.index,p.count,p.points,p.caps,p.capChain,s.cleared,s.practice,!!r?.clear,run.score,s.expired,run.over,announcing,course.progress()].join('/');
     if(signature!==key){
       signature=key;
       $('stageWrap').classList.toggle('ring-stage',!!v?.gate);
@@ -43,16 +96,16 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
       main.classList.toggle('complete',!!r?.clear||!next);
       $('routeIcon').innerHTML=icon(r?.clear||!next?'crown':v?.icon||display?.icon||'moon');
       text('routeName',s.practice?'自由练习'+(v?' · '+v.name:''):r?.clear?'第 '+number(s.index)+' 关通过':
-        !next?'全线通关 · 继续冲榜':v?number(s.index)+' / '+stages.length+'　'+v.name:'普通重力 · 冲分');
+        !next?(s.ranked?'全线通关 · 继续冲榜':'全线通关'):v?number(s.index)+' / '+stages.length+'　'+v.name:'普通重力 · 冲分');
       const amount=next?Math.max(0,next.at-run.score):0;
       const info=s.practice?'练习不上榜':r?.clear?r.score.grade+' 级 · 闯关 +'+money(r.bonus):
         !next?'查看战绩':running?course.scoreLine():'还差 '+money(amount)+' 分';
       text('routeCount',info);
       const action=s.practice?(v?course.objective():'自由翻瓶 · 练习不消耗道具'):
         r?.clear?'翻瓶 +'+money(r.points)+' · 保底 +'+money(r.base)+' · 表现 +'+money(r.performance):
-        !next?'全部 '+stages.length+' 关已完成，继续挑战总分':v?v.goal:'累计 '+money(next.at)+' 分开启第 '+number(s.cleared)+' 关 · '+next.name;
+        !next?(s.ranked?'全部 '+stages.length+' 关已完成，继续挑战总分':'本局不上榜，点「选关」可从头冲榜'):v?v.goal:'累计 '+money(next.at)+' 分开启第 '+number(s.cleared)+' 关 · '+next.name;
       const counts=running?course.requirements(v,true):[];
-      const detail=v?.opening&&running?'过关送慢镜 ×1':counts.join('  ');
+      const detail=v?.opening&&running&&!course.progress()?'首通送慢镜 ×1':counts.join('  ');
       text('routeAction',action);
       text('routeGoals',detail);
       main.classList.toggle('many-goals',counts.length===3);
@@ -104,31 +157,34 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
     const progress=v&&!s.practice&&v.need?['本关 '+money(s.tally.points)+' 分',...course.requirements(v,true)].join(' · '):'';
     const selected=v&&!r?.clear?`<div class="route-selected"><b>${v.name} · ${v.goal}</b><p class="rating-note">${course.goalLine(v)}</p>${progress?'<p>'+progress+'</p>':''}<p>${v.tip}</p>
       <strong>${course.reward(v)}</strong>${explain(v,s.index)}</div>`:'';
-    present('map',run.practice?'练习与闯关':'经典闯关 · 已过 '+s.cleared+' / '+stages.length+' 关',`
+    present('map',run.practice?'练习与闯关':s.ranked?'冲榜 · 本局通过 '+s.cleared+' 关':'闯关 · 已通过 '+course.progress()+' / '+stages.length+' 关',`
+      <button type="button" id="mapChoose">闯关进度 ${course.progress()} / ${stages.length} 关 <b>选关与重开 ›</b></button>
       ${summary}${selected}
+      <p class="rating-note">${s.practice?'练习不限次数，不消耗或补充慢镜。':s.ranked?'本局从头冲榜，成绩计入全球榜。':'本局从选定的关卡开始。全球榜只比较从第 1 关出发的冲榜局。'}</p>
       <p>每投立住都加总分。进关后完成指定动作的翻瓶分才计入本关目标。单投关要一次拿够分，累计关可以继续投。表现每得 1 分，多拿保底的 1%。</p>
       <p>连立关失手会清空本关分数和连立，已得总分保留。倒立可分开完成，连续倒立须连续命中。限时关首投出手计时，有效投可加时，超时重试本关。</p>
-      <p>第 1 关通关或单投翻瓶达 1 万分可得慢镜，每投最多 1 个，最多存 3 个。点慢镜预选近地减速，或等飞到空中再点立即减速。</p>
+      <p>首次通过第 1 关或单投翻瓶达 1 万分可得慢镜，每投最多 1 个，跨局最多存 3 个。点慢镜预选近地减速，或等飞到空中再点立即减速。</p>
       <div class="route-stages">${stages.map((item,i)=>{
-        const score=s.history[i];
+        const score=s.history[i-s.startIndex];
         return `<details class="${score?'done':i===s.cleared?'current':''}">
           <summary><i>${score?score.score.grade:number(i)}</i><span>${item.name}</span>
-          <b>${score?'+'+money(score.bonus):i===s.index?'挑战中':money(item.at)+' 分'}</b></summary>
+          <b>${score?'+'+money(score.bonus):i===s.index?'挑战中':s.ranked?money(item.at)+' 分':i<course.progress()?'已通过':'待解锁'}</b></summary>
           <p>${item.goal}</p><p class="rating-note">${course.goalLine(item)}</p><p>${item.tip}</p>
           <strong>${score?'保底 +'+money(item.bonus)+' · 表现 '+score.score.value+' 分 +'+money(score.performance):course.reward(item)}</strong>
           ${score?`<p>圈数 ${score.score.parts[0]} · 立姿 ${score.score.parts[1]} · 落点 ${score.score.parts[2]}${item.seconds?' · 余时 '+score.score.parts[3]:''}</p>`:explain(item,i)}
         </details>`;
       }).join('')}</div>`,'继续游戏');
+    $('mapChoose').onclick=()=>{close();choose()};
   }
   function finale(){
     sfx.playStickFanfare(10,true);sfx.haptic([50,40,80,50,110]);
     present('final','星海征服者',`<div class="route-seal">${icon('crown')}</div>
       <div class="route-kicker">${stages.length} / ${stages.length}　全部通关</div>
       <div class="final-grades">${s.history.map(r=>'<i class="grade-'+r.score.grade+'">'+r.score.grade+'</i>').join('')}</div>
-      <p>本局总分</p><div class="final-score">${money(run.score)}</div>
+      <p>本局通过 ${s.history.length} 关 · 本局总分</p><div class="final-score">${money(run.score)}</div>
       <div class="journey-sum"><div>翻瓶分<b>${money(run.score-s.bonus)}</b></div>
         <div>保底分<b>${money(s.bonus-s.performance)}</b></div><div>表现分<b>${money(s.performance)}</b></div></div>
-      <p>所有奖励已计入经典总分。保留当前生命和连立，继续冲击全球榜。</p>`,'继续冲榜');
+      <p>${s.ranked?'所有奖励已计入经典总分。保留当前生命和连立，继续冲击全球榜。':'全部关卡已解锁。可继续翻瓶，或点「选关」从头冲榜。'}</p>`,s.ranked?'继续冲榜':'继续游戏');
   }
   function close(){
     if(modal.classList.contains('hidden'))return;
@@ -149,12 +205,12 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
     $('resultStack').classList.remove('with-stage');
     signature='';
   }
-  function prizeBox(r){
+  function prizeBox(r,earned){
     if(!r?.clear)return;
     prize.innerHTML=`<i class="grade-${r.score.grade}">${r.score.grade}</i>
       <div><b>${r.v.name} · 通关　${r.score.value} / 100</b>
       <span>保底 +${money(r.base)}　表现 +${money(r.performance)}</span>
-      ${r.unlock?'<span class="award-spin">新解锁　加旋 +'+r.unlock+' 圈</span>':r.slow?'<span class="award-spin">慢镜 +1 · 点按使用</span>':''}</div>`;
+      ${r.unlock?'<span class="award-spin">新解锁　加旋 +'+r.unlock+' 圈</span>':r.slow&&earned?'<span class="award-spin">慢镜 +1 · 已入背包</span>':''}</div>`;
     prize.classList.remove('hidden');
     $('resultStack').classList.add('with-stage');
     sfx.haptic([25,38,45]);
@@ -170,5 +226,5 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
     drawCelebration(g,w,h,(now-startedAt)/1000,true);
   }
   main.onclick=details;button.onclick=close;
-  return {render,ready,clear,prizeBox,details,close,fireworks};
+  return {render,ready,clear,choose,refreshChoices,prizeBox,details,close,fireworks};
 }

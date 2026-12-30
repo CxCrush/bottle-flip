@@ -3,7 +3,7 @@ function createTrainingCore(){
   const SPEED=.18, SLOW_MS=2850, WINDOW=510;
   const slowThreshold=10000,slowCapacity=3;
   const slowTarget=()=>slowThreshold/10000+'万分';
-  const slowRule=()=>'通过第 1 关或单投翻瓶达 '+slowTarget()+' 可得 1 个，每投最多得 1 个，最多存 '+slowCapacity+' 个。空中点慢镜立即放慢，也可出手前预选落地慢镜，再点取消。生效时才扣，蓝条耗尽或刹车、触地时结束。使用当投不再补充，重开清空。';
+  const slowRule=()=>'首次通过第 1 关或单投翻瓶达 '+slowTarget()+' 可得 1 个，每投最多得 1 个，最多存 '+slowCapacity+' 个。空中点慢镜立即放慢，也可出手前预选落地慢镜，再点取消。生效时才扣，蓝条耗尽或刹车、触地时结束。使用当投不再补充。跨局保留，练习不消耗也不补充。';
   const skins=[
     {name:'清泉',goal:'初始瓶身',color:'#4cbcff',label:'AQUA'},
     {name:'青柠汽水',goal:'立住第一瓶',color:'#00bd94',label:'LIME'},
@@ -75,11 +75,20 @@ function createTrainingCore(){
   function progress(entry){
     return '同投特训　'+speeds.map((s,i)=>(entry?.mask&(1<<i)?'✓':'○')+s).join('　');
   }
-  function createClock(){
+  function createClock(records={},onSpend=()=>{}){
     const c={};
+    function restoreStock(){
+      const n=records.slowStock;
+      c.stock=c.practice||!Number.isInteger(n)?0:Math.max(0,Math.min(slowCapacity,n));
+      if(!c.practice){
+        records.slowStock=c.stock;
+        if(!c.stock)c.armed=false;
+      }
+    }
     function reset(practice=false){
-      Object.assign(c,{practice,armed:practice,stock:0,earned:false,
+      Object.assign(c,{practice,armed:practice,earned:false,
         rate:SPEED,left:0,used:false,active:false,flying:false});
+      restoreStock();
     }
     // Selecting the landing window reserves no charge. An early brake,
     // canceled selection or missed spring leaves the item in the pocket.
@@ -97,8 +106,13 @@ function createTrainingCore(){
     const fraction=()=>c.active?c.left/duration():0;
     function use(){
       if(!c.flying||c.used||(!c.practice&&!c.stock))return false;
-      if(!c.practice){c.stock--;c.armed=false}
       c.left=duration();c.active=true;c.used=true;
+      if(!c.practice){
+        c.armed=false;
+        records.slowStock=--c.stock;
+        // Persist on activation, even when the page closes before landing.
+        onSpend(records);
+      }
       return true;
     }
     function stop(){c.left=0;c.active=false}
@@ -127,7 +141,8 @@ function createTrainingCore(){
       c.armed=false;
       if(c.used||!success||c.stock>=slowCapacity||!Number.isFinite(points)||
         points<=0||(!slow&&points<slowThreshold))return false;
-      c.stock++;c.earned=true;
+      // The landing saves this along with the clear and the practice journal.
+      records.slowStock=++c.stock;c.earned=true;
       return true;
     }
     function canUse(canBrake,waiting){
@@ -149,7 +164,7 @@ function createTrainingCore(){
       return [name,'预选落地慢镜'];
     }
     reset();
-    return {state:c,reset,start,stop,use,toggle,advance,reward,canUse,label,fraction};
+    return {state:c,reset,restoreStock,start,stop,use,toggle,advance,reward,canUse,label,fraction};
   }
   return {slowThreshold,slowCapacity,slowTarget,slowRule,SPEED,SLOW_MS,WINDOW,skins,drill,progress,goal,count,unlocked,createStats,timing,correction,createClock};
 }

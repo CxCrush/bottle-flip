@@ -8,10 +8,11 @@ const {START_HEARTS,MAX_HEARTS,CLUTCH_SECONDS}=CLASSIC_RULES;
 
 function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
   const world={w:430,h:702,tableY:580,deskLeft:18,deskRight:412,launchX:104,horizScale:.56};
-  const bottle={},run={},clock=rules.createClock(),focus=clock.state;
+  const bottle={},run={};
   const data=Object.assign({classic:0,classicTurn:0,classicSingle:0,classicStreak:0,bestCleared:0,
     stats:rules.createStats(),skin:0,last:{},modes:{},drills:{}},saved);
   upgradeRoute(data);
+  const clock=rules.createClock(data,save),focus=clock.state;
   const state={gear:0,fill:35,extra:0,practice:false};
   const gear=()=>({v:vessels[state.gear],fill:state.fill/100});
   const course=createCampaign({world,bottle,run,records:data});
@@ -28,12 +29,12 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
     state.gear=core.clamp(index,0,3);state.fill=core.clamp(fill,10,80);
     physics.reset();
   }
-  function enter(practice=false){
+  function enter(practice=false,from=null){
     state.practice=practice;
     Object.assign(run,{started:false,over:false,hearts:START_HEARTS,streak:0,score:0,attempts:0,
       message:'',detail:'',high:false,coasterX:289,coasterHalfW:44,shot:null,ghost:null,hit:null});
     clock.reset(practice);
-    course.reset(practice,practice?last()?.course:null);
+    course.reset(practice,practice?last()?.course:null,from);
     if(practice&&last())restore(last());
     ready();
   }
@@ -113,7 +114,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
       aimCap:run.shot.course.cap};
     const charged=clock.reward(r);
     rules.count(stats,outcome);
-    const label=state.practice?'practice':'classic';
+    const label=state.practice?'practice':course.s.ranked?'classic':'journey';
     if(!data.modes[label])data.modes[label]=rules.createStats();
     rules.count(data.modes[label],outcome);
     const newSkins=rules.unlocked(stats).flatMap((v,i)=>v&&!prior[i]?[rules.skins[i].name]:[]);
@@ -137,7 +138,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
       const badge=heart?heart.title+' +'+heart.gain:cap?'瓶盖倒立':clutch?'极限绝杀':'立住了';
       if(heart)run.hearts+=heart.gain;
       run.message=badge+' · '+turns+' 圈 +'+points;
-      if(!state.practice){
+      if(course.s.ranked){
         run.high=run.score>data.classic;
         data.classic=Math.max(run.score,data.classic);
         data.classicTurn=Math.max(turns,data.classicTurn);
@@ -160,7 +161,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
     const ms=clock.advance(dt,course.timeToLand(),bottle.state==='air'&&!bottle.braked);
     physics.step(ms/1000);
   }
-  enter();
+  enter(false,course.resumeIndex());
   return {progress:()=>rules.progress(last()&&data.drills.classic),state,bottle,world,run,clock,focus,data,physics,gear,
     last,course,enter,configure,selectBoost,launch,preview,repeat,ready,clutchWindow,brake,pose,slow,canSlow,tick};
 }
