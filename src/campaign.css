@@ -5,7 +5,7 @@
   border-radius:13px; height:50px; padding:2px 12px 8px; cursor:pointer;
   font-size:14px; font-weight:750; font-variant-numeric:tabular-nums;
 }
-#routeBtn svg,#routeDialog svg {
+#routeBtn svg,#routeDialog svg,#stageToast svg {
   width:22px; height:22px; display:block; fill:none; stroke:currentColor; stroke-width:1.9;
   stroke-linecap:round; stroke-linejoin:round;
 }
@@ -23,7 +23,63 @@
 #routeTrack .here { background:color-mix(in srgb,var(--mode) 29%,var(--card)); }
 #routeTrack b { display:block; height:100%; background:var(--mode); transform-origin:left; border-radius:inherit; }
 .complete #routeTrack b { background:var(--fire); }
-#introGoal.mission { border-color:#fbc95899; color:#ffeba1; background:#211e36ed; }
+#introGoal.mission { border-color:#fbc95899; color:#ffeba1; background:#211e36ed; white-space:pre-line; line-height:1.5; }
+/* The stage announcement never takes focus or intercepts a swipe. */
+#stageToast {
+  position:absolute; inset:62px 0 auto; margin:auto; width:min(91%,366px); overflow:hidden;
+  pointer-events:none; user-select:none; text-align:center; border:1px solid #51cde399;
+  border-radius:16px; padding:11px 14px 10px; color:#e9f9ff;
+  font-size:13px; line-height:1.4; font-weight:650; font-variant-numeric:tabular-nums;
+  background:radial-gradient(ellipse at left top,#12446bf5,#0c1932f5 72%);
+  box-shadow:0 8px 18px #01091641,inset 0 1px #abfaff20;
+}
+.stage-heading { display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px; color:#7deeff; font-size:13px; }
+.stage-heading b { font-weight:800; }
+#stageToast svg { width:18px; height:18px; }
+#stageExtra { color:#93fbd6; font-size:11px; margin-left:auto; }
+#stageAction { display:block; font-size:15px; margin:7px 0 3px; text-wrap:balance; }
+#stageGoal { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 12px; color:#ffe29b; text-wrap:balance; }
+#stageCombo:empty { display:none; }
+#stageExtra:empty { display:none; }
+#stageLoot { display:flex; justify-content:center; flex-wrap:wrap; column-gap:12px; border-top:1px solid #bbe5ff29; font-size:12px; margin-top:7px; padding-top:7px; color:#cee5ff; }
+@media(prefers-reduced-motion:no-preference){
+  #stageToast { animation:challenge-toast-in .21s ease-out; transition:opacity .23s ease-out; }
+  #stageToast.fading { opacity:0; }
+  @keyframes challenge-toast-in { from { transform:translateY(-7px); opacity:0 } }
+}
+@media(max-width:900px){
+  #stageToast { top:49px; padding:9px 11px; font-size:12px; }
+  #stageAction { font-size:14px; }
+}
+.short-stage #stageToast { top:45px; padding:8px 10px; font-size:11px; border-radius:13px; }
+.short-stage #stageAction { font-size:13px; margin:4px 0 2px; }
+.short-stage #stageLoot { font-size:11px; padding-top:4px; margin-top:4px; }
+.short-stage .stage-heading { font-size:12px; }
+.wide-stage #stageToast { inset:38px auto auto 10px; width:min(40%,317px); padding:6px 9px; }
+.wide-stage #stageToast,.wide-stage #stageLoot,.wide-stage #stageExtra { font-size:10px; }
+.wide-stage #stageAction,.wide-stage .stage-heading { font-size:11px; }
+.wide-stage #stageToast svg { width:14px; height:14px; }
+/* The ring moves up on short phones and on desktop. Use the empty sky beside it. */
+.ring-stage.high-ring:not(.wide-stage) :is(#stageToast:not(.aiming),#introGoal.mission) {
+  inset-inline:var(--ring-right) 2%; width:auto; max-width:366px; margin-inline:auto; transform:none;
+}
+.ring-stage.high-ring:not(.wide-stage) #introGoal.mission { width:fit-content; max-width:calc(98% - var(--ring-right)); }
+.ring-stage.high-ring.short-stage :is(#stageToast,#introGoal.mission) { padding-inline:6px; }
+.ring-stage.high-ring.short-stage .stage-heading { justify-content:center; font-size:11px; }
+.ring-stage.high-ring.short-stage #stageExtra { margin-inline:auto; }
+.ring-stage.high-ring.short-stage #stageAction { font-size:12px; }
+.ring-stage.high-ring.short-stage #introGoal.mission { font-size:10px; }
+/* A swipe through the celebration still tells the player the new goal.
+   Dock this one-line reminder under the table, away from the trajectory. */
+#stageToast.aiming { animation:none; padding:3px 8px; font-size:11px; width:fit-content; max-width:98%; }
+#stageToast.aiming :is(.stage-heading,#stageAction,#stageLoot) { display:none; }
+#stageWrap:not(.wide-stage) #stageToast.aiming { inset: auto 0 calc(4% + 21px); }
+.short-stage #stageToast.aiming { padding-block:2px; font-size:10px; }
+.wide-stage #stageToast.aiming { max-width:32%; }
+@media(max-width:360px){
+  #routeName { letter-spacing:-.02em; }
+  #routeCount { letter-spacing:-.02em; }
+}
 #routeDialog { background:#02091ab5; color:#f2f8ff; --hue:#78e7ff; --glint:#ffc55d; overflow:hidden; }
 #routeFx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 #routeDialog:not([data-kind=final]) #routeFx { display:none; }
@@ -42,7 +98,6 @@
 #routeBody p { margin:7px 0; font-size:13px; color:#b9cce4; line-height:1.55; text-wrap:pretty; }
 #routeBody strong { color:#ffdc8f; }
 #routeBody .rating-note { color:#75e9f9; font-weight:750; font-size:12px; }
-#routeBody .route-reminder { color:#fff0bc; font-size:12px; }
 .route-seal {
   position:relative; display:grid; place-items:center; width:70px; height:70px; margin:4px auto 12px;
   border:1px solid var(--hue); border-radius:50%; color:var(--hue);
@@ -56,15 +111,14 @@
 .route-seal::after { left:125%; transform:skewX(-30deg); }
 #routeDialog .route-seal svg { width:39px; height:39px; stroke-width:1.8; }
 .route-kicker { color:var(--hue); font-weight:800; font-size:12px; letter-spacing:.04em; }
-.route-bounty,.journey-sum {
+.journey-sum {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:12px auto;
   font-size:12px; background:#060f22aa; border:1px solid #709fc541; padding:12px 0;
   border-radius:14px; color:#afc3e0; text-align:center;
 }
-.route-bounty div+div,.journey-sum div+div { border-left:1px solid #446187; }
-.route-bounty strong,.journey-sum b { display:block; font-size:18px; letter-spacing:-.02em; margin-top:5px; font-weight:900; }
-.route-bounty b { grid-column:1/-1; margin-top:6px; color:#ff949b; }
-.route-bounty .award-spin,#routePrize .award-spin { color:#75ffe0; font-weight:800; }
+.journey-sum div+div { border-left:1px solid #446187; }
+.journey-sum b { display:block; font-size:18px; letter-spacing:-.02em; margin-top:5px; font-weight:900; }
+#routePrize .award-spin { color:#75ffe0; font-weight:800; }
 #routePrize .award-spin { margin-top:4px; border-radius:8px; background:#0a5156; padding:2px 6px; }
 .journey-sum { grid-template-columns:repeat(3,minmax(0,1fr)); margin:3px auto 10px; }
 .journey-sum b { font-size:14px; color:#fff; }
@@ -151,8 +205,6 @@
   #routeDialog .modal-box { padding:12px; gap:6px; }
   #routeBody p { font-size:12px; margin-block:5px; }
   #routeTitle { font-size:19px; }
-  .route-bounty { padding:8px 0; margin-block:9px; }
-  .route-bounty strong { font-size:16px; }
   .route-seal { width:53px; height:53px; margin:4px auto 9px; }
   #routeDialog .route-seal svg { width:32px; height:32px; }
 }
@@ -164,9 +216,6 @@
   #routeBtn { height:29px; }
   #routeDialog .modal-box { max-width:520px; }
   .route-seal { display:none; }
-  .route-bounty { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; padding:6px; }
-  .route-bounty div { padding-inline:10px; }
-  .route-bounty strong { display:inline; margin-left:12px; font-size:14px; }
   #routeBody h3 { margin-top:5px; }
   #routeContinue { min-height:35px; }
   .final-grades { display:flex; max-width:360px; }

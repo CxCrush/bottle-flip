@@ -100,9 +100,17 @@ test('classic migration keeps legacy ranks, saves maximum clear count separately
   const record=await post({score:5000000,streak:10});
   assert.equal(record.me.bestCleared,1);
   const ratings=[72,97,85,100,91,70,100,84,81,79,83,77];
-  const total=campaign.CLASSIC_STAGES.reduce((sum,v,i)=>sum+v.bonus+Math.round(v.bonus*ratings[i]/100),1876750);
-  const full={bottlePoints:1876750,total,ratings};
+  const goals=campaign.CLASSIC_STAGES.map(v=>({points:v.target,count:v.need||1,
+    caps:v.capChain||v.caps||0,capChain:v.capChain||0}));
+  const bottlePoints=goals.reduce((sum,p)=>sum+p.points,40000);
+  const total=campaign.CLASSIC_STAGES.reduce((sum,v,i)=>sum+v.bonus+Math.round(v.bonus*ratings[i]/100),bottlePoints);
+  const full={bottlePoints,total,ratings,goals};
+  const incorrect=(stage,patch)=>({...full,goals:goals.with(stage-1,{...goals[stage-1],...patch})});
   for(const invalid of [
+    incorrect(1,{count:2}),incorrect(4,{points:17999}),incorrect(6,{caps:0}),incorrect(8,{count:2}),
+    incorrect(9,{caps:1}),incorrect(10,{caps:4}),incorrect(11,{capChain:1}),incorrect(12,{capChain:2}),
+    incorrect(12,{count:4}),incorrect(12,{caps:2}),incorrect(12,{points:999999}),
+    incorrect(1,{points:41500}),{...full,goals:goals.slice(1)},{...full,goals:null},
     {...full,total:total+50},{...full,bottlePoints:0},{...full,ratings:[102,4]},
     {...full,ratings:ratings.concat(70)}, {bottlePoints:1200,total:7200,ratings:[100,100]}
   ]){
@@ -118,5 +126,5 @@ test('classic migration keeps legacy ranks, saves maximum clear count separately
   assert.equal(stale.me.bestCleared,12);assert.equal(stale.totalBoard[0].score,5000000);
   assert.deepEqual(stale.singleBoard,record.singleBoard);
   assert.equal(stale.streakBoard[0].streak,10);
-  assert.doesNotMatch(JSON.stringify(stale),/ratings|bottlePoints/);
+  assert.doesNotMatch(JSON.stringify(stale),/ratings|bottlePoints|capChain/);
 });

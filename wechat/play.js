@@ -91,7 +91,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
     const late=clutchWindow();
     const timing=physics.brake();if(!timing)return;
     bottle.lateLock=late&&timing.timing==='upright';
-    run.hit=rules.timing(current.angle,course.capNeeded(),current.hot);
+    run.hit=rules.timing(current.angle,course.aimCap(current.hot),current.hot);
     run.shot.brake={raw:current.angle,bounce:!!bottle.bounced};
     clock.stop();buzz(current.hot?'medium':'light');
   }

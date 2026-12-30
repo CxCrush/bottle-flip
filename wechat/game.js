@@ -139,7 +139,7 @@ function renderArena(values){
   }
 }
 function timing(){
-  const cap=course.capNeeded()||run.hit?.cap;
+  const cap=run.hit?.cap??course.aimCap();
   const color=cap?gold:mint;
   const {angle,hot,braked}=game.pose();
   const hotNow=cap?hot==='cap':hot==='upright';
@@ -165,7 +165,8 @@ function topBar(){
   text(format(run.score)+' 分',W*.32,y,16,theme,'left',W*.34);
   const name=state.practice?'自由练习':!next?'全部通关':course.number(s.cleared)+' / '+stages.length+'　'+next.name;
   const status=state.practice?'不计榜':!next?'继续冲榜':s.result?.clear?'奖励已到账':
-    !v?'还差 '+format(Math.max(0,next.at-run.score))+' 分':v.seconds?s.progress+'/'+v.need+' · '+(s.remaining>0?(Math.ceil(s.remaining*10)/10).toFixed(1)+' 秒':'压哨'):'挑战中';
+    !v?'还差 '+format(Math.max(0,next.at-run.score))+' 分':course.scoreLine()+
+      (v.seconds?' · '+(s.remaining>0?(Math.ceil(s.remaining*10)/10).toFixed(1)+' 秒':'压哨'):'');
   button(name+'　　 '+status+'　›',7,header,W-14,compact?32:38,()=>{panel='map'},!next||s.result?.clear?'gold':'on',W<360?11:13);
 }
 function status(values){
@@ -176,21 +177,44 @@ function status(values){
     state.practice?theme:'#ff8593','center',Math.min(148,W-156));
   button('玩法',W-133,top+9,55,31,()=>{panel='help'},'',12);
   button('重开',W-72,top+9,57,31,()=>switchTo(state.practice),'',12);
-  if(waiting&&!values){
-    const tip=v?course.objective():state.practice?game.progress():goal?'好友目标 '+format(goal)+' 分':'目标 · '+rules.goal(data.stats);
-    box(18,top+49,W-36,26,'#0d1c39d9',line);
-    text(tip,W*.5,top+62,12,v?gold:theme,'center',W-45);
+  if(waiting&&s.intro&&values){
+    box(15,bottom-65,W-30,22,'#081831eb',line);
+    text(course.goalLine(v),W/2,bottom-54,11,gold,'center',W-44);
+  }else if(waiting&&!values){
+    const ringTop=v?.gate?view.oy+(world.tableY-v.gate-v.gap-12)*view.scale:Infinity;
+    const side=ringTop<(s.intro?145:99);
+    const x=side?rect.x+view.ox+(course.gateX()+42)*view.scale:15;
+    const rows=[];
+    if(s.intro){
+      const extra=v.boost?course.spinReward(v):course.hearts(v).slice(3);
+      const name='第 '+course.number(s.index)+' 关 · '+v.name;
+      rows.push([name+(!side&&extra?'　'+extra:''),mint,13]);
+      if(side&&extra)rows.push([extra,mint,11]);
+      rows.push([v.goal,pale,14]);
+      if(side){
+        rows.push([course.scoreGoal(v),gold]);
+        if(v.need)rows.push([course.requirements(v).join(' · '),gold]);
+        rows.push(['过关保底 +'+format(v.bonus),pale],['表现最高 +'+format(v.bonus),pale]);
+      }else rows.push([course.goalLine(v),gold],['过关保底 +'+format(v.bonus)+'　表现最高 +'+format(v.bonus),pale]);
+    }else{
+      const tip=v?course.objective():state.practice?game.progress():goal?'好友目标 '+format(goal)+' 分':'目标 · '+rules.goal(data.stats);
+      rows.push([tip,v?gold:theme]);
+      if(v?.need&&!state.practice)rows.push([course.requirements(v,true).join(' · '),pale]);
+    }
+    const w=W-15-x,dy=side?18:21,y=top+47;
+    box(x,y,w,dy*rows.length+10,'#081831eb',s.intro?theme:line);
+    rows.forEach(([label,tone,size],i)=>text(label,x+w/2,y+5+dy*(i+.5),size||12,tone,'center',w-10));
   }
   if(air){timing();return}
   let tip=run.detail||'向上划出手，白点进绿区时轻点';
-  if(v)tip=course.status();
+  if(v)tip=waiting&&!state.practice?course.guide():course.status();
   if(values){
     const note=v?course.preview(game.preview(values),physics.getMassProps().comH).tip:'松手出瓶';
     tip='力度 '+values[0]+'%  ·  '+(values[1]?(values[1]<0?'左偏 ':'右偏 ')+Math.abs(values[1])+'%':'直上')+'  ·  '+note;
   }
   if(bottle.state==='sliding')tip='轻点止滑，停在金垫上';
   if(bottle.state==='settling')tip='等待落稳…';
-  if(!state.practice&&waiting&&focus.armed&&!values)tip='这一投落地前自动放慢';
+  if(!state.practice&&waiting&&focus.armed&&!values&&!s.expired)tip='这一投落地前自动放慢';
   if(state.practice&&waiting&&game.last()&&!values)tip='点「同投」复现上一投的轨迹';
   box(15,bottom-40,W-30,29,'#071731db');
   text(tip,W/2,bottom-25,12,pale,'center',W-42);
@@ -241,7 +265,7 @@ function dialog(){
   buttons=[];
   g.fillStyle='#020c20bd';g.fillRect(0,0,W,H);
   const w=Math.min(W-30,380),x=(W-w)/2;
-  const h=kind==='map'?443:kind==='intro'?397:kind==='growth'?435:kind==='help'?401:
+  const h=kind==='map'?452:kind==='growth'?435:kind==='help'?401:
     kind==='spin'?275:kind==='confirm'?200:kind==='pause'?183:338;
   if(kind==='final'){
     if(!finalStart)finalStart=now;
@@ -255,31 +279,20 @@ function dialog(){
   const resume=()=>{panel='';pending=null};
   const back=(str='继续游戏')=>items([[str,resume,'solid']],h-56);
   const accept=()=>{course.accept();resume();finalStart=0};
-  if(kind==='intro'){
-    const v=course.stage();
-    const [a,b,c,d]=course.weights(v);
-    title(course.number(s.index)+' / '+stages.length+'　'+v.name);
-    info(format(v.at)+' 分解锁',soft);
-    const wrap=(msg,row,color)=>{
-      const width=Math.floor((w-35)/13);
-      for(let i=0;i<msg.length;i+=width)info(msg.slice(i,i+width),color,row+i/width*.85);
-    };
-    wrap(v.goal,1.15,pale);wrap(v.tip,3.2,soft);
-    info('保底 +'+format(v.bonus)+'　表现最高 +'+format(v.bonus)+course.hearts(v),gold,6.35);
-    info('圈数 '+a+'　立姿 '+b+'　落点 '+c+(d?'　余时 '+d:''),theme,7.4);
-    info('每投立住照常得分，过关加保底和表现分。',pale,8.5);
-    if(v.boost)info(course.spinReward(v),mint,5.35);
-    if(v.seconds)info('出手计时，达标加 1 秒，超时可重试。',mint,9.4);
-    items([['开始挑战',accept,'solid']],h-56);
-  }else if(kind==='map'){
+  if(kind==='map'){
     title('经典闯关　'+s.cleared+' / '+stages.length);
     info('翻瓶 '+format(run.score-s.bonus)+'　保底 '+format(s.bonus-s.performance)+'　表现 '+format(s.performance),mint);
+    const current=course.stage();
+    if(current&&!s.result?.clear&&!state.practice){
+      info(current.goal+' · '+course.goalLine(current),gold,.88);
+      info(course.reward(current),theme,1.7);
+    }else info('翻瓶分照常计入总分，达成全部条件再领过关奖励。',pale,1.2);
     stages.forEach((v,i)=>{
       const r=s.history[i];
       const status=r?r.score.grade+' 级 '+r.score.value+' 分　+'+format(r.bonus):i===s.index?'挑战中':format(v.at)+' 分解锁';
       const tone=r?gold:i===s.index?theme:soft;
-      text(course.number(i)+'  '+v.name,x+24,y+98+i*23,13,tone,'left',w*.4);
-      text(status,x+w-24,y+98+i*23,12,tone,'right',w*.48);
+      text(course.number(i)+'  '+v.name,x+24,y+136+i*21,13,tone,'left',w*.4);
+      text(status,x+w-24,y+136+i*21,12,tone,'right',w*.48);
     });
     back();
   }else if(kind==='final'){

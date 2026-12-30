@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createPlay,MAX_HEARTS}=require('../wechat/play.js');
+const {clearedStages}=require('../src/campaign.js');
 const {mkdtempSync,readFileSync,readdirSync,rmSync}=require('node:fs');
 const {join}=require('node:path');
 const {tmpdir}=require('node:os');
@@ -46,7 +47,7 @@ test('a high score earns slow motion once and bonus throws can still heal',()=>{
   assert.equal(g.focus.used,false);
   assert.equal(g.focus.armed,true);
   assert.match(g.run.detail,/下投自动慢镜/);
-  waitFor(g,'ready');assert.equal(g.course.s.notice,'intro');g.course.accept();
+  waitFor(g,'ready');assert.equal(g.course.s.notice,'');assert.ok(g.course.s.intro);
   g.slow();g.launch([100,0]);g.slow();
   assert.equal(g.focus.active,false);
   stand(g,22);
@@ -80,7 +81,7 @@ test('a missed reward throw costs one heart and the next landing can earn it bac
     const g=createPlay({saved:{bestCleared:9}});
     g.state.extra=16;
     g.launch([100,0]);stand(g,21.5);assert.equal(g.run.hearts,6);
-    waitFor(g,'ready');g.course.accept();
+    waitFor(g,'ready');
     g.launch([100,100]);stand(g,3);assert.equal(g.run.hearts,5);
     assert.equal(g.focus.armed,false);
     g.run.coasterX=pad;
@@ -92,16 +93,15 @@ test('a missed reward throw costs one heart and the next landing can earn it bac
   }
 });
 
-test('the challenge notice blocks launch without spending the previous slow reward',()=>{
+test('a swipe during the previous reward launches into the stage and uses slow motion exactly once',()=>{
   const g=createPlay({saved:{bestCleared:9}});
   g.state.extra=16;g.launch([100,0]);stand(g,22);
   assert.ok(g.focus.armed);
-  assert.equal(g.launch([70,0]),false);
-  assert.equal(g.course.s.notice,'intro');
-  assert.equal(g.run.attempts,1);
-  g.course.accept();
-  assert.ok(g.launch([70,0]));assert.equal(g.focus.bonus,true);
-  stand(g,2);
+  assert.ok(g.launch([70,0]));
+  assert.equal(g.course.s.notice,'');assert.equal(g.course.s.intro,0);
+  assert.equal(g.course.s.index,0);assert.equal(g.run.attempts,2);
+  assert.equal(g.focus.bonus,true);
+  stand(g,4);
   assert.equal(g.focus.armed,false);
   assert.equal(g.course.s.cleared,1);
 });
@@ -125,7 +125,7 @@ test('ranked bottle points survive a missed objective and practice cannot change
   g.launch([85,10]);stand(g,4);waitFor(g,'ready');
   const first=g.run.score;
   assert.equal(g.course.s.index,0);
-  g.course.accept();g.launch([85,10]);stand(g,1);
+  g.launch([85,10]);stand(g,1);
   assert.equal(g.course.s.cleared,0);
   assert.equal(g.course.s.bonus,0);
   assert.ok(g.run.score>first);
@@ -133,7 +133,7 @@ test('ranked bottle points survive a missed objective and practice cannot change
   assert.equal(g.run.hearts,3);
   assert.equal(g.run.streak,2);
   const best=g.data.classic;
-  g.enter(true);assert.ok(g.repeat());stand(g,3);
+  g.enter(true);assert.ok(g.repeat());stand(g,4);
   assert.equal(g.course.s.result.hit,true);
   assert.equal(g.course.s.result.clear,false);
   assert.equal(g.course.s.bonus,0);
@@ -143,37 +143,56 @@ test('ranked bottle points survive a missed objective and practice cannot change
 
 test('completing a stage with a small throw cannot turn its bonus into a high throw, slow motion or healing',()=>{
   const g=createPlay();
-  g.run.score=50000;g.course.s.cleared=4;
-  g.ready();g.course.accept();
-  g.launch([65,40]);stand(g,2);
+  g.run.score=12000;g.course.s.cleared=2;
+  g.ready();g.selectBoost(4);
+  g.launch([85,10]);stand(g,5);
+  const first=g.course.s.result.points;
+  assert.equal(g.focus.armed,false);
+  waitFor(g,'ready');g.run.coasterX=289;
+  g.launch([85,10]);stand(g,4);
   const r=g.course.s.result;
   assert.equal(r.clear,true);
-  assert.equal(g.data.classic,50000+r.points+r.bonus);
-  assert.equal(g.data.classicSingle,r.points);
-  assert.ok(r.bonus>10000&&r.points<10000);
+  assert.equal(g.data.classic,12000+first+r.points+r.bonus);
+  assert.equal(g.data.classicSingle,first);
+  assert.ok(r.bonus+r.points>10000&&r.points<first&&first<10000);
   assert.equal(g.run.hearts,3);
   assert.equal(g.focus.armed,false);
-  assert.equal(g.data.bestCleared,5);
+  assert.equal(g.data.bestCleared,3);
 });
 
-test('turns, locks, timed consecutive throws and ice stops can beat all twelve stages in one real run',()=>{
+test('real swipes, double brakes, ice stops and cap streaks beat the twelve stages in one uninterrupted run',()=>{
   const g=createPlay(),s=g.course.s,unlocks=[];
   assert.equal(g.course.unlocked(),0);assert.equal(g.selectBoost(4),false);
+  // Power, aim, turns, boost and (for a spring) turns before bouncing.
+  // Take each shot as soon as the bottle returns so the moving pads line up.
   const plans=[
-    [100,0,5.5,0],[85,10,4.5,0],[85,20,8.5,4],[85,10,8.5,4],[85,10,8.5,4],
-    [65,20,9.5,8],[65,40,9.5,8],[50,-40,1,0],[75,9,13.5,12],[85,30,4,0],[85,30,4,0],
-    [65,-30,3,0],[75,-15,2,0],[54,-2,4.5,4],[60,45,3,4],[66,72,3,4],[61,24,3.5,4]
+    [100,0,5.5,0],
+    [85,10,4.5,0],
+    [85,20,8.5,4],
+    [85,10,6,4],[85,10,6,4],
+    [65,20,7,8],
+    [65,40,7,8],[65,40,7,8],
+    [50,-40,1.5,8,6],[50,-40,1,8,6],
+    [74,-27,8,8],[75,-28,8,8],[76,4,8,8],
+    [85,30,6,4],[85,30,6.5,4],[85,30,6,4],
+    [52,18,6.5,4],[52,18,6,4],[52,18,6.5,4],
+    [75,-15,2.5,8,7],[75,-15,2,8,7],[75,-15,2.5,8,7],
+    [55,18,9.5,8],[55,-1,9.5,8],
+    [60,45,6,4],[60,80,6,4],[60,34,9.5,8],[60,37,9.5,8],[62,83,9.5,8]
   ];
   let total=0,topThrow=0,notices=0;
-  for(const [power,aim,turns,extra] of plans){
+  for(const [power,aim,turns,extra,first] of plans){
     const v=g.course.stage();
-    if(s.notice){
-      assert.equal(s.notice,'intro');assert.equal(s.index,notices++);g.course.accept();
+    assert.equal(s.notice,'');
+    if(s.intro){
+      assert.equal(s.index,notices++);assert.equal(s.started,false);
+      assert.equal(s.tally.points,0);assert.equal(s.tally.count,0);
     }
     assert.ok(g.selectBoost(extra));
     assert.ok(g.launch([power,aim]));
+    assert.equal(s.intro,0);
     if(v?.spring){
-      until(g,()=>g.pose()?.angle>=.955);g.brake();
+      until(g,()=>g.pose()?.angle>=first-.045);g.brake();
       until(g,()=>g.bottle.bounced);
       assert.equal(g.pose().braked,false);
     }
@@ -203,7 +222,12 @@ test('turns, locks, timed consecutive throws and ice stops can beat all twelve s
   assert.equal(g.data.bestCleared,12);assert.equal(g.run.hearts,6);
   assert.equal(g.data.classicStreak,plans.length);
   assert.equal(s.history.length,12);
-  assert.equal(g.course.report().bottlePoints,total-s.bonus);
+  const report=g.course.report();
+  assert.equal(report.bottlePoints,total-s.bonus);
+  assert.equal(clearedStages(report,total),12);
+  assert.equal(report.goals[11].capChain,3);
+  assert.equal(report.goals[11].count,5);
+  assert.ok(report.goals[11].points>=1000000);
   assert.equal(g.launch([85,10]),false);
   g.course.accept();g.launch([85,10]);stand(g,4);waitFor(g,'ready');
   assert.ok(g.run.score>total);
@@ -243,7 +267,24 @@ test('standalone mini-game build boots without a browser and registers native to
   touch('onTouchStart',520);touch('onTouchMove',370);raf(16);
   assert.ok(labels.some(s=>s.includes('力度')));
   touch('onTouchEnd',370);raf(40);
-  events.onHide();raf(90);events.onShow({});raf(120);
+  let time=40;
+  const tickUntil=check=>{
+    for(let i=0;i<320;i++){
+      labels.length=0;time+=16;raf(time);
+      if(check())return;
+    }
+    assert.fail('mini-game stayed on '+labels.join(' / '));
+  };
+  tickUntil(()=>labels.includes('4 圈')&&labels.includes('现在点！'));
+  touch('onTouchStart',480);touch('onTouchEnd',480);
+  tickUntil(()=>labels.some(s=>s.includes('第 01 关')));
+  assert.ok(labels.includes('单投 1,500 分'));
+  assert.ok(labels.some(s=>s.includes('过关保底')));
+  assert.ok(!labels.includes('开始挑战'));
+  touch('onTouchStart',500);touch('onTouchMove',355);touch('onTouchEnd',355);
+  tickUntil(()=>labels.includes('绿区正立'));
+  assert.ok(!labels.some(s=>s.includes('过关保底')));
+  events.onHide();raf(time+20);events.onShow({});raf(time+40);
   assert.ok(labels.includes('已暂停'));
   assert.match(events.onShareAppMessage().query,/^mode=classic&target=/);
 });

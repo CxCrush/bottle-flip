@@ -12,38 +12,60 @@ function arena({index=0,score=stages[index].at,record=0}={}){
     resolveAttempt(){bottle.state='finished'}});
   c.s.cleared=index;c.ready();
   const standing={stuck:true,turns:4,perfect:true,onPad:true,points:3000};
-  const attempt=(options={},duration=0,offset=0)=>{
+  const attempt=(options={},duration=0,offset=0,gateHit=false)=>{
     if(c.s.result)c.ready();
     assert.equal(c.launch(),true);
     bottle.state='air';c.step(duration);bottle.x=run.coasterX+offset;
+    if(gateHit)c.s.gateHit=true;
     bottle.state='celebrating';
     return c.resolve({...standing,...options});
   };
   return {c,s:c.s,f,world,bottle,run,records,attempt,standing};
 }
 
-test('score thresholds only unlock attempts and multiple thresholds cannot skip an intro',()=>{
-  const {run,c,s,attempt,standing,f}=arena({score:999});
+test('the toast is visual only, appears once per stage and never spends the first swipe',()=>{
+  const {run,c,s,attempt,standing,f,bottle}=arena({score:999});
   assert.equal(c.stage(),null);assert.equal(c.nextBoost(),4);
   assert.equal(attempt({points:1200000}),null);
   assert.equal(run.score,1200999);
-  c.ready();assert.equal(s.notice,'intro');assert.equal(s.index,0);assert.equal(s.cleared,0);
-  assert.equal(c.unlocked(),0);assert.equal(f.launch(f.vector(60,0)),false);
-  c.step(1000);assert.equal(s.phase,0);
-  c.accept();
+  bottle.state='ready';c.ready();assert.equal(s.notice,'');assert.ok(s.intro);
+  assert.equal(s.index,0);assert.equal(s.cleared,0);assert.equal(c.unlocked(),0);
+  c.step(1);assert.equal(s.phase,1);assert.ok(s.intro);
   const first=attempt();
-  assert.equal(first.unlock,4);assert.equal(c.unlocked(),4);assert.equal(c.canBoost(8),false);
+  assert.equal(s.intro,0);assert.equal(first.unlock,4);
+  assert.equal(c.unlocked(),4);assert.equal(c.canBoost(8),false);
   assert.equal(c.resolve(standing),null);
   assert.equal(run.score,1200999+3000+first.bonus);
   assert.equal(c.launch(),false);
-  c.ready();assert.equal(s.notice,'intro');assert.equal(s.index,1);assert.equal(s.cleared,1);
-  assert.equal(c.launch(),false);assert.equal(c.report().ratings.length,1);
+  f.reset();c.ready();assert.equal(s.notice,'');assert.ok(s.intro);
+  assert.equal(s.index,1);assert.equal(s.cleared,1);
+  c.step(6);c.ready();assert.equal(s.intro,0);
+  assert.equal(f.launch(f.vector(60,0)),true);assert.equal(c.report().ratings.length,1);
+});
+
+test('a single-shot threshold cannot be assembled from other throws, awards or the entry score',()=>{
+  for(const index of [0,1,3]){
+    const {c,s,run,bottle,attempt}=arena({index,score:9999999});
+    const v=stages[index];
+    bottle.stopped=true;
+    for(let i=0;i<2;i++){
+      const miss=attempt({points:v.target-1});
+      assert.equal(miss.hit,false);assert.match(miss.hint,/差 1 分/);
+      assert.equal(s.tally.points,0);assert.equal(s.cleared,index);
+      assert.equal(c.fraction(),0);assert.equal(s.intro,0);
+    }
+    assert.equal(run.score,9999999+2*(v.target-1));
+    const exact=attempt({points:v.target});
+    assert.ok(exact.clear);assert.equal(c.fraction(),1);
+    assert.equal(s.history[0].tally.points,v.target);
+    c.ready();assert.equal(s.tally.points,0);
+    assert.equal(s.history[0].tally.points,v.target);
+  }
 });
 
 test('a 2-turn clear and a centered 4-turn clear share a floor, with different performance payouts',()=>{
   for(const [turns,offset,value,parts] of [[2,44,65,[15,30,20,0]],[4,0,100,[30,30,40,0]],[9,0,100,[30,30,40,0]]]){
     const {run,c,s,attempt}=arena();
-    c.accept();
     const r=attempt({turns},0,offset);
     assert.equal(r.base,1000);
     assert.deepEqual(r.score.parts,parts);
@@ -51,14 +73,14 @@ test('a 2-turn clear and a centered 4-turn clear share a floor, with different p
     assert.equal(r.performance,10*value);
     assert.equal(run.score,1000+r.points+r.base+r.performance);
     assert.equal(s.performance,r.performance);assert.equal(s.bonus,r.base+r.performance);
-    assert.deepEqual(c.report(),{total:run.score,bottlePoints:4000,ratings:[value]});
+    assert.deepEqual(c.report(),{total:run.score,bottlePoints:4000,ratings:[value],
+      goals:[{points:3000,count:1,caps:0,capChain:0}]});
     assert.equal(clearedStages(c.report(),run.score),1);
   }
 });
 
 test('a confirmed landing short of the objective still pays every bottle point with no progress',()=>{
   const {run,c,s,attempt}=arena();
-  c.accept();
   const miss=attempt({turns:1,points:240});
   assert.equal(miss.hit,false);assert.equal(miss.bonus,0);assert.equal(run.score,1240);
   assert.equal(s.cleared,0);assert.equal(c.report(),null);
@@ -72,31 +94,95 @@ test('a confirmed landing short of the objective still pays every bottle point w
 
 test('a timed stage starts on release, excludes celebrations, averages only hits and counts a buzzer beater',()=>{
   const {c,s,attempt,bottle,run}=arena({index:2});
-  c.step(25);assert.equal(s.remaining,10);c.accept();c.step(20);
+  assert.ok(s.intro);c.step(25);assert.equal(s.remaining,10);assert.equal(s.intro,0);c.step(20);
   assert.equal(s.remaining,10);assert.equal(s.started,false);
-  const a=attempt({turns:2},2,44);
-  assert.equal(a.added,true);assert.equal(s.progress,1);assert.equal(s.remaining,9);
+  const a=attempt({turns:2,points:6000},2,44);
+  assert.equal(a.added,1);assert.equal(s.tally.count,1);assert.equal(s.remaining,9);
   c.step(45);assert.equal(s.remaining,9);
   bottle.state='ready';c.ready();c.step(8.8);
-  const b=attempt({turns:4},2);
+  const b=attempt({turns:4,points:6000},2);
   assert.equal(b.clear,true);assert.equal(s.remaining,0);
   assert.deepEqual(b.score.parts,[18,24,24,0]);
-  assert.equal(b.base,4000);assert.equal(b.performance,2640);assert.equal(run.score,12000+6000+6640);
+  assert.equal(b.base,4000);assert.equal(b.performance,2640);assert.equal(run.score,12000+12000+6640);
 });
 
-test('timeouts clear only the current timed goal and a broken chain discards its prior rating',()=>{
+test('a timed goal can take more than its minimum count without unlimited time extensions',()=>{
+  const {c,s,attempt}=arena({index:2});
+  assert.equal(attempt({},2).added,1);
+  assert.equal(attempt({},2).clear,false);assert.equal(s.remaining,7);
+  assert.match(c.status(),/还差 6,000 分/);assert.equal(s.tally.count,2);
+  assert.equal(attempt({points:5999},2).clear,false);assert.equal(s.remaining,5);
+  assert.equal(attempt({points:1},2).clear,true);
+  assert.equal(s.tally.count,4);assert.equal(s.tally.points,12000);
+  assert.equal(s.extensions,1);assert.equal(s.remaining,3);
+});
+
+test('timeouts discard the current attempt and breaking a chain removes its rating but keeps bottle points',()=>{
   const {c,s,attempt,bottle,run}=arena({index:7});
-  c.accept();
-  attempt({turns:1},2);bottle.state='ready';c.ready();c.step(15);
-  assert.equal(s.progress,0);assert.equal(s.expired,true);assert.equal(s.remaining,12);
-  assert.equal(run.hearts,3);assert.equal(run.score,253000);assert.deepEqual(s.marks,[]);
-  attempt({turns:1},1);
+  const zero={count:0,points:0,caps:0,capChain:0};
+  attempt({turns:1,cap:true},2);bottle.state='ready';c.ready();c.step(15);
+  assert.deepEqual(s.tally,zero);assert.equal(s.expired,true);assert.equal(s.remaining,12);
+  assert.equal(run.hearts,3);assert.equal(run.score,253000);assert.deepEqual(s.marks,[0,0,0]);
+  assert.equal(s.cleared,7);assert.equal(s.extensions,0);
+  attempt({turns:1,cap:true},1);assert.equal(s.expired,false);
   const missed=attempt({onPad:false},2,80);
-  assert.equal(missed.hit,false);assert.equal(s.progress,0);assert.equal(run.score,259000);
-  assert.deepEqual(s.marks,[]);
-  attempt({turns:8},1);const r=attempt({turns:8},1);
+  assert.equal(missed.hit,false);assert.ok(missed.broke);
+  assert.deepEqual(s.tally,zero);assert.equal(run.score,259000);assert.deepEqual(s.marks,[0,0,0]);
+  assert.equal(s.extensions,1);assert.match(c.status(),/断连/);
+  for(let i=0;i<3;i++)assert.equal(attempt({turns:8,points:50000},1).clear,false);
+  assert.equal(s.extensions,2);assert.equal(s.tally.points,150000);
+  assert.equal(c.capNeeded(),true);assert.match(c.status(),/倒立 0\/1/);
+  const r=attempt({turns:8,cap:true,points:50000},1);
   assert.equal(r.clear,true);assert.equal(r.score.parts[0],24);assert.ok(r.score.parts[3]>0);
   assert.equal(r.hearts,1);
+});
+
+test('a high score cannot replace valid consecutive hits, even after a short throw',()=>{
+  const {s,attempt,run}=arena({index:4});
+  const ring=(options={})=>attempt({points:35000,...options},1,0,true);
+  assert.equal(ring().clear,false);
+  assert.equal(ring({stuck:false,short:true,points:0}).broke,true);
+  assert.equal(s.tally.count,0);assert.equal(run.score,85000);
+  assert.equal(ring().clear,false);
+  assert.equal(attempt({points:100000}).broke,true);
+  assert.equal(s.tally.points,0);assert.equal(run.score,220000);
+  assert.equal(ring({points:18000}).clear,false);
+  assert.equal(ring({points:16999}).clear,false);
+  assert.equal(ring({points:200}).clear,true);
+  assert.equal(s.tally.count,3);
+});
+
+test('a cap quota counts separate valid ice stops and excludes high-scoring off-target caps',()=>{
+  const {c,s,attempt,bottle,run}=arena({index:8});
+  const slide=(cap,onPad=true)=>attempt({points:100000,cap,onPad},1,0,true);
+  assert.equal(slide(true).hit,false);
+  bottle.stopped=true;
+  assert.equal(slide(true).clear,false);assert.equal(s.tally.caps,1);
+  assert.equal(slide(true,false).hit,false);assert.equal(s.tally.caps,1);
+  assert.equal(slide(false).clear,false);assert.equal(s.tally.capChain,0);
+  assert.equal(slide(false).clear,false);assert.equal(s.tally.points,300000);
+  assert.equal(c.capNeeded(),true);assert.equal(run.score,880000);
+  assert.equal(slide(true).clear,true);assert.equal(s.tally.caps,2);
+  assert.equal(s.tally.capChain,1);assert.equal(s.tally.points,400000);
+});
+
+test('gold cues start after a rebound and an optional cap target still allows a green lock',()=>{
+  const {c,bottle}=arena({index:5});
+  assert.ok(c.capNeeded());assert.equal(c.aimCap(),false);
+  bottle.bounced=true;
+  assert.ok(c.aimCap());assert.equal(c.aimCap('upright'),false);
+  assert.equal(arena({index:10}).c.aimCap('upright'),true);
+  assert.equal(arena({index:7}).c.aimCap('upright'),false);
+});
+
+test('only consecutive caps pass the moving low-gravity pad stage',()=>{
+  const {c,s,attempt}=arena({index:10});
+  const cap=()=>attempt({points:300000,turns:4.5,cap:true});
+  assert.ok(c.capNeeded());assert.equal(cap().clear,false);
+  const upright=attempt({points:300000,turns:5});
+  assert.ok(upright.broke);assert.match(upright.hint,/倒立/);
+  assert.equal(s.tally.capChain,0);assert.equal(s.tally.points,0);
+  assert.equal(cap().clear,false);assert.ok(cap().clear);
 });
 
 test('practice preserves the moving pad phase and cap target and cannot farm rewards or pass a locked boost',()=>{
@@ -120,8 +206,8 @@ test('practice preserves the moving pad phase and cap target and cannot farm rew
 test('the same good throw earns more performance points when there is more time left',()=>{
   function finish(wait){
     const {c,bottle,attempt}=arena({index:2});
-    c.accept();attempt({},2);c.ready();bottle.state='ready';c.step(wait);
-    return attempt({},2);
+    attempt({points:6000},2);c.ready();bottle.state='ready';c.step(wait);
+    return attempt({points:6000},2);
   }
   const fast=finish(0),slow=finish(5);
   assert.equal(fast.base,slow.base);assert.deepEqual(fast.score.parts.slice(0,3),slow.score.parts.slice(0,3));
@@ -129,26 +215,25 @@ test('the same good throw earns more performance points when there is more time 
   assert.equal(fast.performance-slow.performance,400);
 });
 
-test('final stage needs a cap on the last throw and a timeout cannot reset prior clears',()=>{
-  const {c,s,attempt}=arena({index:11});
-  c.accept();
-  const ring=(cap=false)=>{
-    s.gateHit=true;
-    return c.resolve({stuck:true,turns:cap?4.5:4,cap,onPad:true,points:6000,perfect:true});
-  };
-  const pass=cap=>{
-    if(s.result)c.ready();
-    assert.ok(c.launch());c.step(1);
-    return ring(cap);
-  };
+test('the finale needs five consecutive valid landings, a million points and three caps to finish',()=>{
+  const {c,s,attempt,run}=arena({index:11});
+  const pass=(cap=false,points=200000,dt=1)=>attempt({cap,turns:cap?4.5:4,points},dt,0,true);
   assert.equal(attempt({turns:4}).hit,false,'no ring crossing');
-  pass(false);pass(false);assert.ok(c.capNeeded());
-  const wrong=pass(false);assert.equal(wrong.clear,false);assert.match(wrong.hint,/倒立/);
-  assert.equal(s.progress,0);assert.equal(s.cleared,11);
-  pass(false);pass(false);
-  const end=pass(true);
+  pass();pass();assert.ok(c.capNeeded());pass(true);pass(true);
+  assert.equal(pass().clear,false);assert.match(c.status(),/连续倒立中断/);
+  assert.equal(s.tally.points,1000000);assert.equal(s.tally.count,5);
+  assert.equal(s.tally.caps,2);assert.equal(s.tally.capChain,0);assert.ok(c.capNeeded());
+  pass(true);assert.ok(attempt({turns:8}).broke);
+  assert.equal(s.tally.points,0);assert.equal(s.tally.caps,0);assert.equal(c.capNeeded(),false);
+  pass(true,300000,25);
+  assert.equal(s.expired,true);assert.equal(s.cleared,11);assert.equal(s.tally.capChain,0);
+  assert.equal(run.score,1200000+3000+1200000+3000+300000);
+  for(let i=0;i<4;i++)assert.equal(pass(true).clear,false);
+  assert.equal(pass(true,199999).clear,false);assert.equal(s.tally.points,999999);
+  const end=pass(true,1);
   assert.equal(end.hearts,6);assert.equal(end.final,true);assert.equal(s.cleared,12);
-  c.ready();assert.equal(s.notice,'final');c.accept();c.ready();assert.equal(s.notice,'');
+  c.ready();assert.equal(s.notice,'final');assert.equal(s.intro,0);
+  c.accept();c.ready();assert.equal(s.notice,'');assert.equal(s.cleared,12);
 });
 
 test('each permanent gear unlock requires a first clear, surviving restarts and normal game over',()=>{
@@ -161,7 +246,7 @@ test('each permanent gear unlock requires a first clear, surviving restarts and 
     run.over=true;c.reset();assert.equal(c.unlocked(),max);
     c.reset(true);assert.equal(c.unlocked(),max);
   }
-  const {c,attempt}=arena({record:1});c.accept();assert.equal(attempt().unlock,0);
+  const {c,attempt}=arena({record:1});assert.equal(attempt().unlock,0);
 });
 
 test('waiting for a score gate cannot unlock boost early and old scores never imply new progress',()=>{
@@ -187,7 +272,7 @@ test('ring preview agrees with the physical crossing on both edges of the gate, 
     [11,[[40,44],[46,26],[63,41],[64,56],[66,17],[69,83]]]]){
     for(const [power,aim] of points)for(const extra of [0,4,16]){
       const {c,s,bottle,f}=arena({index,record:12});
-      c.accept();f.reset();
+      f.reset();
       const shot=f.vector(power,aim,extra);
       const preview=c.preview(shot,f.getMassProps().comH);
       assert.equal(f.launch(shot),true);
@@ -199,8 +284,8 @@ test('ring preview agrees with the physical crossing on both edges of the gate, 
 
 test('an ice landing needs the manual stop, while the extra heart shares the normal six-heart cap',()=>{
   const {c,f,attempt,bottle}=arena({index:3});
-  c.accept();assert.equal(attempt().clear,false);
-  bottle.stopped=true;const r=attempt();
+  assert.equal(attempt({points:18000}).clear,false);
+  bottle.stopped=true;const r=attempt({points:18000});
   assert.equal(r.clear,true);assert.equal(r.hearts,1);
   assert.equal(f.heartReward(100000,2,r.hearts).gain,3);
   assert.equal(f.heartReward(200000,5,r.hearts).gain,1);

@@ -1,33 +1,40 @@
 // A run has one score and one sequence of challenges. A score unlocks an
 // attempt, never a clear. Browser and mini game both use these rules.
+// "at" uses the run total. "target" only counts the points from throws
+// that meet this stage's physical objective. Without "need" it's a single shot.
 const CLASSIC_STAGES=[
-  {at:1000,name:'月面初航',boost:4,icon:'moon',bonus:1000,moon:true,min:2,
-    goal:'低重力下转满 2 圈立住',tip:'瓶子留空更久。直直上划半屏，白点第二次进绿区时轻点。'},
-  {at:5000,name:'逆风着陆',icon:'wind',bonus:2000,wind:-42,pad:254,width:52,
-    goal:'逆风飞上金色杯垫',tip:'风会把瓶子推向左边。往右斜划，虚线末端变金色再松手。'},
-  {at:12000,name:'十秒双响',boost:8,icon:'timer',bonus:4000,seconds:10,need:2,
-    goal:'10 秒内立住 2 次',tip:'先练短投。第一次立住加 1 秒，出手后即使时间归零也算这一投。'},
-  {at:25000,name:'冰面急停',icon:'ice',bonus:6000,hearts:1,ice:true,pad:312,width:42,
-    goal:'落冰后再点一次，停在金垫上',tip:'落在金垫左侧，先在空中刹车立住。瓶子在冰面右滑时，再点一下止滑。'},
-  {at:50000,name:'穿越星门',icon:'gate',bonus:10000,gate:280,gap:70,
-    goal:'瓶身中心穿过光环并立住',tip:'用上划长度调高度，虚线穿过光环时松手。绿环表示穿过，红环表示偏离。'},
-  {at:90000,name:'弹簧接力',boost:12,icon:'spring',bonus:15000,spring:true,second:1,
-    goal:'落上弹簧，弹起后转满 1 圈立住',tip:'先把虚线对准紫色弹簧。弹起后重新计圈，还能再刹一次。两段圈数合计得分。'},
-  {at:150000,name:'追月飞行',icon:'move',bonus:22000,moon:true,pad:267,width:35,travel:52,rate:1.7,min:4,
-    goal:'低重力转满 4 圈，立上移动金垫',tip:'金垫会左右移动。空心菱形预报触桌时的垫心，等落点与它重合再松手。'},
-  {at:250000,name:'风暴连击',icon:'timer',bonus:30000,hearts:1,wind:-56,pad:252,width:43,seconds:12,need:2,chain:true,
-    goal:'12 秒内连续 2 次逆风立上金垫',tip:'向右补偿强风，记住第一投的角度。偏离金垫会中断本关连击，立住仍有翻瓶分。'},
-  {at:380000,name:'极光冰桥',boost:16,icon:'ice',bonus:45000,gate:281,gap:56,ice:true,pad:296,width:30,
-    goal:'穿过光环，滑行后点停在金垫上',tip:'先让虚线穿环，落点留在金垫左边。冰面星点是滑行范围，再点一次停住。'},
-  {at:560000,name:'凌空接力',icon:'spring',bonus:60000,wind:-45,spring:true,second:2,pad:305,width:31,
-    goal:'逆风踩中弹簧，再转 2 圈立上金垫',tip:'风只影响第一段。紫色落点弹起后沿第二条虚线飞行，等第二圈再刹车。'},
+  {at:1000,name:'月面初航',boost:4,icon:'moon',bonus:1000,moon:true,min:2,target:1500,
+    goal:'低重力转满 2 圈立住',tip:'试试转 3 至 4 圈再刹车，瞄准金垫可多拿 50% 翻瓶分。'},
+  {at:5000,name:'逆风着陆',icon:'wind',bonus:2000,wind:-42,pad:254,width:52,target:4000,
+    goal:'逆风立上金垫',tip:'风把瓶子推向左边。往右斜划，虚线落点变金色后出手，试试 4 圈正立。'},
+  {at:12000,name:'十秒双响',boost:8,icon:'timer',bonus:4000,seconds:10,need:2,target:12000,
+    goal:'限时翻瓶',tip:'首投出手才开始计时。试试加旋 +4 圈，立住两次分数不足还能继续投。'},
+  {at:25000,name:'冰面急停',icon:'ice',bonus:6000,hearts:1,ice:true,pad:312,width:42,target:18000,
+    goal:'落冰点停在金垫上',tip:'先在空中刹车，落点留在金垫左侧。瓶子向右滑时，再点一下止滑。'},
+  {at:50000,name:'穿越星门',icon:'gate',bonus:10000,gate:280,gap:70,need:2,chain:true,target:35000,
+    goal:'穿环立住',tip:'虚线变绿再松手。记住第一投的上划长度，下一投沿同一路线穿环。'},
+  {at:90000,name:'弹簧接力',boost:12,icon:'spring',bonus:15000,spring:true,second:1,need:2,caps:1,target:60000,
+    goal:'踩弹簧后再转 1 圈立住',tip:'先瞄准紫色弹簧，弹起后重新计圈。第二段点 1.5 或 2.5 圈的金区可倒立，两段合计得分。'},
+  {at:150000,name:'追月飞行',icon:'move',bonus:22000,moon:true,pad:267,width:35,travel:52,rate:1.7,min:4,need:3,chain:true,target:100000,
+    goal:'低重力转满 4 圈立上移动金垫',tip:'菱形预报触桌时的垫心。等落点和菱形重合再松手，每一投都要转够圈数。'},
+  {at:250000,name:'风暴连击',icon:'timer',bonus:30000,hearts:1,wind:-56,pad:252,width:43,seconds:12,need:3,chain:true,caps:1,target:150000,
+    goal:'逆风立上金垫',tip:'向右斜划抵消强风。三连中哪一投倒立都行，提前点进金区可稳住高分。'},
+  {at:380000,name:'极光冰桥',boost:16,icon:'ice',bonus:45000,gate:281,gap:56,ice:true,pad:296,width:30,need:3,caps:2,target:250000,
+    goal:'穿环后滑行点停在金垫上',tip:'先让虚线穿环，再点金区倒立，落冰后还要点停。两次倒立可以分开完成。'},
+  {at:560000,name:'凌空接力',icon:'spring',bonus:60000,wind:-45,spring:true,second:2,pad:305,width:31,need:3,chain:true,caps:2,target:400000,
+    goal:'逆风踩弹簧，再转 2 圈立上金垫',tip:'逆风只影响第一段。靠第一段多转几圈攒分，弹起后等到第 2.5 圈点金区倒立。'},
   {at:800000,name:'倒悬星轨',icon:'cap',bonus:90000,moon:true,cap:true,min:4.5,pad:267,width:30,travel:46,rate:2.05,
-    goal:'低重力转满 4.5 圈，倒立在移动金垫',tip:'瞄准预报落点，再看金区。白点转到第 4 圈半或更晚的金区时轻点倒立。'},
+    need:2,chain:true,capChain:2,target:600000,
+    goal:'低重力转满 4.5 圈倒立在移动金垫',tip:'瞄准移动垫的预报点。用加旋提升圈数，点金区锁住倒立。正立也会中断本关连续倒立。'},
   {at:1200000,name:'天穹之巅',icon:'crown',bonus:200000,hearts:6,wind:-44,gate:282,gap:55,
-    pad:264,width:29,travel:38,rate:1.85,seconds:16,need:3,chain:true,lastCap:true,min:3,
-    goal:'16 秒内连续 3 次逆风穿环立上移动金垫，每投至少 3 圈，最后一投必须倒立',
-    tip:'先对准光环，再等金垫预报移到落点。前两投可正立，第三投要点金区。失手会重置本关连击。'}
+    pad:264,width:29,travel:38,rate:1.85,seconds:20,need:5,chain:true,capChain:3,min:3,target:1000000,
+    goal:'逆风穿环，每投转满 3 圈立上移动金垫',
+    tip:'先找能穿环的高度，再等菱形重合。前两投可以正立，收尾要连续倒立 3 次。正立只中断连续倒立，漏环或脱靶会断连。'}
 ];
+
+function meetsGoal(v,p){
+  return p.points>=v.target&&p.count>=(v.need||1)&&p.caps>=(v.caps||0)&&p.capChain>=(v.capChain||0);
+}
 
 const flipControls={
   TAU:2*Math.PI,
@@ -52,7 +59,20 @@ function createCampaign({world,bottle,run,records={}}){
   const gateX=()=>xAt(186);
   const spring=()=>({x:xAt(194),half:37*scale(),dx:111*scale(),duration:1.16});
   const target=(v,t)=>xAt(v.pad+(v.travel||0)*Math.sin(t*(v.rate||0)));
-  const capNeeded=()=>!!(stage()?.cap||stage()?.lastCap&&s.progress===stage().need-1);
+  // Gold is a cue when a quota is outstanding. Only a cap-only stage
+  // rejects an otherwise valid upright landing.
+  function capNeeded(){
+    const v=stage(),p=s.tally;
+    if(!v)return false;
+    if(s.practice)return !!(v.cap||s.aimCap);
+    return !!(v.cap||p.caps<(v.caps||0)||v.capChain&&(p.capChain||p.count>=v.need-v.capChain));
+  }
+  // A quota suggests the gold window, but a green lock can still be a
+  // valid stand. On springs only the orientation after the rebound counts.
+  function aimCap(lock=''){
+    const v=stage();
+    return !!(v&&(!v.spring||bottle.bounced)&&capNeeded()&&(lock!=='upright'||v.cap||s.practice));
+  }
   // Only a completed objective unlocks a gear. A high score on its own
   // never unlocks one. The best clear survives restarts and offline play.
   const best=()=>Math.max(s.cleared,Number.isInteger(records.bestCleared)&&records.bestCleared<=stages.length?records.bestCleared:0);
@@ -61,24 +81,58 @@ function createCampaign({world,bottle,run,records={}}){
   const nextBoost=()=>flipControls.boosts.find(n=>!canBoost(n));
   const spinReward=v=>v.boost?(canBoost(v.boost)?'已解锁':'首通解锁')+'加旋 +'+v.boost+' 圈':'';
   const money=n=>n.toLocaleString('en-US');
+  const compact=n=>n>=10000?Math.floor(n/100)/100+' 万':money(n);
+  const pointsText=n=>compact(n)+(n>=10000?'分':' 分');
+  const targetText=v=>(v.need?'累计 ':'单投 ')+pointsText(v.target);
+  function requirements(v,live=false){
+    if(!v.need)return [];
+    const p=s.tally;
+    const count=(label,value,required)=>label+' '+(live?Math.min(value,required)+'/':'')+required+(live?'':' 次');
+    const parts=[];
+    if(!v.cap)parts.push(v.chain&&!live?v.need+' 连立':count(v.chain?'连立':'立住',p.count,v.need));
+    if(v.caps)parts.push(count('倒立',p.caps,v.caps));
+    if(v.capChain)parts.push(!v.cap&&!live?'最后 '+v.capChain+' 投倒立':count('连续倒立',p.capChain,v.capChain));
+    return parts;
+  }
+  const scoreGoal=v=>(v.seconds?v.seconds+' 秒内 · ':'')+targetText(v);
+  const goalLine=v=>[scoreGoal(v),...requirements(v)].join(' · ');
+  function scoreLine(){
+    const v=stage(),p=s.tally;
+    if(!v.need)return targetText(v);
+    return (p.points>=v.target?'已达 ':compact(p.points)+' / ')+pointsText(v.target);
+  }
+  function fraction(){
+    const v=stage(),p=s.tally;
+    const parts=[Math.min(1,p.points/v.target)];
+    if(v.need)parts.push(Math.min(1,p.count/v.need));
+    if(v.caps)parts.push(Math.min(1,p.caps/v.caps));
+    if(v.capChain)parts.push(Math.min(1,p.capChain/v.capChain));
+    return parts.reduce((a,b)=>a+b,0)/parts.length;
+  }
   const hearts=v=>v.hearts===6?' · 补满 6 心':v.hearts?' · +1 心':'';
   function report(){
     if(s.practice||!s.cleared)return null;
-    return {bottlePoints:run.score-s.bonus,total:run.score,ratings:s.history.map(r=>r.score.value)};
+    return {bottlePoints:run.score-s.bonus,total:run.score,ratings:s.history.map(r=>r.score.value),
+      goals:s.history.map(r=>r.tally)};
   }
   const reward=v=>'保底 +'+money(v.bonus)+' · 表现最高 +'+money(v.bonus)+hearts(v)+(v.boost?' · '+spinReward(v):'');
   const number=i=>String(i+1).padStart(2,'0');
 
+  function clearTally(){
+    s.tally={points:0,count:0,caps:0,capChain:0};
+    s.marks=[0,0,0];
+  }
   function reset(practice=false,sample=null){
-    Object.assign(s,{practice,cleared:0,bonus:0,performance:0,marks:[],history:[],index:-1,notice:'',result:null,phase:0,progress:0,
-      remaining:0,started:false,expired:false,gateHit:null,flying:false});
+    Object.assign(s,{practice,cleared:0,bonus:0,performance:0,history:[],index:-1,notice:'',intro:0,result:null,phase:0,
+      aimCap:false,startPhase:0,remaining:0,extensions:0,started:false,expired:false,gateHit:null,flying:false});
+    clearTally();
     if(practice&&sample)study(sample);
   }
   function study(sample){
     if(!s.practice)return;
     s.index=Number.isInteger(sample?.stage)&&stages[sample.stage]?sample.stage:-1;
     s.phase=s.startPhase=Number.isFinite(sample?.phase)?sample.phase:0;
-    s.progress=sample?.cap&&stage()?.lastCap?stage().need-1:0;
+    s.aimCap=!!sample?.cap;
     s.gateHit=null;s.result=null;s.flying=false;
     position();
   }
@@ -93,33 +147,35 @@ function createCampaign({world,bottle,run,records={}}){
     s.result=null;s.gateHit=null;
     if(s.practice){s.phase=s.startPhase||0;position();return}
     if(cleared){
-      s.index=-1;s.progress=0;s.marks=[];s.remaining=0;s.started=false;s.expired=false;
+      s.index=-1;clearTally();s.remaining=0;s.extensions=0;s.started=false;s.expired=false;
       if(s.cleared===stages.length){s.notice='final';return}
     }
     if(stage()||s.cleared>=stages.length||run.over)return;
     const next=stages[s.cleared];
     if(run.score<next.at)return;
-    s.index=s.cleared;s.phase=0;s.progress=0;s.remaining=next.seconds||0;
-    s.notice='intro';
+    s.index=s.cleared;s.phase=0;s.remaining=next.seconds||0;
+    // The announcement is visual only. This same swipe can already launch.
+    s.intro=next.need?5:4;
     position();
   }
   function accept(){s.notice=''}
   function launch(){
     if(s.notice||s.flying||s.result||run.over)return false;
-    s.flying=true;s.gateHit=null;s.result=null;s.expired=false;
+    s.intro=0;s.flying=true;s.gateHit=null;s.result=null;s.expired=false;
     if(!s.practice&&stage()?.seconds&&!s.started){
       s.started=true;s.remaining=stage().seconds;
     }
     return true;
   }
   function timeout(){
-    s.progress=0;s.marks=[];s.started=false;s.expired=true;s.remaining=stage().seconds;
+    clearTally();s.extensions=0;s.started=false;s.expired=true;s.remaining=stage().seconds;
   }
   // Elapsed simulation time: the timer pauses with menus, rewards and
   // backgrounding, and shares the slow window with the physical throw.
   function step(dt){
     const v=stage();
     if(!v||s.notice||run.over||s.result)return;
+    if(s.intro)s.intro=Math.max(0,s.intro-dt);
     if(bottle.state==='air'||bottle.state==='ready'&&!s.practice){
       s.phase+=dt;
       position();
@@ -138,7 +194,8 @@ function createCampaign({world,bottle,run,records={}}){
     if(v.ice&&!bottle.stopped)return '落冰后再点一次止滑';
     if(v.min&&r.turns<v.min)return '还差圈数 · 至少 '+v.min+' 圈';
     if(v.pad&&!r.onPad)return v.ice?'在金垫上点停':v.travel?'瞄准金垫预报点':'瞄准金色杯垫';
-    if(capNeeded()&&!r.cap)return '这投要点金区倒立';
+    if(v.cap&&!r.cap)return '这投要点金区倒立';
+    if(!v.need&&r.points<v.target)return '单投差 '+money(v.target-r.points)+' 分 · 试试多转一圈';
     return '';
   }
   // Each valid landing contributes once. A chain breaking or timing out
@@ -154,7 +211,7 @@ function createCampaign({world,bottle,run,records={}}){
   function rating(v){
     const parts=weights(v).map((max,i)=>{
       const fraction=i===3?(v.seconds?s.remaining/v.seconds:0):
-        s.marks.reduce((sum,m)=>sum+m[i],0)/s.marks.length;
+        s.marks[i]/s.tally.count;
       return Math.round(max*fraction);
     });
     const value=parts.reduce((sum,n)=>sum+n,0);
@@ -168,16 +225,21 @@ function createCampaign({world,bottle,run,records={}}){
     s.flying=false;
     if(r.stuck)run.score+=r.points;
     if(!v)return null;
-    const hint=verdict(r),need=v.need||1;
+    const hint=verdict(r);
     const result=s.result={index:s.index,v,stuck:r.stuck,points:r.points,hit:!hint,hint,clear:false,bonus:0,hearts:0};
     if(s.practice)return result;
     if(result.hit){
-      s.progress++;
-      s.marks.push(mark(r));
-    }else if(v.chain&&!r.short){
-      s.progress=0;s.marks=[];
+      const p=s.tally;
+      p.count++;p.points+=r.points;
+      if(r.cap)p.caps++;
+      else if(v.capChain&&p.capChain)result.capBroke=true;
+      p.capChain=r.cap?p.capChain+1:0;
+      mark(r).forEach((fraction,i)=>{s.marks[i]+=fraction});
+    }else if(v.chain&&s.tally.count){
+      clearTally();result.broke=true;
+      result.hint='本关断连 · '+hint;
     }
-    if(s.progress===need){
+    if(result.hit&&meetsGoal(v,s.tally)){
       const score=rating(v),performance=Math.round(v.bonus*score.value/100);
       const bonus=v.bonus+performance;
       const unlock=v.boost&&!canBoost(v.boost)?v.boost:0;
@@ -186,12 +248,15 @@ function createCampaign({world,bottle,run,records={}}){
       s.started=false;
       Object.assign(result,{clear:true,score,unlock,base:v.bonus,performance,bonus,hearts:v.hearts||0,
         final:s.cleared===stages.length});
-      s.history.push({score,bonus,performance,points:r.points});
+      s.history.push({score,bonus,performance,tally:{...s.tally}});
     }else if(s.started){
       if(!s.remaining){timeout();result.hint='时间到 · 下投重新计时'}
-      else if(result.hit){
+      else if(result.hit&&s.extensions<v.need-1){
+        // Additional low-scoring throws can't keep a timed round alive forever.
+        s.extensions++;
+        const before=s.remaining;
         s.remaining=Math.min(v.seconds,s.remaining+1);
-        result.added=true;
+        result.added=s.remaining-before;
       }
     }
     return result;
@@ -200,17 +265,39 @@ function createCampaign({world,bottle,run,records={}}){
   function objective(){
     const v=stage();
     if(!v)return '';
-    if(v.lastCap)return (capNeeded()?'最后一投 · 倒立':'逆风穿环')+' · 3 圈以上立上移动金垫';
+    if(s.practice&&capNeeded()&&!v.cap)return v.goal+' · 练倒立';
     return v.goal;
+  }
+  function liveObjective(){
+    const v=stage();
+    if(!v||s.practice||!v.need)return objective();
+    return objective()+'\n'+requirements(v,true).join(' · ');
+  }
+  function guide(){
+    const v=stage();
+    if(s.expired)return status();
+    if(v.spring)return capNeeded()?'弹起后第 '+(v.second+.5)+' 圈点金区倒立':'瞄准紫色弹簧 · 弹起后再刹车';
+    if(v.ice)return capNeeded()?'空中点金区倒立 · 落冰再点止滑':'先刹车立住 · 落冰后再点止滑';
+    if(capNeeded())return '白点进金区时轻点倒立';
+    if(v.wind)return '逆风向左 · 往右斜划补偿';
+    if(v.gate)return '虚线变绿再松手 · 靠加旋多转几圈';
+    if(v.travel)return '对准金垫预报点再松手';
+    return '上划出手 · 点顶部进度条可暂停';
   }
   function status(){
     const v=stage(),r=s.result;
     if(!v)return '';
-    if(s.practice)return r?.hit?'练习达标':r?.hint||objective();
+    if(s.practice)return r?.hit?'本投练习达标':r?.hint||objective();
     if(r?.clear)return '本投合计 +'+money(r.points+r.bonus)+' · 翻瓶 +'+money(r.points)+' · 闯关 +'+money(r.bonus);
-    if(s.expired)return '时间到 · 重新出手开始计时';
+    if(s.expired)return '时间到 · 下投重新计时，已得总分保留';
     if(r?.hint)return r.hint;
-    if(r?.hit)return '达标 '+s.progress+' / '+v.need+(r.added?' · 加时 1 秒':'');
+    if(r?.capBroke)return '连续倒立中断 · 本关分数和连立保留';
+    if(r?.hit){
+      const left=v.target-s.tally.points;
+      const more=left>0?'还差 '+money(left)+' 分':'分数达标';
+      const time=r.added?' · 加时 '+Math.round(r.added*10)/10+' 秒':'';
+      return [more,...requirements(v,true)].join(' · ')+time;
+    }
     return objective();
   }
 
@@ -284,7 +371,7 @@ function createCampaign({world,bottle,run,records={}}){
   }
   reset();
   return {s,stages,stage,number,money,canBoost,unlocked,nextBoost,spinReward,report,reward,hearts,weights,maxTurns,reset,study,sample,ready,accept,position,launch,step,resolve,
-    capNeeded,objective,status,adjust,preview,xAfter,cross,rebound,timeToLand,scale,spring,gateX};
+    compact,targetText,scoreGoal,scoreLine,goalLine,requirements,fraction,capNeeded,aimCap,objective,liveObjective,guide,status,adjust,preview,xAfter,cross,rebound,timeToLand,scale,spring,gateX};
 }
 // Historical scores have no stage history. Only attach a badge to a run
 // whose reported bonus breakdown fits the total and the unlock thresholds.
@@ -292,12 +379,25 @@ function clearedStages(report,best){
   if(!report||!Number.isSafeInteger(report.total)||report.total>best||
     !Number.isSafeInteger(report.bottlePoints)||report.bottlePoints<1||
     !Array.isArray(report.ratings)||report.ratings.length>CLASSIC_STAGES.length)return 0;
-  let sum=report.bottlePoints;
-  for(let i=0;i<report.ratings.length;i++){
-    const {at,bonus}=CLASSIC_STAGES[i],rating=report.ratings[i];
-    if(!Number.isInteger(rating)||rating<0||rating>100||sum<at)return 0;
-    sum+=bonus+Math.round(bonus*rating/100);
+  // Existing clients can still sync a previously saved rating-only run.
+  const {goals,ratings}=report;
+  if(goals!==undefined&&(!Array.isArray(goals)||goals.length!==ratings.length))return 0;
+  let prior=report.total,bonusTotal=0;
+  for(let i=ratings.length-1;i>=0;i--){
+    const v=CLASSIC_STAGES[i],rating=ratings[i];
+    if(!Number.isInteger(rating)||rating<0||rating>100)return 0;
+    const award=v.bonus+Math.round(v.bonus*rating/100);
+    bonusTotal+=award;prior-=award;
+    if(goals){
+      const p=goals[i];
+      if(!p||![p.points,p.count,p.caps,p.capChain].every(n=>Number.isSafeInteger(n)&&n>=0)||
+        p.caps>p.count||p.capChain>p.caps||(!v.need&&p.count!==1)||
+        (v.cap&&p.capChain!==p.count)||!meetsGoal(v,p))return 0;
+      prior-=p.points;
+    }
+    // Points earned after the stage opened cannot unlock it retroactively.
+    if(prior<v.at)return 0;
   }
-  return sum===report.total?report.ratings.length:0;
+  return report.bottlePoints+bonusTotal===report.total?ratings.length:0;
 }
 if(typeof module!=='undefined')module.exports={CLASSIC_STAGES,createCampaign,flipControls,clearedStages};

@@ -122,7 +122,7 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     set(spins,shown+' 圈');
   }
   function brake(turns,lock){
-    state.hit=rules.timing(turns,state.aimCap,lock);
+    state.hit=rules.timing(turns,course.aimCap(lock),lock);
     state.shot.brake={raw:turns,phase:state.phase};
     clock.stop();refresh();
     const h=state.hit;
@@ -138,7 +138,7 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     state.landed=true;clock.stop();show(rail,false);refresh();
   }
   function bounce(){
-    state.phase=1;state.hit=null;state.landed=false;
+    state.phase=1;state.hit=null;state.landed=false;state.aimCap=course.aimCap();
     delete state.shot.brake;
     show(rail,true);refresh();
   }
