@@ -1,11 +1,25 @@
 // One anonymous snapshot per page, play mode and China date. The server
 // only accepts a newer revision, so retries never count as extra rounds.
-function createPlayMetrics({isHosted,records,saveRecords,dayAt,stageCount=20}){
-  const profileKey='flip.metrics.v1',prefix='flip.batch.';
-  const enabled=()=>records.usageDisabled!==true;
+function createPlayMetrics(options){
   const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
   const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
   const store=(k,v)=>{try{if(v)localStorage.setItem(k,JSON.stringify(v));else localStorage.removeItem(k)}catch{}};
+  const controller=createMetricsController(options,{
+    random,read,store,now:()=>performance.now(),keys:()=>Object.keys(localStorage),
+    send:row=>fetch('/api/activity',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(row),keepalive:true})
+  });
+  window.addEventListener('pagehide',()=>controller.flush(true));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)controller.flush(true)});
+  window.addEventListener('online',controller.retry);
+  return controller;
+}
+
+// The web page and native game supply their own storage and transport.
+// Keep the same launch, slow-motion, progression and retention definitions.
+function createMetricsController({isHosted,records,saveRecords,dayAt,stageCount=20},{read,store,keys:listKeys,random,now,send}){
+  const profileKey='flip.metrics.v1',prefix='flip.batch.';
+  const enabled=()=>records.usageDisabled!==true;
   let user=read(profileKey),session=random();
   let boosted=false,carry=0;
   if(!/^[a-f0-9]{32}$/.test(user?.id||''))user=null;
@@ -30,8 +44,7 @@ function createPlayMetrics({isHosted,records,saveRecords,dayAt,stageCount=20}){
     const {id,rev}=row;
     sending.add(id);
     try{
-      const res=await fetch('/api/activity',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(row),keepalive:true});
+      const res=await send(row);
       if(res.ok||res.status===400){
         if((dirty.get(id)?.rev||0)<=rev)dirty.delete(id);
         if((read(prefix+id)?.rev||0)<=rev)store(prefix+id,null);
@@ -42,7 +55,7 @@ function createPlayMetrics({isHosted,records,saveRecords,dayAt,stageCount=20}){
     }
   }
   function queueKeys(){
-    try{return Object.keys(localStorage).filter(k=>k.startsWith(prefix)).sort()}catch{return []}
+    try{return listKeys().filter(k=>k.startsWith(prefix)).sort()}catch{return []}
   }
   function flush(exiting=false){
     if(local())return;
@@ -90,13 +103,13 @@ function createPlayMetrics({isHosted,records,saveRecords,dayAt,stageCount=20}){
     stage=mode==='classic'&&!training&&Number.isInteger(index)&&index>=0&&index<stageCount?index:-1;
     if(stage>=0)current.levels[stage*2]++;
     started=true;
-    activeAt=performance.now();
+    activeAt=now();
     user.shots++;
     store(profileKey,user);touch(current);
     if(firstLaunch)flush();
   }
   function tick(ms){
-    if(local()||!current||!started||performance.now()-activeAt>20000)return;
+    if(local()||!current||!started||now()-activeAt>20000)return;
     if(current.day!==dayAt(Date.now()))return;
     const dt=Math.floor(Math.min(200,Math.max(0,ms))+carry);
     carry+=Math.min(200,Math.max(0,ms))-dt;
@@ -145,9 +158,7 @@ function createPlayMetrics({isHosted,records,saveRecords,dayAt,stageCount=20}){
     if(method==='share')row.shares++;else row.copies++;
     touch(row);flush();
   }
-  window.addEventListener('pagehide',()=>flush(true));
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush(true)});
-  window.addEventListener('online',retry);
   retry();
-  return {enter,launch,land,tick,finish,share,flush,setEnabled,enabled};
+  return {enter,launch,land,tick,finish,share,flush,retry,setEnabled,enabled};
 }
+if(typeof module!=='undefined')module.exports=createMetricsController;

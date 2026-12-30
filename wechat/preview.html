@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>疯狂立水瓶 · 微信玩法预览（仅本机）</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,"PingFang SC",sans-serif;background:#050e1e}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;height:100vh;height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 36%,#162c50,#070f21 69%)}
+main{position:relative;overflow:hidden;width:100vw;height:100%;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+aside{display:none}
+@media(max-width:679px) and (orientation:portrait){body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}}
+@media(min-width:680px){main{width:min(460px,53vh);height:96vh;max-height:991px;box-shadow:0 22px 80px #01091f;border-radius:26px;outline:1px solid #506587}}
+@media(orientation:landscape) and (max-height:540px){main{height:100dvh;width:56dvh;border-radius:0}aside{display:none!important}}
+@media(min-width:1000px){aside{display:block;position:fixed;left:calc(50% + min(264px,29vh));top:40%;width:195px;color:#9baecc;line-height:1.7;font-size:13px}
+aside b{display:block;font-size:21px;color:#eef6ff}aside em{color:#67e6ff;font-size:12px;letter-spacing:.12em;font-style:normal}}
+</style>
+</head>
+<body>
+<main id="phone" aria-label="疯狂立水瓶。向上划出手，白点进绿区时轻点刹车。"></main>
+<aside><em>微信小游戏 · 本机预览</em><b>疯狂立水瓶</b><p>向上滑动或拖动鼠标出手。白点进绿区时，轻点画面刹车。金区可以倒立。</p>使用小游戏原包绘制，成绩保存在这个浏览器。联网和分享请在微信中测试。</aside>
+<script>
+(function(){
+const pane=document.getElementById('phone');
+function sys(){
+  const scale=Math.max(1,280/pane.clientWidth,520/pane.clientHeight);
+  const windowWidth=Math.round(scale*pane.clientWidth),windowHeight=Math.round(scale*pane.clientHeight);
+  return {windowWidth,windowHeight,pixelRatio:devicePixelRatio||1,safeArea:{top:0,bottom:windowHeight}};
+}
+let primary,events={};
+function input(e,which){
+  if(which==='onTouchStart'&&primary.setPointerCapture){
+    try{primary.setPointerCapture(e.pointerId)}catch{}
+  }
+  const r=primary.getBoundingClientRect(),{windowWidth:w,windowHeight:h}=sys();
+  if(events[which])events[which]({changedTouches:[{identifier:e.pointerId,clientX:(e.clientX-r.left)*w/r.width,clientY:(e.clientY-r.top)*h/r.height}]});
+  e.preventDefault();
+}
+const wx={
+  getWindowInfo:sys,
+  createCanvas(){
+    const c=document.createElement('canvas');
+    if(!primary){
+      primary=c;pane.appendChild(c);
+      if(window.PointerEvent)for(const [key,which] of Object.entries({pointerdown:'onTouchStart',pointerup:'onTouchEnd',pointermove:'onTouchMove',pointercancel:'onTouchCancel'})){
+        c.addEventListener(key,e=>input(e,which));
+      }
+      else for(const [key,which] of Object.entries({touchstart:'onTouchStart',touchend:'onTouchEnd',touchmove:'onTouchMove',touchcancel:'onTouchCancel'})){
+        c.addEventListener(key,e=>{
+          const t=e.changedTouches[0];
+          if(t)input({clientX:t.clientX,clientY:t.clientY,pointerId:t.identifier,preventDefault:()=>e.preventDefault()},which);
+        },{passive:false});
+      }
+    }
+    return c;
+  },
+  getStorageSync:k=>JSON.parse(localStorage.getItem('preview.'+k)||'null'),
+  setStorageSync:(k,v)=>localStorage.setItem('preview.'+k,JSON.stringify(v)),
+  removeStorageSync:k=>localStorage.removeItem('preview.'+k),
+  createWebAudioContext:()=>new (window.AudioContext||window.webkitAudioContext)(),
+  showModal({title,content,success}){const value=prompt(title,content);success({confirm:value!==null,content:value})}
+};
+for(const n of ['onTouchStart','onTouchMove','onTouchEnd','onTouchCancel','onWindowResize','onHide','onShow','onShareAppMessage']){
+  wx[n]=f=>{events[n]=f}
+}
+addEventListener('resize',()=>events.onWindowResize?.());
+document.addEventListener('visibilitychange',()=>document.hidden?events.onHide?.():events.onShow?.({}));
+/*WX_RUNTIME*/
+})();
+</script>
+</body>
+</html>

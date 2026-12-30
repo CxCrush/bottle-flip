@@ -133,9 +133,24 @@ npm run dev
 npm run build:wechat
 ```
 
-把生成的 `dist-wechat/` 作为小游戏项目导入微信开发者工具。默认使用游客配置，如需指定测试 AppID，可在本机设置 `WX_APP_ID` 后重新构建。[项目配置](https://developers.weixin.qq.com/minigame/dev/devtools/projectconfig.html)和[小游戏入门](https://developers.weixin.qq.com/minigame/dev/guide/develop/start.html)可查阅微信开放文档。
+手机可直接[试玩微信版操作](https://crazy-bottle-flip.pages.dev/wechat)。这页运行游客包的游戏代码，存档单独保存在浏览器中，不参与公网排名和玩法统计。
 
-小游戏入口在 `wechat/game.js`，复用网页版的物理、计分、关卡绘制和训练规则。经典闯关、加旋解锁、练习、成长及本机最佳可离线使用。微信版本的成绩和统计只保存在本机，未接入公网榜、账号或广告。分享入口调用微信原生接口，需要在对应微信环境验证。构建不会上传项目。
+将 `dist-wechat/` 作为**小游戏**导入微信开发者工具。已导入同一目录时，重新编译即可。在「玩法」中确认标题为「经典 20 关 · 擦边版」。根目录的 `dist-wechat-preview.html` 可用手机浏览器或桌面鼠标单独试玩。它直接嵌入这次构建的 `game.js`，只模拟本机画布、触控和存储。
+
+微信入口 `wechat/game.js` 与网页复用物理、刹车、关卡、评分、练习和瓶身绘制。正立看瓶底，倒立看瓶盖，擦到杯垫就算。20 关、续关计分、慢镜、加旋、六心回血、同投特训、成长和五项本机纪录均可离线体验。同一小游戏保留旧存档。更换 AppID、换设备或打开网页不会自动转移进度。
+
+- 默认使用游客配置。重建时保留当前项目配置中的 AppID，显式设置 `WX_APP_ID=''` 可切回游客。构建不会上传到微信。
+- 默认不联网。游客包可在「榜单 → 连接全球榜」中选择连接现有测试服务。总分、单投、圈数、连立和历史通关共用网页的榜单接口，登顶由服务端确认。联网失败保留本机纪录，恢复后重试。匿名玩法统计在「成长」中单独开关。
+- 正式 AppID 默认不配置网络。需在微信后台配置[合法请求域名](https://developers.weixin.qq.com/minigame/dev/guide/base-ability/network.html)，再将 `WX_API_ORIGIN` 设为指向同一游戏服务的 HTTPS 源地址。保留域名校验。游客包里的 Pages 地址不能代替微信后台的配置。每次联网构建都需提供源地址。
+- 尚未接入微信登录或广告。微信分享、声音、振动和网络权限需要用相应 AppID 真机验证。参阅[小游戏入门](https://developers.weixin.qq.com/minigame/dev/guide/develop/start.html)和[项目配置](https://developers.weixin.qq.com/minigame/dev/devtools/projectconfig.html)。
+
+```sh
+# 仅本机试玩，不提供连接选项
+WX_API_ORIGIN='' npm run build:wechat
+
+# 使用本机环境中的真实 AppID 和合法请求域名
+WX_APP_ID="${WX_APP_ID:?}" WX_API_ORIGIN="${WX_API_ORIGIN:?}" npm run build:wechat
+```
 
 ## 源码与数据
 

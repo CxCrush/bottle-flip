@@ -593,6 +593,22 @@ export default {
       return jsonResponse({ ok: true });
     }
 
+    // Run the same game.js with local-only browser storage. Preview visits
+    // and practice throws stay out of the regular boards and analytics.
+    if (url.pathname === "/wechat" || url.pathname === "/wechat/") {
+      if (!["GET", "HEAD"].includes(request.method)) {
+        return new Response(null, {status:405,headers:{Allow:"GET, HEAD"}});
+      }
+      return new Response(request.method === "HEAD" ? null : __WECHAT_PREVIEW__, {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'",
+          "X-Robots-Tag": "noindex"
+        }
+      });
+    }
+
     const meta = extractClientMeta(request);
 
     try {

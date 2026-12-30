@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-wechat/
+/dist-wechat-preview.html
 project.private.config.json
 .wrangler/
 coverage/

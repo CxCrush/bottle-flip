@@ -276,7 +276,7 @@ test('standalone mini-game build boots without a browser and registers native to
   execFileSync(process.execPath,[join(__dirname,'../scripts/build-wechat.mjs'),temp],{env:{...process.env,WX_APP_ID:''}});
   assert.deepEqual(readdirSync(temp).sort(),['game.js','game.json','project.config.json']);
   const cfg=JSON.parse(readFileSync(join(temp,'project.config.json')));
-  assert.equal(cfg.compileType,'game');assert.equal(cfg.appid,'touristappid');
+  assert.equal(cfg.compileType,'game');assert.equal(cfg.appid,'touristappid');assert.equal(cfg.setting.urlCheck,true);
   const events={},labels=[],positions=new Map();
   let local;
   const gradient={addColorStop(){}};
@@ -349,6 +349,22 @@ test('standalone mini-game build boots without a browser and registers native to
   tap('选关');tap('继续闯关 · 第 02 关');
   assert.ok(labels.some(s=>s.includes('第 02 关 · 月面初航')));
   assert.ok(labels.includes('慢镜 ×1'));
+  tap('榜单');
+  assert.ok(labels.includes('本机最佳纪录'));
+  assert.ok(!labels.includes('连接全球榜'));
+  for(const key of ['总分','单投','圈数','连立','通关'])tap(key+'榜');
+  assert.ok(labels.includes('1 关'));
+  tap('返回游戏');tap('成长');tap('续关与重玩');
+  assert.ok(labels.some(s=>s.includes('近 0 投立住率')));
+  tap('继续游戏');
+  tap('慢镜 ×1');assert.ok(labels.includes('已预选 ×1'));
+  tap('已预选 ×1');assert.equal(local.slowStock,1);
+  tap('练习');
+  assert.ok(labels.some(s=>s.includes('同投特训')));
+  assert.ok(labels.includes('同投'));
+  tap('同投');
+  tickUntil(()=>labels.includes('绿区正立'));
+  assert.equal(local.checkpoint.total,local.classic);
 });
 
 test('a player can reopen at every checkpoint and beat the entire route with zero starting combo',()=>{
@@ -481,4 +497,30 @@ test('the ice stop cue opens when the supporting base or cap first touches the c
     assert.equal(course.s.result.points,turns===8?28080:70200);
     assert.equal(physics.slidingOnPad(run),false);
   }
+});
+
+test('a registered mini-game keeps its AppID and only uses an explicitly supplied HTTPS origin',t=>{
+  const out=mkdtempSync(join(tmpdir(),'flip-device-'));
+  t.after(()=>rmSync(out,{recursive:true,force:true}));
+  const build=overrides=>{
+    const env={...process.env};
+    delete env.WX_APP_ID;delete env.WX_API_ORIGIN;
+    execFileSync(process.execPath,[join(__dirname,'../scripts/build-wechat.mjs'),out],
+      {env:{...env,...overrides},stdio:'pipe'});
+    return readFileSync(join(out,'game.js'),'utf8');
+  };
+  const id='wx1234567890abcdef';
+  const registered=build({WX_APP_ID:id});
+  assert.doesNotMatch(registered,/crazy-bottle-flip\.pages\.dev/);
+  assert.equal(registered,build({}));
+  const cfg=()=>JSON.parse(readFileSync(join(out,'project.config.json'),'utf8'));
+  assert.equal(cfg().appid,id);
+  const online=build({WX_API_ORIGIN:'https://game.example.org/'});
+  assert.ok(online.includes('https://game.example.org'));
+  assert.equal(cfg().setting.urlCheck,true);
+  assert.throws(()=>build({WX_API_ORIGIN:'http://game.example.org/'}),/WX_API_ORIGIN/);
+  assert.throws(()=>build({WX_API_ORIGIN:'https://game.example.org/api/foo'}),/WX_API_ORIGIN/);
+  assert.throws(()=>build({WX_APP_ID:'invalid'}),/WX_APP_ID/);
+  assert.equal(build({WX_APP_ID:'',WX_API_ORIGIN:''}),registered);
+  assert.equal(cfg().appid,'touristappid');
 });
