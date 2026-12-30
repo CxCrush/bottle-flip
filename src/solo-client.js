@@ -191,7 +191,7 @@ function createSoloGame({$,canvas,ctx,view,bottle,run,input,sfx,records,saveReco
     const lines=[
       ['出手','向上划得越长，飞得越高。向右斜划飞远，向左收短。也可按住空格蓄力，用左右键调整。'],
       ['空中刹车','白点进入绿区，轻点或按空格正立。进入金区可以倒立。每次起飞只能刹一次。'],
-      ['慢镜','点慢镜预备，落地前自动放慢。也可空中点按或按 F。首立、高分（单投 2,500 分）、每 2 连立或连续失误 2 次可补充，最多 2 次。'],
+      ['慢镜奖励',coach.slowRule()],
       ['练习','可以重放同一投、无限用慢镜。练习不计榜。加旋可多转 4 到 16 圈，刹车后停止加旋。'],
       ...(p.daily?[
         ['今日规则','每轮三投取单投最高分，同分比三投总分。每天北京时间零点更新场地和全球榜。分享可邀请朋友挑战你的分数。'],
@@ -205,7 +205,7 @@ function createSoloGame({$,canvas,ctx,view,bottle,run,input,sfx,records,saveReco
       ['得分','多转圈、靠近靶心得分更高。金垫 ×1.5，倒立 ×2。自然立住 ×1.5，落地前 0.2 秒锁转 ×1.25。']
     ];
     $('soloRules').innerHTML=lines.map(([k,v])=>`<p><b>${k}</b> ${v}</p>`).join('');
-    hide('soloHelp',false);$('soloReturn').focus({preventScroll:true});
+    hide('soloHelp',false);$('soloRules').scrollTop=0;$('soloReturn').focus({preventScroll:true});
   }
   function pause(){
     if(!p||p.level!==RUSH||run.practice||!run.started||run.over||blocked())return;
@@ -302,7 +302,6 @@ function createSoloGame({$,canvas,ctx,view,bottle,run,input,sfx,records,saveReco
     run.streak=r.safe?run.streak+1:0;
     const points=r.gain??r.points;
     const {error,hint}=core.advice(s,r,row);
-    coach.result({success:r.safe,turns:r.turns,cap:r.cap,points,streak:run.streak,error,hint});
     if(run.practice)run.score=points;
     else if(daily){
       p.rows.push(row);
@@ -321,6 +320,8 @@ function createSoloGame({$,canvas,ctx,view,bottle,run,input,sfx,records,saveReco
       run.score=r.after.points;
       run.over=!remaining()||p.rows.length>=core.MAX_ROWS;
     }
+    coach.result({success:r.safe,turns:r.turns,cap:r.cap,points,streak:run.streak,error,hint,
+      final:!trail&&run.over});
     header();
     const el=$('soloNotice');
     if(r.safe) {
@@ -350,7 +351,7 @@ function createSoloGame({$,canvas,ctx,view,bottle,run,input,sfx,records,saveReco
   }
   function finish(){
     if(p.finished)return;
-    p.finished=true;run.over=true;metrics.finish();
+    p.finished=true;run.over=true;coach.finish();metrics.finish();
     clearInput();lockGear(false);
     bottle.state='finished';
     hud();
@@ -390,7 +391,7 @@ function createSoloGame({$,canvas,ctx,view,bottle,run,input,sfx,records,saveReco
       stats.push(['存活时间',seconds(p.state.deadline)],['本局得分',fmt(p.state.points)],['最长连立',p.state.chain+' 次']);
       text('playAgainBtn','再来一局');
     }
-    if(coach.gain().startsWith('解锁'))$('modalRankMsg').textContent+=' · '+coach.gain();
+    if(coach.gain())$('modalRankMsg').textContent+=' · '+coach.gain();
     $('roundStats').innerHTML=stats.map(([k,v])=>`<div><div class="stat-k">${k}</div><div class="stat-v">${v}</div></div>`).join('');
     $('playAgainBtn').focus({preventScroll:true});
     endFlag();renderLeaderboard();

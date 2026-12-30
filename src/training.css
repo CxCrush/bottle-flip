@@ -18,8 +18,18 @@ html.dark[data-mode=daily] { --mode:#65efd0; --mode-wash:#0a393f; }
   width:18px; height:18px; stroke:currentColor; stroke-width:2; fill:none;
   stroke-linejoin:round; stroke-linecap:round;
 }
+#slowStatus {
+  display:flex; align-items:center; justify-content:center; gap:6px; min-width:0;
+  border-radius:12px; color:var(--ice); line-height:1.16; pointer-events:none;
+  background:linear-gradient(105deg,transparent,#33bbeb12);
+}
+#slowStatus b,#slowStatus small { display:block; white-space:nowrap; }
+#slowStatus b { font-size:13px; }
+#slowStatus small { font-size:11px; color:var(--muted); margin-top:2px; }
+#slowStatus.earned small { color:inherit; }
+#slowStatus.earned svg { stroke-width:2.5; }
 #slowBtn { color:var(--ice); }
-#slowBtn[aria-pressed=true] {
+#slowStatus.earned,#slowBtn[aria-pressed=true] {
   color:#003944; background:linear-gradient(115deg,#9cfaed,#79d9ff); border-color:#9cefff;
   box-shadow:0 2px 13px #2ecbfb2b; opacity:1;
 }
@@ -116,6 +126,9 @@ html.dark[data-mode=daily] { --mode:#65efd0; --mode-wash:#0a393f; }
 .usage input { width:18px; height:18px; }
 @media(max-width:900px) {
   .training-controls { gap:5px; }
+  #slowStatus { gap:4px; }
+  #slowStatus b { font-size:12px; }
+  #slowStatus small { font-size:10px; }
   .training-controls button { font-size:12px; gap:4px; height:40px; border-radius:11px; }
   .training-controls svg { width:16px; height:16px; }
   #coachRail,#introGoal,#dailyGoal { font-size:12px; top:49px; }
@@ -146,6 +159,8 @@ html.dark[data-mode=daily] { --mode:#65efd0; --mode-wash:#0a393f; }
   #studyClose { min-height:33px; }
 }
 @media(max-height:565px) {
+  #slowStatus b { font-size:11px; }
+  #slowStatus small { margin-top:0; }
   .training-controls button { height:29px; font-size:11px; }
   .wide-stage #coachRail,.wide-stage[data-solo="-1"] #coachRail,.wide-stage #introGoal,.wide-stage #dailyGoal {
     left:9px; top:39px; bottom:auto; transform:none; max-width:36%; font-size:10px; padding:5px 7px;

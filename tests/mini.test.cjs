@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {createPlay,core}=require('../wechat/play.js');
+const {createPlay,core,MAX_HEARTS}=require('../wechat/play.js');
 const {mkdtempSync,readFileSync,readdirSync,rmSync}=require('node:fs');
 const {join}=require('node:path');
 const {tmpdir}=require('node:os');
@@ -15,19 +15,91 @@ function stand(game,n){
   until(game,()=>game.pose()?.angle>=n-.049);
   game.brake();waitFor(game,'celebrating');
 }
-test('classic points and heart thresholds are shared by touch and desktop clients',()=>{
+test('classic recovery takes the best single-throw tier and caps the actual gain at six hearts',()=>{
   const g=createPlay();
-  assert.equal(g.physics.gainHeart(30000,3),false);
-  assert.equal(g.physics.gainHeart(30001,3),true);
-  assert.equal(g.physics.gainHeart(20000,1),false);
-  assert.equal(g.physics.gainHeart(20001,1),true);
-  assert.equal(g.physics.gainHeart(90000,5),false);
-  g.state.extra=16;g.launch([100,0]);stand(g,22);
+  assert.equal(g.run.hearts,3);
+  assert.equal(MAX_HEARTS,6);
+  const reward=g.physics.heartReward;
+  for(const [points,hearts,gain] of [
+    [20000,1,0],[20001,1,1],[20001,2,0],[30000,3,0],[30001,3,1],[99999,3,1],
+    [100000,1,2],[100000,3,2],[199999,2,2],[200000,2,3],[299999,1,3],
+    [300000,1,5],[300001,2,4],[900000,3,3],[90000,5,1],[100000,5,1],
+    [200000,4,2],[300000,5,1],[300000,6,0],[300000,0,0]
+  ]){
+    const r=reward(points,hearts);
+    assert.equal(r?.gain??0,gain,points+' @ '+hearts);
+    if(gain){
+      assert.equal(r.rebirth,hearts===1);
+      assert.equal(r.full,points>=300000);
+    }
+  }
+});
+
+test('a high score earns slow motion once and bonus throws can still heal',()=>{
+  const g=createPlay();
+  g.slow();assert.equal(g.focus.armed,false);
+  g.state.extra=16;g.launch([100,0]);g.slow();stand(g,22);
   assert.equal(g.data.classic,126360);
   assert.equal(g.data.classicTurn,22);
-  assert.equal(g.run.hearts,4);
-  assert.ok(g.data.stats.sticks);
+  assert.equal(g.run.hearts,5);
+  assert.match(g.run.message,/续命 \+2/);
+  assert.equal(g.focus.used,false);
+  assert.equal(g.focus.armed,true);
+  assert.match(g.run.detail,/下投自动慢镜/);
+  g.slow();g.launch([100,0]);g.slow();
+  assert.equal(g.focus.active,false);
+  stand(g,22);
+  assert.equal(g.focus.used,true);
+  assert.equal(g.focus.armed,false);
+  assert.equal(g.run.hearts,6);
+  assert.match(g.run.message,/续命 \+1/);
+  assert.equal(g.data.stats.sticks,2);
 });
+
+test('a cap stand can heal three hearts or refill from the last heart, never in practice',()=>{
+  for(const [turns,initial,score,hearts,title] of [
+    [15.5,2,210600,5,'高分续命 +3'],[21.5,1,315900,6,'绝境重生 · 满心 +5'],[21.5,3,315900,6,'一投满心 +3']
+  ]){
+    const g=createPlay();g.run.hearts=initial;g.state.extra=16;
+    g.launch([100,0]);stand(g,turns);
+    assert.equal(g.run.score,score);
+    assert.equal(g.run.hearts,hearts);
+    assert.ok(g.run.message.startsWith(title));
+    g.enter('classic',true);assert.ok(g.repeat());stand(g,turns);
+    assert.equal(g.run.hearts,3);
+    assert.equal(g.data.classic,score);
+    assert.doesNotMatch(g.run.message,/续命|满心/);
+    g.enter('classic');assert.equal(g.focus.armed,false);
+  }
+});
+
+test('a missed reward throw costs one heart and the next landing can earn it back',()=>{
+  // The pad normally moves after a success. Cover both landing positions.
+  for(const [pad,score,badge] of [[219,210600,'高分续命 +1'],[289,315900,'一投满心 +1']]){
+    const g=createPlay();
+    g.state.extra=16;
+    g.launch([100,0]);stand(g,21.5);assert.equal(g.run.hearts,6);
+    g.launch([100,100]);stand(g,3);assert.equal(g.run.hearts,5);
+    assert.equal(g.focus.armed,false);
+    g.run.coasterX=pad;
+    g.launch([100,0]);stand(g,21.5);assert.equal(g.run.hearts,6);
+    assert.equal(g.run.score,315900+score);
+    assert.ok(g.run.message.startsWith(badge));
+    assert.equal(g.focus.armed,true);
+  }
+});
+
+test('the next ranked trail launch consumes its reward even after practicing or braking early',()=>{
+  const g=createPlay();g.enter('trail');g.state.extra=4;
+  g.launch([79,0]);stand(g,7);waitFor(g,'finished');
+  assert.ok(g.focus.armed);
+  g.enter('trail',true,0);assert.ok(g.repeat());stand(g,7);
+  g.enter('trail',false,1);assert.ok(g.focus.armed);
+  g.launch([79,0]);assert.ok(g.focus.bonus);stand(g,3);
+  assert.equal(g.focus.armed,false);
+  g.enter('trail',false,1);assert.equal(g.focus.armed,false);
+});
+
 test('same launch in three practice speeds only affects training and unlocks',()=>{
   const g=createPlay();g.enter('classic',true);
   g.launch([75,0]);stand(g,4);
@@ -55,6 +127,16 @@ test('mini-game survival only ends in ranked play, trial practice does not open 
   for(let i=0;i<500;i++)g.tick(70);
   assert.equal(g.bottle.state,'ready');assert.equal(g.data.rush,best);
 });
+test('waiting out a survival run discards a pending slow reward',()=>{
+  const g=createPlay();
+  g.enter('rush');g.launch([79,0]);stand(g,4);
+  assert.equal(g.focus.armed,true);
+  waitFor(g,'finished');
+  assert.equal(g.focus.armed,false);
+  assert.doesNotMatch(g.run.detail,/下投/);
+  g.enter('rush');assert.equal(g.focus.armed,false);
+});
+
 test('daily fixed gear, three throws, date change and gear restoration',()=>{
   let time=Date.parse('2026-12-29T07:00:00Z');
   const g=createPlay({now:()=>time});g.configure(3,55);g.enter('daily');

@@ -624,15 +624,28 @@
       background:#ffdf83; color:#492a00; padding:4px 12px; border-radius:12px;
       box-shadow:0 0 18px #ffb32154; text-shadow:none;
     }
-    #brakeHelp h2 { font-size:18px; margin:0 0 6px; }
-    #brakeHelp p { margin:6px 0 10px; color:var(--muted); font-size:13px; line-height:1.55; }
-    [data-heart-rule] { white-space:pre-line; }
+    :is(#brakeHelp,#soloHelp) .modal-box {
+      display:flex; flex-direction:column; max-height:100%; gap:6px;
+    }
+    :is(#brakeHelp,#soloHelp) :is(h2,button) { flex:none; }
+    #brakeRules,#soloRules { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+    #heartTiers { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-block:7px; }
+    #heartTiers span {
+      padding:6px 2px; font-size:12px; font-weight:650; border-radius:10px;
+      color:var(--fg); background:var(--bg); font-variant-numeric:tabular-nums;
+    }
+    #heartTiers b { display:block; color:var(--danger); margin-top:2px; font-size:14px; }
+    #heartTiers span:last-child b { color:var(--fire); }
+    #brakeHelp h2 { font-size:18px; margin:0; }
+    #brakeHelp p { margin:5px 0 8px; color:var(--muted); font-size:13px; line-height:1.5; text-wrap:pretty; }
+    #brakeHelp p b { color:var(--fg); }
+    [data-heart-rule],#heartBase { white-space:pre-line; }
     .brake-guide { background:var(--bg); border-radius:12px; padding:5px 13px; text-align:left; }
     .brake-guide div { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 0; font-size:13px; }
     .brake-guide div + div { border-top:1px solid var(--border); }
     .brake-guide b { color:var(--mode); font-variant-numeric:tabular-nums; }
     .brake-guide i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
-    #brakeHelp .clutch-note { font-size:13px; font-weight:700; color:var(--fire); margin:12px 0; }
+    #brakeHelp .clutch-note { font-size:13px; font-weight:700; color:var(--fire); margin:9px 0; }
     #closeBrakeHelp { width:100%; padding:10px; }
     .result-stack {
       position:absolute; left:50%; top:max(30%,104px); transform:translate(-50%,-50%); width:96%;
@@ -862,6 +875,14 @@
     #modalBadge { color:#ffba39; letter-spacing:4px; }
     #modalRankMsg { white-space:pre-line; }
     .round-best { color:var(--mode); font-weight:800; }
+    @media (max-width:900px) {
+      #brakeHelp,#soloHelp {
+        position:fixed;
+        padding-top:max(10px,env(safe-area-inset-top));
+        padding-bottom:max(10px,env(safe-area-inset-bottom));
+      }
+      .canvas-card:has(:is(#brakeHelp,#soloHelp):not(.hidden)) { z-index:25; }
+    }
     @media (max-height:670px) and (max-width:900px) {
       .overlay-modal { padding:7px; }
       .modal-box { padding:11px; }
@@ -877,10 +898,13 @@
       #roundModal .modal-box { padding:8px; }
       #roundModal:has(.round-best) #modalBadge { font-size:20px !important; line-height:1; }
     }
-    @media (min-width:520px) and (max-height:360px) {
-      #brakeHelp .modal-box,#roundModal .modal-box { max-width:494px; }
+    @media (min-width:520px) and (max-height:500px) {
+      #brakeHelp .modal-box { max-width:520px; }
       #brakeHelp .brake-guide { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
       #brakeHelp .brake-guide div:nth-child(2) { border-top:0; }
+    }
+    @media (min-width:520px) and (max-height:360px) {
+      #roundModal .modal-box { max-width:494px; }
       #roundModal #modalBadge { display:none; }
       #roundModal #modalTitle { margin:2px auto !important; font-size:16px !important; }
       #roundModal .btn { padding-block:6px !important; }
@@ -1021,7 +1045,7 @@
           <div id="soloHelp" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="soloHelpTitle">
             <div class="modal-box">
               <h2 id="soloHelpTitle"></h2>
-              <div id="soloRules"></div>
+              <div id="soloRules" tabindex="0"></div>
               <button id="soloReturn" class="btn btn-primary">继续游戏</button>
             </div>
           </div>
@@ -1079,17 +1103,20 @@
           <div id="brakeHelp" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="brakeTitle">
             <div class="modal-box">
               <h2 id="brakeTitle">经典冲榜 · 刹车与续命</h2>
-              <p>向上滑动出手，或按住空格再松开。<br>空中轻点画面或再按空格，每投可刹车一次。</p>
-              <div class="brake-guide">
-                <div><span>不刹车，自然立住</span><b>×1.5</b></div>
-                <div><span><i style="background:#20d999"></i>白点进绿区，完美正立</span><b>×1.2</b></div>
-                <div><span><i style="background:#6cc5ff"></i>蓝区辅助，普通刹车立住</span><b>×1.0</b></div>
-                <div><span><i style="background:#f9bd28"></i>白点进金区，瓶盖倒立</span><b>×3.0</b></div>
+              <div id="brakeRules" tabindex="0">
+                <p>上划出手，空中轻点刹车，每投限刹一次。<br>也可按住空格蓄力，松开出手，再按刹车。</p>
+                <div class="brake-guide">
+                  <div><span>不刹车，自然立住</span><b>×1.5</b></div>
+                  <div><span><i style="background:#20d999"></i>白点进绿区，完美正立</span><b>×1.2</b></div>
+                  <div><span><i style="background:#6cc5ff"></i>蓝区辅助，普通刹车立住</span><b>×1.0</b></div>
+                  <div><span><i style="background:#f9bd28"></i>白点进金区，瓶盖倒立</span><b>×3.0</b></div>
+                </div>
+                <p class="clutch-note">极限绝杀 · 最后 0.2 秒绿区刹车立住 +50%</p>
+                <p><b>高分续命</b> · <span id="heartBase"></span></p>
+                <div id="heartTiers"></div>
+                <p><b>慢镜奖励</b> · <span id="slowRule"></span></p>
+                <p><b>加旋</b> · 最多 +16 圈。练习能调速，不上榜。</p>
               </div>
-              <p class="clutch-note">极限绝杀 · 触桌前 0.2 秒内在绿区刹车并正立，额外加 50%。</p>
-              <p><b>高分续命</b> · 开局 3 颗心，倒地扣 1 颗。<br><span data-heart-rule></span></p>
-              <p><b>慢镜</b> · 点按钮预备，落地前自动放慢，也可空中按 F 或点按钮。首次立住、单投达 1 万分、每 2 连立或连续失误 2 次可补充，最多 2 次。</p>
-              <p><b>加旋</b> · 最多多转 16 圈。用「练习」重练同一投，慢镜不限量，成绩不上榜。</p>
               <button id="closeBrakeHelp" class="btn btn-primary">继续游戏</button>
             </div>
           </div>
@@ -1170,7 +1197,11 @@
         </div>
 
         <div class="training-controls">
-          <button type="button" id="slowBtn" aria-pressed="false" title="出手前预备，或飞行中按 F 启用慢镜"><svg viewBox="0 0 24 24"><path d="M8 3h8M12 3v4M6 8 4 6M18 8l2-2M12 14l4-4"/><circle cx="12" cy="14" r="8"/></svg><span id="slowText">慢镜 ×1</span></button>
+          <div id="slowStatus" role="status" aria-atomic="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M12 3v4M6 8 4 6M18 8l2-2M12 14l4-4"/><circle cx="12" cy="14" r="8"/></svg>
+            <span><b id="slowName">慢镜奖励</b><small id="slowGoal"></small></span>
+          </div>
+          <button type="button" class="hidden" id="slowBtn" title="练习中切换速度，或飞行中按 F 启用慢镜"><span id="slowText">慢镜 ∞</span></button>
           <button type="button" id="spinBtn"><svg viewBox="0 0 24 24"><path d="M4 8a9 9 0 1 1 0 8M4 3v6h6M9 13h7m-3.5-3.5v7"/></svg><span id="spinText">加旋</span></button>
           <button type="button" id="practiceBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 21 3m-5 0h5v5"/></svg><span id="practiceText">练习</span></button>
           <button type="button" id="repeatBtn" class="hidden" title="重练上一投 (R)"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 0 5"/></svg>同投</button>
@@ -1730,10 +1761,14 @@
     let activeTab = 'total';
     let isLightTheme = false;
 
-    const {START_HEARTS,MAX_HEARTS,HEART_THRESHOLD,REBIRTH_THRESHOLD,CLUTCH_SECONDS}=CLASSIC_RULES;
+    const {START_HEARTS,MAX_HEARTS,HEART_THRESHOLD,REBIRTH_THRESHOLD,CLUTCH_SECONDS,
+      DOUBLE_HEARTS,TRIPLE_HEARTS,FULL_HEARTS}=CLASSIC_RULES;
     const heartTarget = `${HEART_THRESHOLD / 10_000} 万`;
     const rebirthTarget = `${REBIRTH_THRESHOLD / 10_000} 万`;
-    const heartRule = `单投超 ${heartTarget}分加 1 颗心，最多 ${MAX_HEARTS} 颗，可反复赚。\n仅剩 1 颗时，单投超 ${rebirthTarget}分触发「绝境重生」。`;
+    const heartBase = '开局 '+START_HEARTS+' 心，倒地扣 1 心，最多 '+MAX_HEARTS+' 心。\n'+
+      '单投超 '+heartTarget+'分 +1 心，剩 1 心时超 '+rebirthTarget+'分可重生。\n每投只取最高档，掉血后还能再赚。';
+    const heartTiers = [[DOUBLE_HEARTS,'+2'],[TRIPLE_HEARTS,'+3'],[FULL_HEARTS,'补满']];
+    const heartRule = heartBase+'\n'+heartTiers.map(([score,gain])=>score/10000+' 万 '+gain).join(' · ');
     const HEART_ARRIVAL = 1.02;
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const run = {
@@ -1755,7 +1790,7 @@
       maxWobbleDeg: 0, resetTimer: 0, trail: []
     };
 
-    const fx = { confetti: [], floatTexts: [], ripples: [], shake: 0, slowMo: 1.0, camZoom: 1.0,
+    const fx = { confetti: [], floatTexts: [], ripples: [], shake: 0, camZoom: 1.0,
       clutchBurst: null, life: null, podium: null, personal: null };
     const input = {
       dragging: false,
@@ -1787,7 +1822,7 @@
       },
       onTurn:fullTurns=>sfx.playSpinTick(fullTurns)
     });
-    const {getMassProps,getOrientationErrors}=physics;
+    const {getMassProps}=physics;
     const startingMode = new URLSearchParams(location.search).get('mode');
     let mode = Object.hasOwn(MODES, startingMode) ? startingMode : 'classic';
     const isSolo = () => mode !== 'classic';
@@ -1855,6 +1890,7 @@
       if (blocked() || mode !== 'classic') return;
       clearInput();
       $('brakeHelp').classList.remove('hidden');
+      $('brakeRules').scrollTop=0;
       $('closeBrakeHelp').focus({preventScroll:true});
     };
     $('closeBrakeHelp').onclick = () => {
@@ -1892,7 +1928,7 @@
       if (life) {
         const title = document.createElement('strong');
         title.className = 'life-title';
-        title.textContent = life.rebirth ? '🔥 绝境重生  ♥ +1' : '♥ 高分续命 +1';
+        title.textContent = (life.rebirth?'🔥 ':'')+life.title+'  ♥ +'+life.gain;
         body.prepend(title);
       }
       const sub = document.createElement('small');
@@ -1903,13 +1939,18 @@
     }
 
     function awardClassicHeart(points) {
-      const rebirth = run.hearts === 1;
-      if(mode!=='classic'||run.over||!physics.gainHeart(points,run.hearts))return null;
-      // Apply the gain now, even if the player skips the celebration.
-      run.hearts++;
-      run.heartsEarned++;
-      if (rebirth) run.rebirths++;
-      fx.life = { age:0, rebirth, slot:run.hearts - 1, arrived:reducedMotion.matches };
+      if (mode!=='classic'||run.over||run.practice) return null;
+      const reward = physics.heartReward(points,run.hearts);
+      if (!reward) return null;
+      // Commit first. Skipping the flight animation cannot lose any hearts.
+      const first=run.hearts;
+      run.hearts+=reward.gain;
+      run.heartsEarned+=reward.gain;
+      if (reward.rebirth) run.rebirths++;
+      const flights=Array.from({length:reward.gain},(_,i)=>({
+        slot:first+i,delay:i*.13,arrived:reducedMotion.matches
+      }));
+      fx.life = { ...reward,age:0,flights };
       return fx.life;
     }
 
@@ -2052,7 +2093,7 @@
       stageWrap.classList.toggle('short-stage', view.h < 520);
       stageWrap.classList.toggle('wide-stage', view.w >= 495 && view.h < 410);
       stageWrap.classList.toggle('tiny-stage', view.h < 210);
-      if (fx.life) fx.life.target = null;
+      if (fx.life) for (const flight of fx.life.flights) flight.target=null;
       if (fx.podium) fx.podium.center = null;
       if (fx.personal) fx.personal.anchor = null;
 
@@ -2095,7 +2136,6 @@
 
     function resolveAttempt(success, failReason = '', isCapStand = false) {
       if (bottle.state === 'celebrating' || bottle.state === 'finished') return;
-      fx.slowMo = 1;
       bottle.state = 'celebrating';
       $('gameHud').classList.remove('in-air');
       const {points,clutch,perfect,flips,stuck,short,turns,tags}=physics.scoreLanding({
@@ -2129,7 +2169,7 @@
       if (short) {
         addFloatText(world.w/2, world.tableY - 100, '翻转不足，不扣心 · 再用力一点', '#fbbf24', true);
       } else if (stuck) {
-        const life = run.practice?null:awardClassicHeart(points);
+        const life = awardClassicHeart(points);
         if (!life && run.hearts === MAX_HEARTS && points > HEART_THRESHOLD) tags.push('生命已满');
         const improvements = run.practice?[]:recordClassic(turns, points, isCapStand, clutch);
         const style = clutch ? '极限绝杀' : isCapStand ? '瓶盖倒立' : perfect ? '完美刹车'
@@ -2243,7 +2283,7 @@
 
     window.addEventListener('keydown', (e) => {
       if (!e.repeat && !e.target.matches?.('input') && !blocked()) {
-        if(e.code==='KeyF'){e.preventDefault();coach.applySlow();return}
+        if(e.code==='KeyF' && run.practice){e.preventDefault();coach.applySlow();return}
         if(e.code==='KeyR' && run.practice){e.preventDefault();$('repeatBtn').click();return}
       }
       if (e.code === 'KeyP' && !e.repeat && !e.target.matches?.('input') && mode === 'rush') {
@@ -2332,19 +2372,6 @@
         : 1.0;
       fx.camZoom += (targetZoom - fx.camZoom) * Math.min(1, dt * 8);
 
-      const rawTurns = Math.abs(bottle.airSpin) / (Math.PI * 2);
-      const { upDeg, capDeg } = getOrientationErrors();
-      const nearTable = bottle.state === 'air' && bottle.passedApex && (world.tableY - bottle.y) < 115 && (world.tableY - bottle.y) > 25;
-      if (coach.active() || coach.armed() && !bottle.braked) {
-        fx.slowMo=1;
-      } else if (clutchWindow() || (bottle.state === 'air' && bottle.lateLock)) {
-        fx.slowMo = .48;
-      } else if (nearTable && rawTurns >= 2.65 && (upDeg < 38 || capDeg < 20)) {
-        fx.slowMo = 0.48;
-      } else {
-        fx.slowMo += (1.0 - fx.slowMo) * Math.min(1, dt * 10);
-      }
-
       for (let i = fx.confetti.length - 1; i >= 0; i--) {
         const c = fx.confetti[i];
         c.vy += 680 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vrot * dt; c.life -= dt;
@@ -2412,13 +2439,16 @@
       const life = fx.life;
       if (life) {
         life.age += dt;
-        if (!life.arrived && life.age >= HEART_ARRIVAL) {
-          life.arrived = true;
-          $('heartsDisplay').children[life.slot]?.classList.add('heart-arrived');
-          sfx.haptic(life.rebirth ? [18, 40, 35] : 18);
+        for (const flight of life.flights) {
+          const elapsed=life.age-flight.delay-HEART_ARRIVAL;
+          if (!flight.arrived && elapsed>=0) {
+            flight.arrived=true;
+            $('heartsDisplay').children[flight.slot]?.classList.add('heart-arrived');
+            if (flight===life.flights[0]) sfx.haptic(life.rebirth ? [18, 40, 35] : 18);
+          }
         }
-        if (life.age >= HEART_ARRIVAL + .62) {
-          $('heartsDisplay').children[life.slot]?.classList.remove('heart-arrived');
+        if (life.age >= HEART_ARRIVAL + life.flights.at(-1).delay + .62) {
+          for (const flight of life.flights) $('heartsDisplay').children[flight.slot]?.classList.remove('heart-arrived');
           fx.life = null;
         }
       }
@@ -2511,7 +2541,7 @@
       }
       glow.restore();
     }
-    function drawGoldHeart(x,y,size) {
+    function drawGoldHeart(x,y,size,single) {
       glow.save();
       glow.translate(x,y);
       glow.scale(size,size);
@@ -2528,22 +2558,25 @@
       glow.shadowBlur=0;
       glow.fillStyle='#92360c'; glow.textAlign='center'; glow.textBaseline='middle';
       glow.font='900 0.83px system-ui,sans-serif';
-      glow.fillText('+1',0,-.065);
+      if (single) glow.fillText('+1',0,-.065);
+      else rewardSpark(0,-.04,.4,'#fffbd9');
       rewardSpark(-.67,-.57,.24,'white');
       glow.restore();
     }
 
-    function drawHeartFlight(life) {
-      const slot = $('heartsDisplay').children[life.slot];
+    function drawHeartFlight(life,flight) {
+      const age=life.age-flight.delay;
+      if (age<0 || age>HEART_ARRIVAL+.56) return;
+      const slot = $('heartsDisplay').children[flight.slot];
       if (!slot) return;
-      if (!life.target) {
+      if (!flight.target) {
         const box = canvas.getBoundingClientRect(), end = slot.getBoundingClientRect();
-        life.target = { x:end.left-box.left+end.width/2, y:end.top-box.top+end.height/2 };
+        flight.target = { x:end.left-box.left+end.width/2, y:end.top-box.top+end.height/2 };
       }
-      const end = life.target, age = life.age;
+      const end = flight.target;
       const x = view.ox + bottle.x * view.scale;
       const y = view.oy + (world.tableY - currentVessel.H*.58) * view.scale;
-      const radius = Math.min(26, Math.max(15,view.h*.041));
+      const radius = Math.min(26, Math.max(15,view.h*.041))*(life.gain>1 ? .78 : 1);
       const point = time => {
         const t = unit((time-.22)/(HEART_ARRIVAL-.22)), lift = 1 - (1-unit(time/.27))**3;
         // The heart rises out of the bottle, arcs left, then dives into its slot.
@@ -2555,7 +2588,7 @@
         };
       };
       const p = point(age);
-      if (life.rebirth) drawRebirthFlames(x, y - radius, age, radius * 1.35);
+      if (life.rebirth && flight===life.flights[0]) drawRebirthFlames(x, y - radius, age, radius * 1.35);
       for (let i=14; i>0; i--) {
         const time = age-i*.019;
         if (time < .15 || time > HEART_ARRIVAL) continue;
@@ -2565,10 +2598,10 @@
           1.5+5*falloff, i%3 ? '#ffdf65' : '#fff9cc');
       }
       glow.globalAlpha = 1;
-      if (!life.arrived) {
+      if (!flight.arrived) {
         const size = radius * (.35 + .65*unit(age/.14) + .18*Math.sin(Math.PI*unit(age/.35))) *
           (1-.72*unit((age-.73)/.29));
-        drawGoldHeart(p.x,p.y,size);
+        drawGoldHeart(p.x,p.y,size,life.gain===1);
       } else {
         rewardBurst(end.x,end.y,(age-HEART_ARRIVAL)/.56,31);
       }
@@ -2600,7 +2633,7 @@
           rewardBurst(x+side*offset,y+8,(podium.age-.91)/.93,36);
         }
       }
-      if (fx.life) drawHeartFlight(fx.life);
+      if (fx.life) for (const flight of fx.life.flights) drawHeartFlight(fx.life,flight);
     }
 
     function drawStage() {
@@ -2788,7 +2821,7 @@
       $('brakeHelpBtn').classList.remove('hidden');
       for (const id of ['stageTrack','pauseBtn','timeBar']) $(id).classList.add('hidden');
       status.className = 'hearts-row';
-      status.title = `开局 ${START_HEARTS} 颗心。${heartRule}`;
+      status.title = heartRule;
       status.setAttribute('role', 'img');
       status.setAttribute('aria-label', `剩余 ${run.hearts} 颗心，最多 ${MAX_HEARTS} 颗`);
       status.classList.toggle('last-heart', run.hearts === 1);
@@ -2799,8 +2832,8 @@
              <path class="heart-shine" d="M5.3 7a3 3 0 0 1 2.5-2.5"/>
            </svg>
          </span>`).join('');
-      label.textContent = run.over ? '本局结束' : run.hearts === 1
-        ? `单投超 ${rebirthTarget}重生` : `单投超 ${heartTarget} +1 ♥`;
+      label.textContent = run.over ? '本局结束' : run.hearts===MAX_HEARTS ? '生命已满' : run.hearts === 1
+        ? `超 ${rebirthTarget}重生` : `超 ${heartTarget} +1 ♥`;
       $('scoreLabel').textContent = '本局得分';
       $('flipLabel').textContent = '最高圈数';
       $('scoreText').textContent = formatScore(run.score);
@@ -2990,7 +3023,7 @@
       for (const name of ['roundModal','turnToast','switchModal','brakeHelp']) $(name).classList.add('hidden');
       $('gameHud').classList.remove('in-air');
       fx.floatTexts.length = fx.ripples.length = fx.confetti.length = 0;
-      fx.camZoom = fx.slowMo = 1;
+      fx.camZoom = 1;
       fx.shake = 0;
       placeBottleReady();
       metrics.enter(mode,run.level);
@@ -3022,7 +3055,7 @@
       const title = run.score ? `本局${cloud.online ? '全网' : '本地'}第 ${rank} 名` : '下次一定立住！';
       let msg = run.score ? `经典最高分 ${formatScore(records.bestTotalScore)} · 本局绝杀 ${run.clutches} 次\n本局最高一投 ${formatScore(run.bestThrowScore)} 分`
         : '试试 35% 水量，等白点转一圈进绿区再刹车。';
-      if (run.heartsEarned) msg += `\n高分续命 ${run.heartsEarned} 次` + (run.rebirths ? ` · 绝境重生 ${run.rebirths} 次` : '');
+      if (run.heartsEarned) msg += `\n累计回复 ${run.heartsEarned} 颗心` + (run.rebirths ? ` · 绝境重生 ${run.rebirths} 次` : '');
       $('modalBadge').textContent = icon;
       $('modalTitle').textContent = title;
       $('modalRankMsg').textContent = msg;
@@ -3368,7 +3401,10 @@
       active:()=>isSolo()?mode:null,gear,resetDay:()=>startNewRun('daily') });
 
     // Bootstrap
-    document.querySelectorAll('[data-heart-rule]').forEach(el => { el.textContent = heartRule; });
+    $('heartBase').textContent=heartBase;
+    $('heartTiers').innerHTML=heartTiers.map(([score,gain])=>
+      '<span>'+score/10000+' 万分<b>♥ '+gain+'</b></span>').join('');
+    document.querySelector('[data-heart-rule]').textContent=heartRule;
     if (records.light) {
       isLightTheme = true;
       document.documentElement.classList.replace('dark', 'light');
@@ -3402,7 +3438,7 @@
       if (!blocked() && bottle.state !== 'finished') {
         updateFX(rawDt);
         const dt=coach.speed(rawDt*1000,(bottle.duration-bottle.airTime)*1000,bottle.state==='air'&&!bottle.braked);
-        physics.step(dt*.001*fx.slowMo);
+        physics.step(dt*.001);
         if (bottle.state !== 'finished') updatePlayHint();
       }
       coach.refresh();

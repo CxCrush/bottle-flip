@@ -1,6 +1,7 @@
 // Shared by the browser, the WeChat build and the headless throw tests.
 const CLASSIC_RULES={
-  START_HEARTS:3,MAX_HEARTS:5,HEART_THRESHOLD:30000,REBIRTH_THRESHOLD:20000,CLUTCH_SECONDS:.2
+  START_HEARTS:3,MAX_HEARTS:6,HEART_THRESHOLD:30000,REBIRTH_THRESHOLD:20000,CLUTCH_SECONDS:.2,
+  DOUBLE_HEARTS:100000,TRIPLE_HEARTS:200000,FULL_HEARTS:300000
 };
 function classicVessels(){
     const VESSELS = [
@@ -112,9 +113,16 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
       }
       return {points,clutch,perfect,flips,stuck,short,turns,tags,onPad};
     }
-    function gainHeart(points,hearts){
-      const {HEART_THRESHOLD,REBIRTH_THRESHOLD,MAX_HEARTS}=CLASSIC_RULES;
-      return hearts>0&&hearts<MAX_HEARTS&&points>(hearts===1?REBIRTH_THRESHOLD:HEART_THRESHOLD);
+    // Return the actual recovery. Only the highest tier applies to a landing.
+    function heartReward(points,hearts){
+      const {HEART_THRESHOLD,REBIRTH_THRESHOLD,MAX_HEARTS,DOUBLE_HEARTS,TRIPLE_HEARTS,FULL_HEARTS}=CLASSIC_RULES;
+      if(!Number.isFinite(points)||!Number.isInteger(hearts)||hearts<=0||hearts>=MAX_HEARTS)return null;
+      const rebirth=hearts===1,full=points>=FULL_HEARTS;
+      if(points<=(rebirth?REBIRTH_THRESHOLD:HEART_THRESHOLD))return null;
+      const tier=full?MAX_HEARTS:points>=TRIPLE_HEARTS?3:points>=DOUBLE_HEARTS?2:1;
+      const gain=Math.min(tier,MAX_HEARTS-hearts);
+      const title=rebirth?(full?'绝境重生 · 满心':'绝境重生'):full?'一投满心':'高分续命';
+      return {gain,rebirth,full,title};
     }
     function reset(){
       bottle.vx = 0; bottle.vy = 0; bottle.angle = 0; bottle.omega = 0;
@@ -370,6 +378,6 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
     }
 
 
-    return {reset,launch,step,vector,brake,windowAt,getMassProps,getOrientationErrors,calcRotationBaseScore,scoreLanding,gainHeart,GREEN_ARC,GOLD_ARC,ASSIST_ARC};
+    return {reset,launch,step,vector,brake,windowAt,getMassProps,getOrientationErrors,calcRotationBaseScore,scoreLanding,heartReward,GREEN_ARC,GOLD_ARC,ASSIST_ARC};
 }
 if(typeof module!=='undefined')module.exports={createClassicCore,classicVessels,CLASSIC_RULES};

@@ -1,6 +1,15 @@
 // Shared practice, timing and unlock rules. Measured time below is in ms.
 function createTrainingCore(){
-  const LIMIT=2, SPEED=.18, SLOW_MS=2850, WINDOW=510;
+  const SPEED=.18, SLOW_MS=2850, WINDOW=510;
+  const slowThreshold=mode=>mode==='classic'?10000:2500;
+  function slowTarget(mode){
+    const n=slowThreshold(mode);
+    return (n%10000===0?n/10000+'万':n)+'分';
+  }
+  function slowRule(mode){
+    const scope=mode==='trail'?'可带到下一关。':mode==='daily'?'仅限本轮。':'';
+    return '单投达 '+slowTarget(mode)+'，下一投落地前自动放慢。'+scope+'提前刹车也会消耗，奖励投不能再赚慢镜。';
+  }
   const skins=[
     {name:'清泉',goal:'初始瓶身',color:'#4cbcff',label:'AQUA'},
     {name:'青柠汽水',goal:'立住第一瓶',color:'#00bd94',label:'LIME'},
@@ -75,37 +84,44 @@ function createTrainingCore(){
   }
   function createClock(){
     const c={};
-    function reset(practice=false,auto=false){
-      Object.assign(c,{practice,armed:practice||auto,rate:SPEED,stock:1,left:0,misses:0,used:false,active:false});
+    // A successful trail throw closes the stage. Keep that one reward for
+    // the next ranked trail launch, even if the player practices in between.
+    let trailReward=false;
+    function reset(practice=false,mode='classic'){
+      Object.assign(c,{practice,mode,armed:practice||mode==='trail'&&trailReward,
+        rate:SPEED,left:0,bonus:false,used:false,active:false,flying:false});
     }
     function toggle(){
-      if(!c.practice&&!c.stock)return false;
-      if(c.practice){
-        // Cycle towards a completely unassisted retry without changing
-        // the release. A manual mid-air activation remains available.
-        if(!c.armed){c.rate=SPEED;c.armed=true}
-        else if(c.rate===SPEED)c.rate=.5;
-        else {c.rate=SPEED;c.armed=false}
-      }else c.armed=!c.armed;
+      if(!c.practice)return false;
+      if(!c.armed){c.rate=SPEED;c.armed=true}
+      else if(c.rate===SPEED)c.rate=.5;
+      else {c.rate=SPEED;c.armed=false}
       return true;
     }
-    function use(){
-      if(c.active||c.used||(!c.practice&&!c.stock))return false;
-      if(!c.practice)c.stock--;
+    function activate(){
+      if(!c.flying||c.used)return false;
       c.left=c.rate===SPEED?SLOW_MS:WINDOW/c.rate;c.active=true;c.used=true;
-      if(!c.practice)c.armed=false;
       return true;
     }
+    function use(){return c.practice&&activate()}
     function stop(){c.left=0;c.active=false}
-    function start(){stop();c.used=false}
+    function start(){
+      stop();c.flying=true;c.used=false;
+      // Spend at launch, even if an early brake skips the slow window.
+      c.bonus=!c.practice&&c.armed;
+      if(!c.practice){
+        c.armed=false;
+        if(c.mode==='trail')trailReward=false;
+      }
+    }
     // Only the simulation advances slowly. Positions, collision tests, the
     // survival clock and replay input times all use the resulting delta.
     function advance(ms,toLand,canBrake=true){
       if(!canBrake){stop();return ms}
       let normal=0;
-      if(c.armed&&!c.used&&toLand>0&&toLand-ms<=WINDOW){
+      if(c.flying&&(c.armed||c.bonus)&&!c.used&&toLand>0&&toLand-ms<=WINDOW){
         normal=Math.min(ms,Math.max(0,toLand-WINDOW));
-        use();
+        activate();
       }
       if(!c.active)return ms;
       const slow=Math.min(ms-normal,c.left);
@@ -113,20 +129,24 @@ function createTrainingCore(){
       if(c.left<=0)stop();
       return ms-slow*(1-c.rate);
     }
-    function reward(r){
-      stop();
-      c.misses=r.success?0:c.misses+1;
-      const eligible=r.success?(r.high||r.streak>0&&r.streak%2===0||r.first):c.misses>=2;
-      if(!eligible||c.practice)return false;
-      c.misses=0;
-      if(!r.success)c.armed=true;
-      if(c.stock>=LIMIT)return false;
-      c.stock++;
+    function reward({success,points,final=false}){
+      if(!c.flying)return false;
+      stop();c.flying=false;
+      // Reward throws can still heal, but cannot earn another slow window.
+      const earned=!c.practice&&!c.bonus&&!final&&success&&Number.isFinite(points)&&points>=slowThreshold(c.mode);
+      c.bonus=false;
+      if(!earned)return false;
+      c.armed=true;
+      if(c.mode==='trail')trailReward=true;
       return true;
     }
+    function finish(){
+      // Survival may time out while an earned reward is still waiting.
+      if(!c.practice&&c.mode!=='trail')c.armed=false;
+    }
     reset();
-    return {state:c,reset,start,stop,use,toggle,advance,reward};
+    return {state:c,reset,start,stop,use,toggle,advance,reward,finish};
   }
-  return {LIMIT,SPEED,SLOW_MS,WINDOW,skins,drill,progress,goal,count,unlocked,createStats,timing,correction,createClock};
+  return {slowThreshold,slowTarget,slowRule,SPEED,SLOW_MS,WINDOW,skins,drill,progress,goal,count,unlocked,createStats,timing,correction,createClock};
 }
 if(typeof module!=='undefined')module.exports=createTrainingCore;

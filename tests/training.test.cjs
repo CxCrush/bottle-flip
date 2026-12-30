@@ -5,10 +5,11 @@ const rules=require('../src/training-core.js')();
 const solo=require('../src/solo-core.js')();
 
 const arena={launchX:104,tableY:571,deskLeft:18,deskRight:412,horizScale:.56};
-function play({hz=60,power=100,aim=0,extra=0,fill=.35,index=0,at=1,lock,slow=false,world=arena,manual=false}={}){
+function play({hz=60,power=100,aim=0,extra=0,fill=.35,index=0,at=1,lock,slow=false,world=arena}={}){
   const vessel=classicVessels()[index],bottle={};
   let score,brake,impact,high=Infinity,hit=0;
-  const clock=rules.createClock();clock.reset(false,slow);
+  const clock=rules.createClock();
+  if(slow){clock.start();clock.reward({success:true,points:10000})}
   const physics=createClassicCore({bottle,world,gear:()=>({v:vessel,fill}),
     onImpact(){impact={x:bottle.x,braked:bottle.braked};clock.stop()},
     onTurn:n=>{hit=n},resolveAttempt(success,why,cap=false){
@@ -20,7 +21,6 @@ function play({hz=60,power=100,aim=0,extra=0,fill=.35,index=0,at=1,lock,slow=fal
   physics.launch(vector);clock.start();
   for(let i=0;i<hz*14&&!score;i++){
     const n=bottle.angle/Math.PI/2;
-    if(manual&&i===Math.round(hz*.4))clock.use();
     if(bottle.state==='air'&&!bottle.braked&&((lock&&n>lock-.08&&physics.windowAt())||
         (!lock&&i>=Math.round(at*hz)&&at>=0))){
       brake=physics.brake();
@@ -32,7 +32,7 @@ function play({hz=60,power=100,aim=0,extra=0,fill=.35,index=0,at=1,lock,slow=fal
     high=Math.min(high,bottle.y);
   }
   assert.ok(score,'the throw must resolve');
-  return {score,brake,hit,impact,high,vector,stock:clock.state.stock};
+  return {score,brake,hit,impact,high,vector,used:clock.state.used};
 }
 
 test('classic fixed steps give identical landing and brake timing at 30, 60 and 120 Hz',()=>{
@@ -62,31 +62,72 @@ test('targeted bonus turns add time, not distance, and a 22-turn green brake sta
   assert.ok(Math.abs(max.score.x-original.score.x)<2);
   assert.ok(Math.abs(max.high-original.high)<1);
   assert.ok(Math.abs(max.vector.duration-original.vector.duration-2.56)<1e-6);
-  assert.equal(max.stock,0);
+  assert.equal(max.used,true);
   const out=play({lock:3,aim:100});
   assert.equal(out.score.success,false,'no automatic lock beyond the table');
 });
 
-test('practice speed steps and automatic focus preserve simulation time to the activation boundary',()=>{
+test('ranked slow motion requires a successful single throw at the mode threshold',()=>{
+  for(const mode of ['classic','trail','rush','daily']){
+    const c=rules.createClock(),target=mode==='classic'?10000:2500;
+    c.reset(false,mode);
+    for(const result of [{success:true,first:true,streak:2,points:target-1},
+      {success:true,streak:4,points:target-1},{success:false,points:0},{success:false,points:target}]){
+      assert.equal(c.state.armed,false);
+      assert.equal(c.toggle(),false);
+      c.start();
+      assert.equal(c.use(),false);
+      assert.equal(c.advance(40,400),40);
+      assert.equal(c.state.used,false);
+      assert.equal(c.reward(result),false);
+    }
+    c.start();
+    assert.equal(c.reward({success:true,points:target}),true);
+    assert.equal(c.state.armed,true);
+    assert.equal(c.toggle(),false);
+    assert.equal(c.reward({success:true,points:target}),false,'one result per launch');
+    c.start();
+    assert.equal(c.state.armed,false);
+    assert.equal(c.use(),false);
+    assert.equal(c.advance(100,620),100);
+    assert.equal(c.state.active,false);
+    assert.ok(Math.abs(c.advance(50,520)-(10+40*rules.SPEED))<.0001);
+    assert.equal(c.state.active,true);
+    assert.equal(c.advance(10,500,false),10);
+    assert.equal(c.state.active,false);
+    assert.equal(c.advance(10,400),10,'the same launch cannot trigger twice');
+    assert.equal(c.reward({success:true,points:300000}),false,'a reward cannot fund its successor');
+    c.start();
+    assert.equal(c.advance(50,400),50);
+    assert.equal(c.reward({success:true,points:target}),true);
+    c.start();
+    assert.equal(c.advance(20,850,false),20);
+    assert.equal(c.state.used,false);
+    assert.equal(c.reward({success:true,points:target}),false,'an early brake still consumes the bonus');
+    assert.equal(c.state.armed,false);
+  }
+});
+
+test('only trail can carry an earned slow window to the next stage',()=>{
   const c=rules.createClock();
-  c.reset(false,true);c.start();
-  assert.equal(c.advance(100,620),100);
-  assert.equal(c.state.active,false);
-  assert.ok(Math.abs(c.advance(50,520)-(10+40*rules.SPEED))<.0001);
-  assert.equal(c.state.active,true);
-  assert.equal(c.state.stock,0);assert.equal(c.use(),false);
-  c.stop();assert.equal(c.use(),false);
-  assert.equal(c.reward({success:false}),false);
-  assert.equal(c.reward({success:false}),true);
-  assert.equal(c.state.armed,true);
-  c.start();assert.equal(c.use(),true);
-  assert.equal(c.advance(10,500,false),10);
-  assert.equal(c.state.active,false);
-  assert.ok(c.reward({success:true,high:true,streak:2}));
-  assert.equal(c.state.stock,1,'a high score on a double does not count twice');
-  assert.ok(c.reward({success:true,first:true}));
-  assert.equal(c.state.stock,2);
-  assert.equal(c.reward({success:true,streak:4}),false);
+  const earn=()=>{c.start();assert.ok(c.reward({success:true,points:15000}))};
+  for(const mode of ['classic','rush','daily']){
+    c.reset(false,mode);earn();
+    c.reset(false,mode);
+    assert.equal(c.state.armed,false);
+    c.start();assert.equal(c.reward({success:true,points:300000,final:true}),false);
+  }
+  c.reset(false,'trail');earn();
+  c.reset(false,'daily');assert.equal(c.state.armed,false);
+  c.reset(true,'trail');c.start();assert.ok(c.use());
+  assert.equal(c.reward({success:true,points:50000}),false);
+  c.reset(false,'trail');assert.ok(c.state.armed);
+  c.start();assert.ok(c.advance(10,300)<10);
+  c.reset(false,'trail');assert.equal(c.state.armed,false);
+});
+
+test('practice retains three speeds and unlimited manual slow windows without ranked rewards',()=>{
+  const c=rules.createClock();
   c.reset(true);
   assert.equal(c.state.rate,rules.SPEED);
   c.toggle();assert.equal(c.state.rate,.5);
@@ -95,7 +136,8 @@ test('practice speed steps and automatic focus preserve simulation time to the a
   c.start();assert.equal(c.advance(40,400),40);
   c.toggle();assert.equal(c.state.rate,rules.SPEED);
   for(let i=0;i<8;i++){c.start();assert.ok(c.use());c.stop()}
-  assert.equal(c.state.stock,1);
+  assert.equal(c.reward({success:true,points:1000000}),false);
+  c.reset(false);assert.equal(c.state.armed,false);
 });
 
 test('signed feedback and progress count bad taps separately from hard landings',()=>{

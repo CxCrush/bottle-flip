@@ -49,7 +49,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},now=Date.now}={}){
       state:core.survival(),rows:[],s:null,r:null,row:null,age:0,noticeAt:null,preview:null};
     Object.assign(run,{started:false,over:false,hearts:START_HEARTS,streak:0,score:0,attempts:0,
       message:'',detail:'',high:false,coasterX:289,coasterHalfW:44,shot:null,ghost:null,hit:null});
-    clock.reset(practice,data.stats.sticks<2||data.stats.shots<4);
+    clock.reset(practice,mode);
     ready();
   }
   function ready(){
@@ -128,7 +128,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},now=Date.now}={}){
     if(!classic()&&p.age>=p.r.end)soloResult();
   }
   function slow(){
-    if(run.over)return;
+    if(!state.practice||run.over)return;
     if(bottle.state==='air'){
       if(!slide()&&!pose().braked&&clock.use())buzz('light');
     }else if(bottle.state!=='settling')clock.toggle();
@@ -138,18 +138,20 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},now=Date.now}={}){
     const drill=state.practice?rules.drill(data.drills||={},key(),run.shot,focus,r.success&&run.hit?.good):null;
     const outcome={...r,mastered:drill?.mastered,streak:run.streak,lock:!!run.hit?.good,error:r.error||run.hit?.error,
       aimCap:!classic()&&state.p.level===core.CAP};
-    const charged=clock.reward({...outcome,first:!stats.sticks&&r.success,high:r.points>=(classic()?10000:2500)});
+    const p=state.p;
+    const final=daily()&&run.over||rush()&&(p.tick>=p.state.deadline||p.state.attempts>=core.MAX_ROWS);
+    const charged=clock.reward({...r,final});
     rules.count(stats,outcome);
     const label=state.practice?'practice':state.mode;
     if(!data.modes[label])data.modes[label]=rules.createStats();
     rules.count(data.modes[label],outcome);
     const newSkins=rules.unlocked(stats).flatMap((v,i)=>v&&!prior[i]?[rules.skins[i].name]:[]);
-    if(charged&&(stats.sticks<2||stats.shots<4))focus.armed=true;
     data.last[key()]=run.shot;
     run.detail=rules.correction(outcome,run.hit);
-    if(newSkins.length)run.detail='解锁 '+newSkins.join('、')+' · 在成长中换装';
+    const unlock=newSkins.length?'解锁 '+newSkins.join('、'):'';
+    if(charged)run.detail=(unlock?unlock+' · ':'')+'下投自动慢镜';
+    else if(unlock)run.detail=unlock+' · 在成长中换装';
     else if(drill?.earned)run.detail=drill.mastered?'同投三档全部达标':drill.speed+'达标 · 试试'+drill.next;
-    else if(charged)run.detail=r.success?'慢镜 +1 · 下一投可以预备':run.detail+' · 已备慢镜';
     save(data);buzz(r.success?'medium':'light');
   }
   function classicResult(success,why,cap=false){
@@ -158,9 +160,9 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},now=Date.now}={}){
     run.streak=stuck?run.streak+1:short?run.streak:0;
     if(stuck){
       run.score+=points;
-      const heart=!state.practice&&physics.gainHeart(points,run.hearts);
-      const badge=heart?(run.hearts===1?'绝境重生 +1':'续命 +1'):cap?'瓶盖倒立':clutch?'极限绝杀':'立住了';
-      if(heart)run.hearts++;
+      const heart=!state.practice&&physics.heartReward(points,run.hearts);
+      const badge=heart?heart.title+' +'+heart.gain:cap?'瓶盖倒立':clutch?'极限绝杀':'立住了';
+      if(heart)run.hearts+=heart.gain;
       run.message=badge+' · '+turns+' 圈 +'+points;
       if(!state.practice){
         run.high=run.score>data.classic;
@@ -183,6 +185,8 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},now=Date.now}={}){
   function finishRush(){
     if(run.over)return;
     run.over=true;bottle.state='finished';
+    if(focus.armed)run.detail='最长连立 '+state.p.state.chain+' 次';
+    clock.finish();
     const record=core.record(state.p.state);
     if(record&&(!data.rush||core.compare(record,data.rush)<0)){
       data.rush=record;run.high=true;save(data);

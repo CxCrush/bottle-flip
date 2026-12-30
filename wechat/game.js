@@ -74,6 +74,10 @@ function text(s,x,y,size=13,color=pale,align='center',limit=W-30,bold=true){
   g.fillText(String(s),x,y,limit);
 }
 function button(label,x,y,w,h,action,style='',size=13){
+  if(style==='status'){
+    text(label,x+w/2,y+h/2,size,mint,'center',w-5);
+    return;
+  }
   const on=style==='on',solid=style==='solid',golden=style==='gold';
   const fg=solid?'#071d34':!action?'#7186a4':golden?gold:on?theme:pale;
   const bg=solid?theme:golden?'#4b341f':on?'#1c354d':fill;
@@ -213,6 +217,7 @@ function status(values){
   if(values)tip='力度 '+values[0]+'%  ·  '+(values[1]?(values[1]<0?'左偏 ':'右偏 ')+Math.abs(values[1])+'%':'直上')+'  ·  松手出瓶';
   if(game.slide())tip='轻点止滑，停在金垫上';
   if(bottle.state==='settling')tip='等待落稳…';
+  if(!state.practice&&waiting&&focus.armed&&!run.detail&&!values)tip='这一投落地前自动放慢';
   if(state.practice&&waiting&&game.last()&&!run.detail)tip='点「同投」复现上一投的轨迹';
   box(15,bottom-40,W-30,29,'#071731db');
   text(tip,W/2,bottom-25,12,pale,'center',W-42);
@@ -226,12 +231,13 @@ function status(values){
 function controls(){
   const free=bottle.state==='ready',available=free||bottle.state==='celebrating';
   const auto=focus.armed,active=focus.active;
+  const pending=focus.bonus&&!focus.used&&!run.hit&&bottle.state==='air'&&!game.slide();
   const speed=state.practice?(auto&&focus.rate===.5?'半速':auto||active?'慢镜':'原速')+' ∞':
-    active?'慢镜中':auto?'慢镜就绪':focus.stock?'慢镜 ×'+focus.stock:'待充能';
-  const canSlow=(state.practice||focus.stock)&&!active&&(available||bottle.state==='air'&&!game.slide()&&!game.pose().braked&&!focus.used);
+    active?'慢镜中':auto?'下投慢镜':pending?'慢镜就绪':focus.bonus?'奖励投':rules.slowTarget(state.mode)+'得慢镜';
+  const canSlow=state.practice&&!active&&(available||bottle.state==='air'&&!game.slide()&&!game.pose().braked&&!focus.used);
   const h=compact?36:41;
   strip([
-    [speed,canSlow?game.slow:null,auto||active?'solid':''],
+    [speed,canSlow?game.slow:null,state.practice?(auto||active?'solid':''):'status'],
     [state.extra?'加旋 +'+state.extra:'加旋',available?()=>{panel='spin'}:null,state.extra?'on':''],
     [state.practice?'回正式':'练习',available?startPractice:null,state.practice?'on':''],
     [state.practice?'同投':'成长',available?(state.practice?(game.last()?game.repeat:null):()=>{panel='growth'}):null,state.practice?'solid':'']
@@ -288,11 +294,11 @@ function dialog(){
     back();
   }else if(panel==='help'){
     title(labels[state.mode]+' · 玩法');
-    const detail=game.classic()?['单投超 3 万分加一颗心，最多 5 颗。','剩一颗时，单投超 2 万分可重生。']:
+    const detail=game.classic()?['超 3 万分 +1 心，剩 1 心时超 2 万可重生。','达 10 万 +2 心，20 万 +3 心，30 万补满 6 心。']:
       game.rush()?['开局 15 秒，立住加时。','连立 3 次进入狂热，得分翻倍。']:
       [core.levels[p.level].hint,game.daily()?'每天北京时间零点换场，三投比最高分。':core.levels[p.level].goals.join('  ·  ')];
     ['直上划飞高，往右斜划飞得更远。','等白点到绿区点一下，金区可以倒立。',
-      '出手前点慢镜预备，空中也能手动点。','首次立住、高分、两连立或两次失误补充。',
+      '单投达 '+rules.slowTarget(state.mode)+'，下投落地前自动慢镜。','提前刹车也消耗，奖励投不能再赚慢镜。',
       ...detail,'练习中点「同投」重放，重新选刹车时机。','点左下角切换慢镜、半速、原速。','本机试玩版 · 成绩仅保存在本机。']
       .forEach((s,i)=>info(s,i===4||i===5?theme:pale,i));
     back();
@@ -305,7 +311,7 @@ function dialog(){
       game.rush()?'生存 '+(p.state.deadline/100).toFixed(1)+' 秒  ·  '+p.state.sticks+' 次立住':
       game.daily()?(goal?(run.score>goal?'超过好友目标！':'好友目标 '+format(goal)):'今日最佳 '+format(data.daily?.value||0)):'本机最佳 '+format(data.classic);
     info(record,mint,3.1);
-    info(run.high?'刷新本机最佳！':run.detail,gold,4.2);
+    info(run.high?'刷新本机最佳！'+(game.trail()&&focus.armed?' · 下投自动慢镜':''):run.detail,gold,4.2);
     const row=[['练习这一投',()=>enter(state.mode,true)]];
     if(game.daily()&&wx.shareAppMessage)row.push(['分享给朋友',()=>wx.shareAppMessage(gift())]);
     else row.push(['我的成长',()=>{panel='growth'}]);
