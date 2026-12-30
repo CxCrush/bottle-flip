@@ -334,7 +334,9 @@ test('standalone mini-game build boots without a browser and registers native to
   };
   runInNewContext(source,{wx,requestAnimationFrame:f=>{raf=f}});
   render();
-  assert.ok(labels.includes('续关 · 不计榜'));
+  assert.ok(labels.includes('续关冲榜'));
+  assert.ok(local.checkpoint.total>0);
+  assert.ok(labels.includes(local.checkpoint.total.toLocaleString('en-US')+' 分'));
   assert.ok(labels.some(s=>s.includes('第 02 关 · 月面初航')));
   assert.ok(labels.includes('慢镜 ×1'));
   tap('从头冲榜');
@@ -350,13 +352,14 @@ test('standalone mini-game build boots without a browser and registers native to
 });
 
 test('a player can reopen at every checkpoint and beat the entire route with zero starting combo',()=>{
-  let profile={},original;
+  let profile={},total=0,highest=0,turns=0,streak=0;
   for(const [index,plan] of stages.entries()){
     const g=createPlay({saved:profile,save:data=>{profile=structuredClone(data)}});
     const {course,run,data}=g;
-    assert.equal(course.s.ranked,index===0);
+    assert.equal(course.s.ranked,true);assert.equal(course.s.resuming,index>0);
     assert.equal(course.s.index,index);
-    assert.equal(run.hearts,3);assert.equal(run.streak,0);assert.equal(run.score,0);
+    assert.equal(run.hearts,3);assert.equal(run.streak,0);assert.equal(run.score,total);
+    assert.equal(course.s.carry,total);assert.equal(course.newThrowPoints(),0);
     assert.equal(course.s.started,false);assert.equal(course.s.tally.points,0);
     // From zero streak the original route sometimes needs an extra cap
     // landing. All shots still use the default bottle, original time limits
@@ -367,16 +370,23 @@ test('a player can reopen at every checkpoint and beat the entire route with zer
     if(index===19)shots.push([58,20,17.5,16]);
     for(const shot of shots.concat(shots)){
       const r=execute(g,shot);
+      total+=r.points+r.bonus;highest=Math.max(highest,r.points);
+      turns=Math.max(turns,shot[2]+(shot[4]||0));streak=Math.max(streak,run.streak);
       if(r.clear)break;
       waitFor(g,'ready');
     }
     assert.equal(course.progress(),index+1,course.stage().name);
     assert.equal(profile.journeyCleared,index+1);
     assert.equal(course.s.history.length,1);
-    assert.equal(data.bestCleared,1);
-    const ranked=[data.classic,data.classicTurn,data.classicSingle,data.classicStreak];
-    if(index===0){original=ranked;assert.equal(profile.slowStock,1)}
-    else {assert.deepEqual(ranked,original);assert.equal(course.report(),null)}
+    assert.equal(data.bestCleared,index+1);
+    assert.equal(data.classic,total);assert.equal(data.classicSingle,highest);
+    assert.equal(data.classicStreak,streak);assert.equal(data.classicTurn,turns);
+    assert.equal(profile.checkpoint.total,total);
+    assert.deepEqual(course.report(),profile.checkpoint);
+    assert.equal(clearedStages(course.report(),total),index+1);
+    assert.equal(course.report().ratings.length,index+1);
+    for(let i=0;i<=index;i++)assert.equal(course.stageResult(i).score.value,course.report().ratings[i]);
+    if(index===0)assert.equal(profile.slowStock,1);
     waitFor(g,'ready');
     if(index===19)assert.equal(course.s.notice,'final');
     else assert.equal(course.s.index,index+1);
@@ -408,6 +418,6 @@ test('replay, free practice and paid slow motion keep the same local inventory a
   assert.equal(restored.focus.stock,0);assert.equal(restored.focus.armed,false);
   assert.equal(restored.course.s.index,1);
   restored.launch([85,10]);stand(restored,4.5);
-  assert.equal(restored.data.slowStock,1);assert.equal(restored.data.bestCleared,1);
+  assert.equal(restored.data.slowStock,1);assert.equal(restored.data.bestCleared,2);
   assert.equal(restored.course.progress(),2);
 });

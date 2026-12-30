@@ -114,7 +114,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
       aimCap:run.shot.course.cap};
     const charged=clock.reward(r);
     rules.count(stats,outcome);
-    const label=state.practice?'practice':course.s.ranked?'classic':'journey';
+    const label=state.practice?'practice':course.s.resuming||course.s.replay?'journey':'classic';
     if(!data.modes[label])data.modes[label]=rules.createStats();
     rules.count(data.modes[label],outcome);
     const newSkins=rules.unlocked(stats).flatMap((v,i)=>v&&!prior[i]?[rules.skins[i].name]:[]);

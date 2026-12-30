@@ -572,7 +572,7 @@
     .score-box { align-items:center; min-width:72px; gap:2px; }
     .score-label { font-size:11px; font-weight:600; }
     .score-val { font-size:20px; color:var(--mode); }
-    #bestFlipText { color:var(--fg); }
+    #bestFlipText { color:var(--fg); white-space:nowrap; }
     .top-actions button { min-height:34px; }
     .main-area,.stage-col { gap:12px; }
     .canvas-card { isolation:isolate; border-color:var(--border); }
@@ -862,12 +862,12 @@
     #modalRankMsg { white-space:pre-line; }
     .round-best { color:var(--mode); font-weight:800; }
     @media (max-width:900px) {
-      #brakeHelp {
+      #brakeHelp,#roundModal {
         position:fixed;
         padding-top:max(10px,env(safe-area-inset-top));
         padding-bottom:max(10px,env(safe-area-inset-bottom));
       }
-      .canvas-card:has(#brakeHelp:not(.hidden)) { z-index:25; }
+      .canvas-card:has(:is(#brakeHelp,#roundModal):not(.hidden)) { z-index:25; }
     }
     @media (max-height:670px) and (max-width:900px) {
       .overlay-modal { padding:7px; }
@@ -890,7 +890,14 @@
       #brakeHelp .brake-guide div:nth-child(2) { border-top:0; }
     }
     @media (min-width:520px) and (max-height:360px) {
-      #roundModal .modal-box { max-width:494px; }
+      #roundModal .modal-box {
+        display:grid; grid-template-columns:1fr 1fr; gap:7px 12px; max-width:620px;
+      }
+      #roundModal :is(#modalTitle,#roundStats,.round-actions) { grid-column:1/-1; }
+      #roundModal #modalRankMsg { grid-row:2/4; align-self:center; }
+      #roundModal #roundStats { grid-row:4; }
+      #roundModal #roundNick,#roundModal #roundNick + div { margin:0 !important; align-self:center; }
+      #roundModal .round-actions { grid-row:5; }
       #roundModal #modalBadge { display:none; }
       #roundModal #modalTitle { margin:2px auto !important; font-size:16px !important; }
       #roundModal .btn { padding-block:6px !important; }
@@ -930,6 +937,7 @@
       .live-pill { padding-inline:4px; }
       .top-actions button { padding:5px 4px !important; }
       #topNameText { max-width:37px; }
+      #bestFlipText { font-size:12px; }
       .score-val { font-size:13px; }
       .vessel-btn { font-size:10px; }
       .score-cluster { gap:5px; }
@@ -1013,8 +1021,8 @@
               <div id="heartsDisplay" class="hearts-row"></div>
               <div id="liveRankPill" class="live-pill"></div>
               <div id="entrySwitch" class="hidden" role="group" aria-label="开局方式">
-                <button type="button" id="quickResume" title="保留闯关进度，本局不计榜" aria-pressed="false">继续闯关</button>
-                <button type="button" id="quickRank" title="从第 1 关出发，计入全球五榜" aria-pressed="false">从头冲榜</button>
+                <button type="button" id="quickResume" title="从上次过关总分继续，参与全球五榜" aria-pressed="false">继续闯关</button>
+                <button type="button" id="quickRank" title="从第 1 关重新计分，挑战更高表现分" aria-pressed="false">从头冲榜</button>
               </div>
               <button id="brakeHelpBtn" class="quick-reset-btn" aria-haspopup="dialog" aria-controls="brakeHelp">玩法</button>
               <button id="newRunBtn" class="quick-reset-btn" title="选关与重开" aria-controls="switchModal" aria-haspopup="dialog">选关</button>
@@ -1106,7 +1114,7 @@
                 <p><b>高分续命</b> · <span id="heartBase"></span></p>
                 <div id="heartTiers"></div>
                 <p><b>慢镜道具</b> · <span id="slowRule"></span></p>
-                <p><b>经典闯关</b> · 共 20 关。首次从普通重力开始，过关后自动存档。续关直达下一关，点「选关」可重玩。每局 3 颗心起步，分数和连立重新累计。续关能跳过已通过的关卡，全球五榜只比较从第 1 关出发的冲榜局。</p>
+                <p><b>经典闯关</b> · 共 20 关。首次从普通重力开始，过关后自动存档。续关从上次过关的总分继续，未过关的分数不会带入重试。从头冲榜可重新挑战表现分。两种开局都参加全球五榜，均以 3 颗心、0 连立起步。通关榜保留历史最高进度，重复过关不累加。点「选关」重玩指定关卡不上榜。</p>
                 <p><b>过关目标</b> · 顶部显示目标和进度，提示出现时就能上划。每投立住都得分，只有进关后完成指定动作的翻瓶分计入目标。连立关失手会清空本关进度，总分保留。点顶部进度条可查看目标和奖励。</p>
                 <p><b>加旋</b> · 首次通过第 2、4、7、10 关，依次解锁 +4、+8、+12、+16 圈。重开保留。</p>
               </div>
@@ -1129,7 +1137,7 @@
                   <span class="choice-icon"></span><span><b>继续闯关</b><small id="resumeTarget"></small></span>
                 </button>
                 <button class="run-choice" type="button" id="confirmSwitch">
-                  <span class="choice-icon"></span><span><b>从头冲榜</b><small>第 01 关出发 · 计入全球五榜</small></span>
+                  <span class="choice-icon"></span><span><b>从头冲榜</b><small>第 01 关从零开始 · 刷新表现分</small></span>
                 </button>
                 <div id="replayHeading">重玩已通过的关卡 <span>不上榜</span></div>
                 <div id="replayList"></div>
@@ -1138,7 +1146,7 @@
             </div>
           </div>
           <!-- Round Over Summary Modal -->
-          <div id="roundModal" class="overlay-modal hidden">
+          <div id="roundModal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
             <div class="modal-box">
               <div id="modalBadge" style="font-size:34px;">🏆🍼</div>
               <h2 id="modalTitle" style="margin:6px 0 4px; font-size:18px;">本局挑战结束！</h2>
@@ -1262,7 +1270,7 @@
           <div id="clearTrack" aria-hidden="true"></div>
           <div id="clearGoal"></div>
         </div>
-        <div id="clearRule" class="hidden">只计从头冲榜的单局纪录，同关数并列</div>
+        <div id="clearRule" class="hidden">按历史最高通关数排名，重复过关只算一次，同关并列。</div>
         <div id="leaderboardList" class="rank-list"></div>
 
         <div id="classicRules" class="rules-card">
@@ -1279,7 +1287,7 @@
           <div>最后 0.2 秒绿区刹车并立住，再加 50%。</div>
           <div>金色杯垫 ×1.5 · 极限不倒 +40% · 秒稳 +30%</div>
           <div data-heart-rule></div>
-          <div>全球榜只统计「从头冲榜」的成绩。保底和表现分计入总分，单投只算翻瓶分。</div>
+          <div>续关和从头冲榜都参与全球五榜。保底和表现分计入总分，单投只算翻瓶分。</div>
         </div>
       </aside>
     </div>
@@ -1637,7 +1645,6 @@
     records.bestThrow = null;
     rememberThrow(savedThrow?.score, savedThrow?.flips, savedThrow?.note);
     rememberThrow(records.bestSingleScore, records.bestSingleFlips, records.bestSingleNote);
-    saveRecords();
 
     // Worldwide classic boards
     const cloud = {
@@ -1679,6 +1686,7 @@
       records.bestCleared=Math.max(confirmed,records.bestCleared||0);
       records.journeyCleared=course.progress();
       if(confirmed>=records.bestCleared)records.progressPending=null;
+      if(confirmed>=records.legacyJourney?.cleared)delete records.legacyJourney;
       if(cloud.me?.bestScore>=records.bestTotalScore)records.totalPending=false;
       records.bestRunFlips = Math.max(records.bestRunFlips, total?.maxFlips || 0);
       records.bestStreak = Math.max(records.bestStreak, total?.maxStreak || 0, cloud.me?.bestStreak || 0);
@@ -1695,16 +1703,20 @@
         records.throwPending = false;
       }
       saveRecords();
-      // Cloud progress can unlock a later starting stage on a restored
-      // profile. Never pull a player out of a chosen mode or an active swipe.
-      if(course.progress()>priorProgress){
-        if(initialSession===run.session&&!run.started&&!input.dragging&&!input.spaceCharging&&!coach.reserved()&&
-           !stageWrap.querySelector('.overlay-modal:not(.hidden)')){
-          startNewRun(false,null,course.resumeIndex());
-        }else journey.refreshChoices();
-      }
+      refreshProgress(priorProgress);
       if(course.s.ranked)$('bestFlipText').textContent = Math.max(run.maxFlipsInRun,records.bestSingleFlips) + '圈';
       renderLeaderboard();
+    }
+
+    // Cloud sync and a different tab can restore more progress. Do not take
+    // over a player's active attempt, chosen mode or prepared slow motion.
+    function refreshProgress(prior) {
+      if(course.progress()<=prior)return;
+      if(initialSession===run.session&&!run.started&&!input.dragging&&!input.spaceCharging&&!coach.reserved()&&
+          !stageWrap.querySelector('.overlay-modal:not(.hidden)')){
+        startNewRun(false,null,course.resumeIndex());
+        initialSession=run.session;
+      }else journey.refreshChoices();
     }
 
     async function fetchCloudLeaderboard() {
@@ -1718,7 +1730,7 @@
         applyLeaderboard(await res.json());
         // Retry a personal record that was set while offline on the next refresh.
         const missingStreak = cloud.me && records.bestStreak > cloud.me.bestStreak;
-        if ((records.throwPending || records.streakPending || records.progressPending || records.totalPending || missingStreak) && !cloud.submitting) {
+        if ((records.throwPending || records.streakPending || records.progressPending || records.legacyJourney || records.totalPending || missingStreak) && !cloud.submitting) {
           const me = cloud.me;
           const updateAll = !me || records.bestTotalScore > me.bestScore ||
             records.bestSingleFlips > me.bestSingleFlips ||
@@ -1745,6 +1757,7 @@
           throwOnly,
           bestThrow: records.bestThrow,
           progress:records.progressPending,
+          legacyJourney:records.legacyJourney,
           score: Math.max(ranked?run.score:0, records.bestTotalScore),
           runFlips: Math.max(ranked?run.maxFlipsInRun:0, records.bestRunFlips),
           streak: Math.max(ranked?run.maxStreak:0, records.bestStreak || 0),
@@ -1842,6 +1855,7 @@
     const $ = id => document.getElementById(id);
     const mode='classic',core=flipControls;
     const course=createCampaign({world,bottle,run,records});
+    saveRecords();
     const physics = createClassicCore({
       bottle,world,course,gear:()=>({v:currentVessel,fill:fillLevel}),completeThrow,resolveAttempt,
       onBounce(){coach.bounce();sfx.playThrow(.88);sfx.haptic(20)},
@@ -2056,10 +2070,10 @@
       const previousLeader = cloud.online ? cloud.streakBoard[0] : getActiveStreakBoard()[0];
       const winsTie = best && previousLeader && previousLeader.playerId !== records.playerId &&
         previousLeader.streak === records.bestStreak && run.score >= previousLeader.score;
-      const further=course.s.cleared>(records.bestCleared||0);
+      const further=course.s.result?.clear&&course.s.cleared>(records.bestCleared||0);
       if(further){
         records.bestCleared=course.s.cleared;
-        records.progressPending=course.report();
+        records.progressPending=records.checkpoint;
       }
       if (best) {
         records.totalPending=true;
@@ -2243,7 +2257,7 @@
         if (!run.hearts) {
           run.over = true;
           metrics.finish();
-          if (course.s.ranked && run.score > 0) syncScoreToCloud(false);
+          if (course.s.ranked && run.score > course.s.carry) syncScoreToCloud(false);
         }
       }
       if(course.s.ranked)showPendingFirst();
@@ -2902,7 +2916,7 @@
          </span>`).join('');
       label.textContent = run.over ? '本局结束' : run.hearts===MAX_HEARTS ? '生命已满' : run.hearts === 1
         ? `超 ${rebirthTarget}重生` : `超 ${heartTarget} +1 ♥`;
-      $('scoreLabel').textContent = course.s.ranked?'冲榜得分':course.s.replay?'重玩·不上榜':'续关·不上榜';
+      $('scoreLabel').textContent = course.s.resuming?'续关总分':course.s.ranked?'冲榜得分':'重玩·不上榜';
       $('flipLabel').textContent = '最高圈数';
       $('scoreText').textContent = formatScore(run.score);
       $('bestFlipText').textContent = Math.max(run.maxFlipsInRun,course.s.ranked?records.bestSingleFlips:0) + '圈';
@@ -2995,12 +3009,12 @@
       const best = records.bestCleared || 0, stages = course.stages;
       const confirmed = cloud.me?.bestCleared === best && cloud.me.clearedRank;
       const title = confirmed ? '我的排名 · '+(cloud.me.clearedTied?'并列':'')+'第 '+confirmed+' 名'
-        : !best ? '通过第 1 关即可上榜' : records.progressPending && isHosted ? '本机纪录 · 待同步' : '本机通关纪录';
+        : !best ? '通过第 1 关即可上榜' : (records.progressPending||records.legacyJourney) && isHosted ? '历史进度 · 待同步' : '本机通关纪录';
       $('clearedTitle').textContent = title;
       $('myCleared').textContent = best;
       $('clearLimit').textContent = stages.length;
       $('clearGoal').textContent = best === stages.length ? '星海征服者 · 已通过全部关卡'
-        : best ? '冲榜目标 · 第 '+course.number(best)+' 关　'+stages[best].name
+        : best ? '下一目标 · 第 '+course.number(best)+' 关　'+stages[best].name
         : stages[0].name+' · 翻瓶累计 '+formatScore(stages[0].target)+' 分';
       $('clearTrack').innerHTML = stages.map((v,i) =>
         '<i class="'+(i<best?'passed':i===best?'target':'')+'"></i>').join('');
@@ -3058,6 +3072,7 @@
     }
 
     function computeCurrentRank(scoreVal) {
+      if(cloud.me?.bestScore===scoreVal&&cloud.me.scoreRank>30)return cloud.me.scoreRank;
       const rows = getActiveTotalBoard(scoreVal);
       const index = rows.findIndex(r => r.isPlayer);
       return index < 0 ? rows.length + 1 : index + 1;
@@ -3147,29 +3162,34 @@
       $('roundModal').classList.remove('hidden');
       $('gameHud').classList.remove('in-air');
       $('playHint').textContent = '';
-      const {ranked,history}=course.s;
+      const {ranked,resuming,history,carry}=course.s;
       $('roundNick').classList.toggle('hidden',!ranked);
       $('modalRankBtn').textContent = '看榜单';
       $('modalNameInput').value = records.playerName;
-      const stats = [['最终总分', formatScore(run.score)], ['最高圈数',run.maxFlipsInRun+' 圈'], ['最长连立',run.maxStreak+' 连']];
-      const rank = computeCurrentRank(run.score);
-      const icon = run.score > 0 && rank <= 3 ? '🏆' : '🍼';
-      const title = run.score ? `本局${cloud.online ? '全网' : '本地'}第 ${rank} 名` : '下次一定立住！';
-      let msg = run.score ? `经典最高分 ${formatScore(records.bestTotalScore)} · 本局绝杀 ${run.clutches} 次\n本局最高一投 ${formatScore(run.bestThrowScore)} 分`
+      const stats = [[resuming?'累计总分':'最终总分', formatScore(run.score)], ['最高圈数',run.maxFlipsInRun+' 圈'], ['最长连立',run.maxStreak+' 连']];
+      const rank = computeCurrentRank(records.bestTotalScore);
+      const icon = run.score > carry && rank <= 3 ? '🏆' : '🍼';
+      const title = run.score > carry ? `${cloud.online ? '全球' : '本地'}总分榜 · 第 ${rank} 名` : '下次一定立住！';
+      let msg = run.score > carry ? `经典最高分 ${formatScore(records.bestTotalScore)} · 本局绝杀 ${run.clutches} 次\n本局最高一投 ${formatScore(run.bestThrowScore)} 分`
         : '试试 35% 水量，等白点转一圈进绿区再刹车。';
-      if (ranked&&course.s.cleared) {
-        msg+='\n闯关 '+course.s.cleared+'/'+course.stages.length+' · 翻瓶 '+formatScore(run.score-course.s.bonus)+
-          ' 分\n保底 +'+formatScore(course.s.bonus-course.s.performance)+' · 表现 +'+formatScore(course.s.performance);
+      if(resuming)msg='接续 '+formatScore(carry)+' 分 · 本次新增 '+formatScore(run.score-carry)+' 分';
+      if(ranked&&course.progress()){
+        msg+='\n历史通关 '+course.progress()+'/'+course.stages.length+' · 本次通过 '+history.length+' 关';
+        if(history.length)msg+='\n翻瓶 +'+formatScore(course.newThrowPoints())+
+          ' · 保底 +'+formatScore(course.s.bonus-course.s.performance)+' · 表现 +'+formatScore(course.s.performance);
       }
       if (run.heartsEarned) msg += `\n累计回复 ${run.heartsEarned} 颗心` + (run.rebirths ? ` · 绝境重生 ${run.rebirths} 次` : '');
+      if(ranked&&course.resumeIndex()!==null){
+        msg+='\n下次续关从 '+formatScore(course.savedScore())+' 分开始';
+      }
       if(!ranked){
         const n=course.progress();
-        msg=(canStore?'已存进度 ':'本页进度 ')+n+' / '+course.stages.length+' 关 · 慢镜 ×'+(records.slowStock||0)+
+        msg='已通过 '+n+' / '+course.stages.length+' 关 · 慢镜 ×'+(records.slowStock||0)+
           '\n本局通过 '+history.length+' 关 · 本局得分不计入全球榜';
       }
       if(!canStore)msg+='\n无法保存到本机，请允许此网站使用存储空间。';
       $('modalBadge').textContent = ranked?icon:'🏁';
-      $('modalTitle').textContent = ranked?title:!canStore?'本局结束':course.progress()===course.stages.length?'已打通全部关卡':'闯关进度已保存';
+      $('modalTitle').textContent = ranked?title:'重玩结束';
       $('modalRankMsg').textContent = msg;
       if (run.newBests.size) {
         const best = document.createElement('span');
@@ -3387,9 +3407,9 @@
       if (board === 'streak') headline = records.bestStreak
         ? `我的最长纪录是 ${records.bestStreak} 连立，你能超过我吗？` : '比一比谁能连续立住更多次！';
       if (board === 'cleared') headline = records.bestCleared === course.stages.length
-        ? '我已经一局打通全部 '+course.stages.length+' 关！来通关榜和我并列第一吧！'
-        : records.bestCleared ? '我在疯狂立水瓶一局闯过了 '+records.bestCleared+' 关，你能超过我吗？'
-        : '来挑战疯狂立水瓶，看看谁一局能闯过更多关！';
+        ? '我已经打通全部 '+course.stages.length+' 关！来通关榜和我并列第一吧！'
+        : records.bestCleared ? '我在疯狂立水瓶闯过了 '+records.bestCleared+' 关，你能超过我吗？'
+        : '来挑战疯狂立水瓶，看看谁先打通全部关卡！';
       if ((!board||board==='total')&&records.bestCleared)headline='我在疯狂立水瓶最高闯过 '+records.bestCleared+' 关，最高分 '+formatScore(score)+'。你能超过我吗？';
       if(!board&&!course.s.ranked&&course.progress()){
         headline='我在疯狂立水瓶已通过 '+course.progress()+' / '+course.stages.length+' 关，来一起闯关吧！';
@@ -3491,8 +3511,28 @@
       let other;
       try{other=JSON.parse(e.newValue)}catch{return}
       if(other?.playerId!==records.playerId)return;
-      const n=other.journeyCleared;
-      if(Number.isInteger(n)&&n>course.progress()&&n<=course.stages.length)records.journeyCleared=n;
+      const prior=course.progress();
+      const n=other.bestCleared;
+      if(Number.isInteger(n)&&n>records.bestCleared&&n<=course.stages.length){
+        records.bestCleared=records.journeyCleared=n;
+        records.progressPending=other.progressPending||null;
+        records.legacyJourney=other.legacyJourney;
+      }
+      course.keepCheckpoint(other.checkpoint);
+      if(other.bestTotalScore>records.bestTotalScore){
+        records.bestTotalScore=other.bestTotalScore;
+        records.totalPending=other.totalPending;
+      }
+      for(const field of ['bestRunFlips','bestStreak'])if(other[field]>records[field])records[field]=other[field];
+      if(other.bestSingleFlips>records.bestSingleFlips||
+          other.bestSingleFlips===records.bestSingleFlips&&other.bestSingleScore>records.bestSingleScore){
+        records.bestSingleFlips=other.bestSingleFlips;
+        records.bestSingleScore=other.bestSingleScore;
+        records.bestSingleNote=other.bestSingleNote;
+      }
+      if(rememberThrow(other.bestThrow?.score,other.bestThrow?.flips,other.bestThrow?.note))records.throwPending=other.throwPending;
+      refreshProgress(prior);
+      renderLeaderboard();
       if(Number.isInteger(other.slowStock)){
         records.slowStock=other.slowStock;
         coach.restoreStock();
@@ -3518,6 +3558,7 @@
     renderVesselPicker();
     startNewRun(false,null,course.resumeIndex());
     initialSession=run.session;
+    window.addEventListener('online',fetchCloudLeaderboard);
     const requestedBoard = new URLSearchParams(location.search).get('board');
     const openBoard = Object.hasOwn(BOARD_LABELS, requestedBoard);
     if (openBoard) selectBoard(requestedBoard);

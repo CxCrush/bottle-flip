@@ -3,6 +3,8 @@
 // "at" uses the run total. "target" only counts the points from throws
 // that meet this stage's physical objective. Without "need" it's a single shot.
 const ROUTE_VERSION=2;
+// A continuation uses the same stage numbers but its proof can span sessions.
+const CONTINUED_REPORT=3;
 const CLASSIC_STAGES=[
   {at:0,name:'普通重力',icon:'bottle',bonus:500,opening:true,slow:1,need:1,target:1000,
     goal:'正立或倒立，累计翻瓶得分',tip:'直直上划半屏，转几圈后点绿区。可以分几投凑够 1,000 分。'},
@@ -129,11 +131,38 @@ function createCampaign({world,bottle,run,records={}}){
   }
   // Only a completed objective unlocks a gear. A high score on its own
   // never unlocks one. The best clear survives restarts and offline play.
-  // bestCleared belongs to a single ranked run. A saved journey may extend
-  // beyond it, but must never contribute a stage or a point to a leaderboard.
   const validCount=n=>Number.isInteger(n)&&n>=0&&n<=stages.length?n:0;
-  const progress=()=>Math.max(validCount(records.bestCleared),validCount(records.journeyCleared));
-  records.journeyCleared=progress();
+  // The old client kept an unranked journey separately from its best run.
+  // Import those actual clears once, without turning a high score into an
+  // invented checkpoint. An offline player's earlier proof can anchor it.
+  const prior=validCount(records.bestCleared),journey=validCount(records.journeyCleared);
+  const pending=records.progressPending;
+  const proved=clearedStages(pending,records.bestTotalScore||0,prior);
+  if(journey>Math.max(prior,proved)&&!records.checkpoint&&records.playerId){
+    records.legacyJourney={from:Math.max(1,prior,proved),cleared:journey};
+    if(proved)records.legacyJourney.previous=pending;
+    records.progressPending=null;
+  }
+  records.bestCleared=Math.max(prior,journey,proved);
+  // A checkpoint is only written on a clear. A personal high may instead
+  // include throws in a later, unfinished stage, even from a different run.
+  let savedCount=0;
+  const progress=()=>Math.max(validCount(records.bestCleared),validCount(records.journeyCleared),savedCount);
+  const savedScore=()=>savedCount===progress()?records.checkpoint?.total||0:0;
+  function keepCheckpoint(next,expected=0){
+    if(!next)return;
+    const count=clearedStages(next,Number.MAX_SAFE_INTEGER,validCount(records.bestCleared));
+    if(!count||(expected&&count!==expected)||count<progress())return;
+    if(count===savedCount&&next.total<=records.checkpoint.total)return;
+    records.checkpoint=next;
+    savedCount=count;
+  }
+  // Previously queued offline reports include the exact score at the clear.
+  keepCheckpoint(records.checkpoint);
+  keepCheckpoint(records.progressPending);
+  if(!savedCount)delete records.checkpoint;
+  if(savedCount>records.bestCleared&&records.playerId)records.progressPending=records.checkpoint;
+  records.bestCleared=records.journeyCleared=progress();
   function resumeIndex(){
     const n=progress();
     return n>0&&n<stages.length?n:null;
@@ -172,10 +201,33 @@ function createCampaign({world,bottle,run,records={}}){
     return parts.reduce((a,b)=>a+b,0)/parts.length;
   }
   const hearts=v=>v.hearts===6?' · 补满 6 心':v.hearts?' · +1 心':'';
+  const newThrowPoints=()=>run.score-s.carry-s.bonus;
+  // The old 12-stage format omitted today's opening stage and may have
+  // ratings only. Keep that report intact instead of inventing a goal.
+  function oldRoute(prefix){
+    if(!prefix?.version)return prefix;
+    return prefix.version===CONTINUED_REPORT?prefix.legacy:null;
+  }
   function report(){
-    if(!s.ranked||!s.cleared)return null;
-    return {version:ROUTE_VERSION,bottlePoints:run.score-s.bonus,total:run.score,ratings:s.history.map(r=>r.score.value),
-      goals:s.history.map(r=>r.tally)};
+    if(!s.ranked||!s.history.length)return null;
+    // Keep the prefix fixed for the whole session. Using the latest save here
+    // would append the previous clear a second time on each subsequent stage.
+    const prefix=s.prefix?.version?s.prefix:null;
+    const proof={version:ROUTE_VERSION,total:run.score,
+      bottlePoints:(s.prefix?.bottlePoints||0)+newThrowPoints(),
+      ratings:[...(prefix?.ratings||[]),...s.history.map(r=>r.score.value)],
+      goals:[...(prefix?.goals||[]),...s.history.map(r=>r.tally)]};
+    if(s.resuming){
+      proof.version=CONTINUED_REPORT;
+      // A missing prefix needs the player's prior history on the server.
+      // Never use an unrelated personal high score to fill that gap.
+      const continued=prefix?.version===CONTINUED_REPORT;
+      proof.offset=continued?prefix.offset:prefix?0:s.startIndex;
+      proof.continuedAt=continued?prefix.continuedAt:s.startIndex;
+      const legacy=oldRoute(s.prefix);
+      if(legacy)proof.legacy=legacy;
+    }
+    return proof;
   }
   const extraReward=v=>v.slow?(progress()?'':'首通慢镜 +1'):v.boost?spinReward(v):hearts(v).slice(3);
   const reward=v=>'保底 +'+money(v.bonus)+' · 表现最高 +'+money(v.bonus)+(extraReward(v)?' · '+extraReward(v):'');
@@ -185,13 +237,17 @@ function createCampaign({world,bottle,run,records={}}){
     s.tally={points:0,count:0,caps:0,capChain:0};
     s.marks=[0,0,0];
   }
-  // Only a fresh start (null) is ranked. Replaying the opening stage
-  // (explicit index 0) is a journey too, even though both begin at zero.
+  // null starts a fresh run. The first uncleared stage continues a run.
+  // Selecting an already completed stage (including 0) is a replay.
   function reset(practice=false,sample=null,from=null){
-    const ranked=!practice&&from===null;
-    const startIndex=practice||ranked?0:from;
+    const startIndex=practice||from===null?0:from;
     if(!Number.isInteger(startIndex)||!stages[startIndex]||startIndex>progress())throw new RangeError('Stage not unlocked');
-    Object.assign(s,{practice,ranked,startIndex,replay:!practice&&!ranked&&startIndex<progress(),
+    const resuming=startIndex>0&&startIndex===resumeIndex();
+    const ranked=!practice&&(from===null||resuming);
+    const prefix=resuming&&savedCount===startIndex?records.checkpoint:null;
+    const carry=prefix?.total||0;
+    if(resuming)run.score=carry;
+    Object.assign(s,{practice,ranked,resuming,startIndex,replay:!practice&&!ranked,prefix,carry,
       cleared:startIndex,bonus:0,performance:0,history:[],index:-1,notice:'',intro:0,result:null,phase:0,
       aimCap:false,reverse:false,startPhase:0,remaining:0,extensions:0,started:false,expired:false,gateHit:null,flying:false});
     clearTally();
@@ -227,7 +283,7 @@ function createCampaign({world,bottle,run,records={}}){
     const next=stages[s.cleared];
     // Journeys open the next objective directly. No artificial points or
     // skipped-stage rewards are added to the new run.
-    if(s.ranked&&run.score<next.at)return;
+    if(s.ranked&&!s.resuming&&run.score<next.at)return;
     s.index=s.cleared;s.phase=0;s.remaining=next.seconds||0;
     // The announcement is visual only. This same swipe can already launch.
     s.intro=next.opening?3.5:next.need?5:4;
@@ -283,6 +339,17 @@ function createCampaign({world,bottle,run,records={}}){
     const style=r.cap||r.perfect||!bottle.braked?1:.45;
     return [Math.min(1,r.turns/maxTurns(s.index)),style,accuracy];
   }
+  const grade=value=>value>=90?'S':value>=75?'A':value>=60?'B':'C';
+  // Older continuations may have a total rating but no per-component scores.
+  function stageResult(index){
+    if(index>=s.startIndex)return s.history[index-s.startIndex];
+    const legacy=oldRoute(s.prefix);
+    const offset=s.prefix?.version===CONTINUED_REPORT?s.prefix.offset:0;
+    const value=legacy&&index<=legacy.ratings.length?legacy.ratings[index-1]:s.prefix?.ratings[index-offset];
+    if(value===undefined)return null;
+    const base=stages[index].bonus,performance=Math.round(base*value/100);
+    return {score:{value,grade:grade(value)},bonus:base+performance,performance};
+  }
   function rating(v){
     const parts=weights(v).map((max,i)=>{
       const fraction=i===3?(v.seconds?s.remaining/v.seconds:0):
@@ -290,7 +357,7 @@ function createCampaign({world,bottle,run,records={}}){
       return Math.round(max*fraction);
     });
     const value=parts.reduce((sum,n)=>sum+n,0);
-    return {value,parts,grade:value>=90?'S':value>=75?'A':value>=60?'B':'C'};
+    return {value,parts,grade:grade(value)};
   }
   // The classic score always includes the bottle. A challenge adds a separate
   // award and can never inflate the original throw, its records or slow motion.
@@ -321,11 +388,14 @@ function createCampaign({world,bottle,run,records={}}){
       const slow=v.slow&&!progress()?v.slow:0;
       run.score+=bonus;
       s.cleared++;s.bonus+=bonus;s.performance+=performance;
-      records.journeyCleared=Math.max(progress(),s.cleared);
       s.started=false;
       Object.assign(result,{clear:true,score,unlock,base:v.bonus,performance,bonus,hearts:v.hearts||0,slow,
         final:s.cleared===stages.length});
       s.history.push({score,bonus,performance,tally:{...s.tally}});
+      if(s.ranked){
+        keepCheckpoint(report(),s.cleared);
+        records.journeyCleared=Math.max(progress(),s.cleared);
+      }
     }else if(s.started){
       if(!s.remaining){timeout();result.hint='时间到 · 下投重新计时'}
       else if(result.hit&&s.extensions<v.need-1){
@@ -449,24 +519,34 @@ function createCampaign({world,bottle,run,records={}}){
     return (bottle.duration-bottle.airTime)*1000;
   }
   reset();
-  return {s,stages,stage,number,money,progress,resumeIndex,canBoost,unlocked,nextBoost,spinReward,report,reward,extraReward,wind,windLabel,hearts,weights,maxTurns,reset,study,sample,ready,accept,position,launch,step,resolve,
+  return {s,stages,stage,number,money,progress,stageResult,resumeIndex,savedScore,keepCheckpoint,newThrowPoints,canBoost,unlocked,nextBoost,spinReward,report,reward,extraReward,wind,windLabel,hearts,weights,maxTurns,reset,study,sample,ready,accept,position,launch,step,resolve,
     compact,targetText,scoreGoal,scoreLine,goalLine,requirements,fraction,capNeeded,aimCap,objective,liveObjective,guide,status,adjust,preview,xAfter,cross,rebound,timeToLand,scale,spring,gateX};
 }
-// Historical scores have no stage history. Only attach a badge to a run
-// whose reported bonus breakdown fits the total and the unlock thresholds.
-function clearedStages(report,best){
-  if(!report||report.version!==undefined&&report.version!==ROUTE_VERSION)return 0;
-  const legacy=report.version===undefined;
+// Old score-only rows can anchor a continuation only at the number of
+// stages already confirmed for that same player by the server.
+function clearedStages(report,best,confirmed=0){
+  if(!report)return 0;
+  const legacy=report.version===undefined,continued=report.version===CONTINUED_REPORT;
+  if(!legacy&&!continued&&report.version!==ROUTE_VERSION)return 0;
   const stages=legacy?LEGACY_STAGES:CLASSIC_STAGES;
+  const offset=continued?report.offset:0;
+  if(!Number.isInteger(offset)||offset<0||!Number.isInteger(confirmed)||confirmed<0)return 0;
+  const previous=continued&&report.legacy;
+  if(previous){
+    if(!offset||previous.version!==undefined||clearedStages(previous,best)!==offset)return 0;
+  }else if(offset>confirmed)return 0;
   if(!Number.isSafeInteger(report.total)||report.total>best||
     !Number.isSafeInteger(report.bottlePoints)||report.bottlePoints<1||
-    !Array.isArray(report.ratings)||!report.ratings.length||report.ratings.length>stages.length)return 0;
+    !Array.isArray(report.ratings)||!report.ratings.length||offset+report.ratings.length>stages.length)return 0;
   // Existing clients can still sync a previously saved rating-only run.
   const {goals,ratings}=report;
+  if(continued&&(!Number.isInteger(report.continuedAt)||report.continuedAt<1||
+    report.continuedAt<offset||report.continuedAt>=offset+ratings.length))return 0;
   if((!legacy||goals!==undefined)&&(!Array.isArray(goals)||goals.length!==ratings.length))return 0;
-  let prior=report.total,bonusTotal=0;
+  let prior=report.total-(previous?previous.total:0);
+  let bonusTotal=previous?previous.total-previous.bottlePoints:0;
   for(let i=ratings.length-1;i>=0;i--){
-    const v=stages[i],rating=ratings[i];
+    const v=stages[offset+i],rating=ratings[i];
     if(!Number.isInteger(rating)||rating<0||rating>100)return 0;
     const award=v.bonus+Math.round(v.bonus*rating/100);
     bonusTotal+=award;prior-=award;
@@ -478,8 +558,11 @@ function clearedStages(report,best){
       prior-=p.points;
     }
     // Points earned after the stage opened cannot unlock it retroactively.
-    if(prior<v.at)return 0;
+    // Before the first resume, retain the original entry gates. Later
+    // entries unlock immediately, but all objective points are still required.
+    const minimum=continued&&offset+i>=report.continuedAt?0:v.at;
+    if(prior<minimum)return 0;
   }
-  return report.bottlePoints+bonusTotal===report.total?ratings.length+(legacy?1:0):0;
+  return report.bottlePoints+bonusTotal===report.total?offset+ratings.length+(legacy?1:0):0;
 }
-if(typeof module!=='undefined')module.exports={CLASSIC_STAGES,LEGACY_STAGES,ROUTE_VERSION,upgradeRoute,createCampaign,flipControls,clearedStages};
+if(typeof module!=='undefined')module.exports={CLASSIC_STAGES,LEGACY_STAGES,ROUTE_VERSION,CONTINUED_REPORT,upgradeRoute,createCampaign,flipControls,clearedStages};

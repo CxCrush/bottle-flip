@@ -157,7 +157,7 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     const drill=run.practice?rules.drill(data.drills,k,saved,c,r.success&&onTarget):null;
     const record={...r,error,lock:!!onTarget,aimCap:state.aimCap,mastered:drill?.mastered};
     rules.count(stats,record);
-    const group=run.practice?'practice':course.s.ranked?mode():'journey';
+    const group=run.practice?'practice':course.s.resuming||course.s.replay?'journey':mode();
     rules.count(data.stats[group]||=rules.createStats(),record);
     const newItems=rules.unlocked(stats).flatMap((yes,i)=>yes&&!was[i]?[rules.skins[i].name]:[]);
     if(newItems.length)data.newSkin=true;

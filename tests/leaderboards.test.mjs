@@ -220,3 +220,110 @@ test('the private clear rank remains exact outside the top 30 even in a 31-way t
     assert.equal(result.clearedBoard.at(-1).playerId,'stage_player_29');
   }
 });
+
+test('a complete offline continuation ranks all five results and never sums duplicated or stale clears',async t=>{
+  const {url,worker}=await startLocal();t.after(()=>worker.dispose());
+  const playerId='returning_player_1',nickname='跨局闯关';
+  const submit=async(progress,patch={})=>{
+    const r=await worker.dispatchFetch(url+'api/leaderboard',{method:'POST',
+      headers:{'content-type':'application/json'},body:JSON.stringify({playerId,nickname,progress,
+        score:26000,streak:2,runFlips:5,singleFlips:5,singleScore:7000,...patch})});
+    assert.equal(r.status,200);return r.json();
+  };
+  // Stages 2 and 3 together are still below the fresh-run gate at stage 3.
+  const goals=[1000,1500,4000,12000].map((points,i)=>({points,count:i===3?2:1,caps:0,capChain:0}));
+  const proof={version:3,continuedAt:1,offset:0,total:26000,bottlePoints:18500,ratings:[0,0,0,0],goals};
+  const fresh={version:2,total:1500,bottlePoints:1000,ratings:[0],goals:goals.slice(0,1)};
+  for(const bad of [{offset:-1},{offset:1},{offset:'0'},{continuedAt:0},{continuedAt:3},{continuedAt:4},
+      {continuedAt:null},{version:2},{goals:goals.with(3,{...goals[3],count:1})},
+      {goals:goals.with(2,{...goals[2],points:3999})},{bottlePoints:18501},{total:26001}]){
+    const data=await submit({...proof,...bad},{throwOnly:true});
+    assert.equal(data.me.bestCleared,0);assert.deepEqual(data.clearedBoard,[]);
+  }
+  const top=await submit(proof);
+  for(const board of ['singleBoard','spinBoard','totalBoard','streakBoard','clearedBoard']){
+    assert.equal(top[board][0].playerId,playerId);
+  }
+  assert.equal(top.me.bestCleared,4);assert.equal(top.me.clearedRank,1);
+  assert.equal(top.totalBoard[0].cleared,4);assert.equal(top.me.bestScore,26000);
+  assert.equal(top.me.bestStreak,2);assert.equal(top.me.bestThrow.score,7000);assert.equal(top.me.bestSingleFlips,5);
+  for(const report of [proof,fresh,null]){
+    const retry=await submit(report,{throwOnly:true});
+    assert.deepEqual(retry.clearedBoard,top.clearedBoard);
+    assert.equal(retry.stats.totalGames,top.stats.totalGames);
+  }
+  const tie=await submit(proof,{playerId:'returning_player_2',score:99999});
+  assert.equal(tie.clearedBoard.length,2);
+  assert.ok(tie.clearedBoard.every(r=>r.cleared===4&&r.rank===1&&r.tied));
+  const ahead=await submit(fresh,{score:200000});
+  assert.equal(ahead.me.bestScore,200000);assert.equal(ahead.me.bestCleared,4);assert.equal(ahead.me.clearedRank,1);
+  assert.equal(ahead.totalBoard[0].cleared,4);assert.equal(ahead.me.clearedTied,true);
+  assert.doesNotMatch(JSON.stringify(ahead),/goals|ratings|legacyJourney|continuedAt|bottlePoints/);
+});
+
+test('missing old scores require the same player’s previous clears and keep higher totals untouched',async t=>{
+  const {url,worker,db}=await startLocal();t.after(()=>worker.dispose());
+  const post=async(playerId,patch={})=>{
+    const r=await worker.dispatchFetch(url+'api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({playerId,nickname:'历史进度',score:90000,runFlips:4,streak:8,singleFlips:4,singleScore:8000,...patch})});
+    assert.equal(r.status,200);return r.json();
+  };
+  const player='prior_player_1',other='prior_player_2';
+  const landing=points=>({count:1,points,caps:0,capChain:0});
+  const first={version:2,total:1500,bottlePoints:1000,ratings:[0],goals:[landing(1000)]};
+  const next={version:3,offset:1,continuedAt:1,total:2500,bottlePoints:1500,ratings:[0],goals:[landing(1500)]};
+  const third={version:3,offset:2,continuedAt:2,total:6000,bottlePoints:4000,ratings:[0],goals:[landing(4000)]};
+  const base=await post(player,{progress:first});
+  assert.equal(base.me.bestCleared,1);
+  assert.equal((await post(other,{progress:next})).me.bestCleared,0);
+  assert.equal((await post(player,{progress:third,throwOnly:true})).me.bestCleared,1);
+  const second=await post(player,{progress:next,throwOnly:true});
+  assert.equal(second.me.bestCleared,2);assert.equal(second.me.bestScore,90000);
+  assert.equal(second.totalBoard[0].updatedAt,base.totalBoard[0].updatedAt);
+  assert.equal(second.me.bestStreak,8);assert.equal(second.stats.totalGames,base.stats.totalGames+1);
+  assert.equal((await post(player,{progress:third,throwOnly:true})).me.bestCleared,3);
+  await db.prepare('INSERT INTO classic_progress VALUES (?,1)').bind(other).run();
+  const tied=await post(other,{progress:third,throwOnly:true});
+  assert.equal(tied.me.clearedRank,1);assert.equal(tied.me.clearedTied,true);
+  assert.equal(tied.me.bestCleared,3);
+  assert.equal(await db.prepare('SELECT cleared FROM classic_progress WHERE player_id=?').bind(other).first('cleared'),1);
+});
+
+test('legacy unranked journey progress imports once, including a new offline clear, without extra points',async t=>{
+  const {url,worker}=await startLocal();t.after(()=>worker.dispose());
+  const id='legacy_journey_1';
+  const post=async(patch={})=>{
+    const r=await worker.dispatchFetch(url+'api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({playerId:id,nickname:'旧存档',score:50000,streak:5,singleFlips:4,singleScore:7200,throwOnly:true,...patch})});
+    assert.equal(r.status,200);return r.json();
+  };
+  const opening={version:2,total:2000,bottlePoints:1000,ratings:[100],goals:[{count:1,caps:0,capChain:0,points:1000}]};
+  const journey={from:1,cleared:4};
+  const fifth={version:3,offset:4,continuedAt:4,total:30000,bottlePoints:18000,ratings:[100],
+    goals:[{points:18000,count:1,caps:0,capChain:0}]};
+  const denied=await post({legacyJourney:journey,progress:fifth});
+  assert.equal(denied.me.bestCleared,0);
+  const baseline=await post({progress:opening});
+  assert.equal(baseline.me.bestCleared,1);
+  for(const bad of [{from:0},{from:2},{cleared:21},{cleared:2.5},{cleared:'4'},{from:-1}]){
+    assert.equal((await post({legacyJourney:{...journey,...bad},progress:fifth})).me.bestCleared,1);
+  }
+  const upgraded=await post({legacyJourney:journey});
+  assert.equal(upgraded.me.bestCleared,4);assert.equal(upgraded.me.clearedRank,1);
+  assert.equal(upgraded.totalBoard[0].cleared,4);assert.equal(upgraded.me.bestScore,50000);
+  assert.deepEqual(upgraded.streakBoard,baseline.streakBoard);assert.deepEqual(upgraded.spinBoard,baseline.spinBoard);
+  assert.deepEqual(upgraded.singleBoard,baseline.singleBoard);assert.equal(upgraded.stats.totalGames,baseline.stats.totalGames);
+  assert.equal(upgraded.totalBoard[0].updatedAt,baseline.totalBoard[0].updatedAt);
+  assert.equal((await post({legacyJourney:journey})).me.bestCleared,4);
+  const next=await post({progress:fifth});
+  assert.equal(next.me.bestCleared,5);assert.equal(next.totalBoard[0].cleared,5);
+  const stale=await post({legacyJourney:journey,progress:opening});
+  assert.equal(stale.me.bestCleared,5);
+  const offline={playerId:'legacy_journey_2',legacyJourney:{...journey,previous:opening},progress:fifth};
+  const joined=await post(offline);
+  assert.equal(joined.me.bestCleared,5);assert.equal(joined.me.clearedRank,1);assert.ok(joined.me.clearedTied);
+  assert.equal(joined.me.bestScore,50000);assert.equal(joined.clearedBoard.length,2);
+  const incorrect=await post({...offline,playerId:'legacy_journey_3',
+    legacyJourney:{...journey,previous:{...opening,total:1234}}});
+  assert.equal(incorrect.me.bestCleared,0);
+});

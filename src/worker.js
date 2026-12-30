@@ -219,6 +219,32 @@ function throwRecord(row) {
   return { score: row.score, flips: row.flips, note: row.note, achievedAt: row.achieved_at };
 }
 
+// Before ranked continuations, only the first part of a journey reached
+// D1. The old local save has one absolute stage number and no extra points.
+// Accept it only on top of the same player's prior rank or offline report.
+async function readProgress(db,playerId,score,proof,journey){
+  let prior=0;
+  if(journey||(proof?.version===campaign.CONTINUED_REPORT&&proof.offset>0&&!proof.legacy)){
+    prior=await db.prepare(
+      `SELECT MAX(COALESCE((SELECT cleared+1 FROM classic_progress WHERE player_id=?1),0),
+                  COALESCE((SELECT cleared FROM classic_progress_v2 WHERE player_id=?1),0)) AS prior`
+    ).bind(playerId).first('prior')||0;
+  }
+  let historical=0,minimum=1;
+  if(journey&&Number.isInteger(journey.from)&&journey.from>0&&Number.isInteger(journey.cleared)&&
+      journey.cleared>journey.from&&journey.cleared<=campaign.CLASSIC_STAGES.length){
+    const previous=journey.previous;
+    if(prior>=journey.from)historical=journey.cleared;
+    else if(previous&&previous.version!==campaign.CONTINUED_REPORT&&
+        campaign.clearedStages(previous,score)===journey.from){
+      historical=journey.cleared;
+      minimum=previous.total;
+    }
+  }
+  const cleared=campaign.clearedStages(proof,score,Math.max(prior,historical));
+  return cleared>historical?{cleared,minimum:Math.max(minimum,proof.total)}:{cleared:historical,minimum};
+}
+
 // Rank only players with recorded clears. Both generations of saved progress
 // can exist for one player. The old campaign began at today's stage two.
 // Player ID only fixes the display order and never breaks a shared rank.
@@ -749,12 +775,12 @@ export default {
             );
 
           const writes = [savePlayer];
-          const cleared=campaign.clearedStages(body.progress,score);
+          const {cleared,minimum}=await readProgress(env.DB,playerId,score,body.progress,body.legacyJourney);
           if(cleared){
             writes.push(env.DB.prepare(`INSERT INTO classic_progress_v2 (player_id,cleared)
               SELECT player_id, ?2 FROM leaderboard WHERE player_id=?1 AND best_score>=?3
               ON CONFLICT(player_id) DO UPDATE SET cleared=MAX(classic_progress_v2.cleared,excluded.cleared)`
-            ).bind(playerId,cleared,body.progress.total));
+            ).bind(playerId,cleared,minimum));
           }
           // A standalone streak can improve without a higher score or spin.
           // Keep the other boards' timestamps and game counter intact.

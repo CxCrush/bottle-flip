@@ -3,10 +3,10 @@ const assert=require('node:assert/strict');
 const {CLASSIC_STAGES:stages,LEGACY_STAGES,ROUTE_VERSION,upgradeRoute,createCampaign,flipControls,clearedStages}=require('../src/campaign.js');
 const {createClassicCore,classicVessels}=require('../src/classic-core.js');
 
-function arena({index=0,score=stages[index].at,record=0}={}){
+function arena({index=0,score=stages[index].at,record=0,saved={}}={}){
   const world={tableY:580,deskLeft:18,deskRight:412,launchX:104,horizScale:.56};
   const bottle={state:'ready',x:290,braked:true},run={score,hearts:3,coasterX:290,coasterHalfW:44};
-  const records={bestCleared:record};
+  const records={bestCleared:record,...structuredClone(saved)};
   const c=createCampaign({world,bottle,run,records});
   const f=createClassicCore({world,bottle,course:c,gear:()=>({v:classicVessels()[0],fill:.35}),
     resolveAttempt(){bottle.state='finished'}});
@@ -343,18 +343,20 @@ test('an ice landing needs the manual stop, while the extra heart shares the nor
   assert.equal(f.heartReward(200000,6,r.hearts),null);
 });
 
-test('saved progress continues without phantom points or a ranked report, even across score gates',()=>{
+test('continuing a historical rank takes no unverified points and can clear beyond fresh-run gates',()=>{
   const {c,records,run,s,attempt}=arena({record:1});
   assert.equal(c.resumeIndex(),1);
   c.reset(false,null,c.resumeIndex());c.ready();
-  assert.equal(s.index,1);assert.equal(s.ranked,false);
+  assert.equal(s.index,1);assert.ok(s.ranked&&s.resuming);
   assert.equal(run.score,0);assert.equal(s.cleared,1);
   assert.equal(s.history.length,0);assert.equal(c.report(),null);
   assert.equal(attempt({points:1499}).clear,false);
   const r=attempt({points:1500});
   assert.ok(r.clear);assert.equal(r.unlock,4);
   assert.equal(records.journeyCleared,2);assert.equal(records.bestCleared,1);
-  assert.equal(s.history.length,1);assert.equal(c.report(),null);
+  assert.equal(s.history.length,1);assert.equal(c.report().offset,1);
+  assert.equal(clearedStages(c.report(),run.score,1),2);
+  assert.equal(clearedStages(c.report(),run.score),0);
   assert.equal(run.score,2999+r.bonus);
   assert.ok(run.score<stages[2].at);
   c.ready();assert.equal(s.index,2);
@@ -363,7 +365,7 @@ test('saved progress continues without phantom points or a ranked report, even a
   assert.throws(()=>c.reset(false,null,3),/not unlocked/);
   assert.throws(()=>c.reset(false,null,-1),/not unlocked/);
   assert.equal(s.index,2);
-  // Back in a ranked run, every score gate and submitted rating is required.
+  // Starting over still requires every score gate and submitted rating.
   run.score=0;c.reset();c.ready();
   assert.ok(s.ranked);assert.equal(s.cleared,0);assert.equal(c.report(),null);
   assert.equal(attempt({points:1000,turns:1,perfect:false,onPad:false},0,95).slow,0);
@@ -394,8 +396,7 @@ test('opening gift is only for a first clear, replay zero is unranked, practice 
 });
 
 test('a saved final challenge resets quotas and clocks and completes only its own grade',()=>{
-  const {c,s,records,attempt,run}=arena({record:4});
-  records.journeyCleared=19;
+  const {c,s,records,attempt,run}=arena({record:19});
   c.reset(false,null,c.resumeIndex());c.ready();
   assert.equal(s.index,19);assert.equal(s.started,false);assert.equal(s.remaining,30);
   assert.equal(run.score,0);assert.ok(c.canBoost(16));
@@ -407,7 +408,134 @@ test('a saved final challenge resets quotas and clocks and completes only its ow
   for(let i=0;i<6;i++)assert.ok(!hit().clear);
   assert.ok(hit().final);c.ready();
   assert.equal(s.history.length,1);assert.equal(s.notice,'final');
-  assert.equal(c.progress(),20);assert.equal(records.bestCleared,4);
-  assert.equal(c.resumeIndex(),null);assert.equal(c.report(),null);
+  assert.equal(c.progress(),20);assert.equal(records.bestCleared,19);
+  assert.equal(c.resumeIndex(),null);assert.equal(clearedStages(c.report(),run.score,19),20);
   c.accept();c.ready();assert.equal(s.index,-1);assert.equal(s.notice,'');
+});
+
+test('a retry restores the clear total, drops unfinished throws and never repeats a stage reward',()=>{
+  const {c,run,records,s,attempt}=arena();
+  const first=attempt({points:49000});
+  assert.equal(first.bonus,1000);assert.equal(c.savedScore(),50000);
+  const before=structuredClone(records.checkpoint);
+  const resume=()=>{c.reset(false,null,c.resumeIndex());c.ready()};
+  for(let n=0;n<3;n++){
+    resume();
+    assert.ok(s.ranked&&s.resuming&&!s.replay);
+    assert.equal(run.score,50000);assert.equal(c.newThrowPoints(),0);
+    assert.equal(c.report(),null);assert.equal(s.index,1);
+    assert.equal(attempt({points:8000,turns:1}).clear,false);
+    assert.equal(run.score,58000);assert.equal(c.newThrowPoints(),8000);
+    assert.equal(c.savedScore(),50000);assert.deepEqual(records.checkpoint,before);
+  }
+  resume();
+  const second=attempt({points:1500});
+  assert.equal(run.score,50000+1500+second.bonus);
+  const previous=structuredClone(records.checkpoint);
+  assert.equal(previous.total,run.score);assert.equal(previous.bottlePoints,50500);
+  assert.deepEqual(previous.ratings,[100,100]);
+  assert.equal(s.history.length,1);assert.equal(c.stageResult(0).score.grade,'S');
+  const third=attempt({points:4000});
+  assert.ok(third.clear);
+  assert.equal(run.score,previous.total+4000+third.bonus);
+  assert.equal(c.newThrowPoints(),5500);
+  const recorded=structuredClone(records.checkpoint);
+  assert.deepEqual(recorded,c.report());
+  assert.equal(recorded.bottlePoints,54500);assert.equal(recorded.version,3);
+  assert.equal(recorded.offset,0);assert.equal(recorded.continuedAt,1);
+  assert.deepEqual(recorded.ratings,[100,100,100]);
+  assert.equal(clearedStages(recorded,run.score),3);
+  assert.ok(!attempt({points:5000}).clear);
+  assert.deepEqual(records.checkpoint,recorded);
+  const restored=arena({saved:{...records,bestCleared:3,bestTotalScore:run.score}});
+  restored.c.reset(false,null,restored.c.resumeIndex());restored.c.ready();
+  assert.equal(restored.run.score,recorded.total);assert.equal(restored.s.index,3);
+  assert.equal(restored.s.tally.count,0);assert.equal(restored.s.remaining,10);
+  assert.equal(restored.c.stageResult(2).score.grade,'S');
+  assert.equal(restored.c.report(),null);
+  for(let i=0;i<2;i++)restored.attempt({points:6000});
+  const proof=restored.c.report();
+  assert.equal(proof.continuedAt,1);assert.equal(proof.bottlePoints,66500);
+  assert.equal(clearedStages(proof,restored.run.score),4);
+});
+
+test('a higher score can replace the same checkpoint, never an earlier stage or an unranked replay',()=>{
+  const {c,run,records,attempt}=arena();
+  const restart=from=>{run.score=0;c.reset(false,null,from);c.ready()};
+  attempt({points:12000});
+  const original=c.savedScore();
+  restart();attempt({points:1000});assert.equal(c.savedScore(),original);
+  restart();attempt({points:14000});assert.equal(c.savedScore(),original+2000);
+  restart();attempt({points:1000});attempt({points:1500});
+  const two=structuredClone(records.checkpoint);
+  assert.equal(two.total,run.score);assert.ok(two.total<original);
+  assert.equal(c.resumeIndex(),2);
+  restart();attempt({points:999999});assert.deepEqual(records.checkpoint,two);
+  restart(1);attempt({points:999999});attempt({points:999999});
+  assert.equal(c.report(),null);assert.deepEqual(records.checkpoint,two);assert.equal(c.progress(),2);
+  restart(c.resumeIndex());assert.equal(run.score,two.total);assert.equal(c.stage().name,'逆风着陆');
+  assert.equal(c.newThrowPoints(),0);
+});
+
+test('local pre-ranking journeys upgrade once, with no guessed score or synthetic stage grades',()=>{
+  const {records:original,attempt}=arena();
+  attempt({points:4000});
+  const progressPending=original.checkpoint;
+  const profile={playerId:'former_player',routeVersion:2,bestCleared:1,bestTotalScore:900000,progressPending};
+  const exact=arena({saved:profile});
+  exact.c.reset(false,null,exact.c.resumeIndex());exact.c.ready();
+  assert.equal(exact.run.score,5000);assert.equal(exact.s.index,1);
+  assert.equal(exact.records.legacyJourney,undefined);
+  const older=arena({saved:{...profile,journeyCleared:6}});
+  assert.deepEqual(older.records.legacyJourney,{from:1,cleared:6,previous:progressPending});
+  assert.equal(older.records.progressPending,null);
+  assert.equal(older.records.bestCleared,6);assert.equal(older.records.checkpoint,undefined);
+  older.c.reset(false,null,older.c.resumeIndex());older.c.ready();
+  assert.equal(older.s.index,6);assert.equal(older.run.score,0);
+  assert.equal(older.c.stageResult(0),null);assert.equal(older.c.canBoost(8),true);
+  delete older.records.legacyJourney;
+  const copy=arena({saved:older.records});
+  assert.equal(copy.records.legacyJourney,undefined);assert.equal(copy.c.resumeIndex(),6);
+  for(const invalid of [-1,1.5,'19',21]){
+    const {c,records}=arena({saved:{...profile,journeyCleared:invalid,progressPending:null,
+      checkpoint:{...progressPending,total:10000000}}});
+    assert.equal(records.legacyJourney,undefined);assert.equal(c.resumeIndex(),1);assert.equal(c.savedScore(),0);
+  }
+});
+
+test('a new cloud or tab checkpoint cannot alter the score in an active attempt',()=>{
+  const {c,records,run,attempt}=arena();
+  attempt({points:1500});
+  c.reset(false,null,c.resumeIndex());c.ready();
+  const active=c.s.carry;
+  const other=arena();other.attempt({points:35000});
+  c.keepCheckpoint(other.records.checkpoint);
+  assert.equal(c.savedScore(),36000);assert.equal(run.score,active);
+  const result=attempt({points:2000});
+  assert.equal(c.report().total,active+result.points+result.bonus);
+  assert.equal(c.report().bottlePoints,3500);assert.equal(clearedStages(c.report(),run.score),2);
+  assert.equal(records.checkpoint.total,run.score);
+});
+
+test('an unsent 12-stage score survives the switch to twenty stages and later offline continuations',()=>{
+  const old={total:55072,bottlePoints:53352,ratings:[72]};
+  const {c,run,records,attempt}=arena({saved:{playerId:'old_rank_player',bestTotalScore:120000,
+    bestCleared:2,journeyCleared:2,progressPending:old}});
+  c.reset(false,null,c.resumeIndex());c.ready();
+  assert.equal(c.stageResult(0),null);assert.equal(c.stageResult(1).score.grade,'B');
+  assert.equal(run.score,old.total);assert.equal(c.s.index,2);
+  const third=attempt({points:4000});
+  const prefix=c.report();
+  assert.equal(prefix.total,old.total+4000+third.bonus);
+  assert.equal(prefix.bottlePoints,old.bottlePoints+4000);assert.deepEqual(prefix.legacy,old);
+  assert.equal(clearedStages(prefix,120000),3);
+  for(const patch of [{offset:1},{legacy:null},{legacy:{...old,total:55555}},{legacy:prefix}]){
+    assert.equal(clearedStages({...prefix,...patch},120000),0);
+  }
+  c.reset(false,null,c.resumeIndex());c.ready();
+  assert.equal(c.stageResult(1).score.value,72);assert.equal(c.stageResult(2).score.grade,'S');
+  assert.equal(run.score,prefix.total);assert.ok(!attempt({points:6000}).clear);
+  assert.ok(attempt({points:6000}).clear);
+  assert.equal(clearedStages(records.checkpoint,120000),4);
+  assert.equal(records.checkpoint.bottlePoints,old.bottlePoints+16000);
 });

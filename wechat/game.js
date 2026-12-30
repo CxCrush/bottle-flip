@@ -165,12 +165,12 @@ function timing(){
 }
 function topBar(){
   const y=header-20,v=course.stage(),next=stages[s.cleared];
-  text(state.practice?'自由练习':s.ranked?'经典冲榜':s.replay?'重玩 · 不计榜':'续关 · 不计榜',12,y,17,pale,'left',W*.28);
+  text(state.practice?'自由练习':s.resuming?'续关冲榜':s.ranked?'经典冲榜':'重玩 · 不计榜',12,y,17,pale,'left',W*.28);
   text(format(run.score)+' 分',W*.32,y,16,theme,'left',W*.34);
   const h=top-header-6,r=s.result;
   const name=state.practice?'自由练习':r?.clear?'第 '+course.number(s.index)+' 关通过':
     !next?'全部通关':v?course.number(s.index)+' / '+stages.length+'　'+v.name:'普通重力 · 冲分';
-  const status=state.practice?'不计榜':r?.clear?r.score.grade+' 级 · 闯关 +'+format(r.bonus):!next?(s.ranked?'继续冲榜':'进度已保存'):
+  const status=state.practice?'不计榜':r?.clear?r.score.grade+' 级 · 闯关 +'+format(r.bonus):!next?(s.ranked?'继续冲榜':'重玩完成'):
     !v?'还差 '+format(Math.max(0,next.at-run.score))+' 分':course.scoreLine()+
       (v.seconds?' · '+(s.remaining>0?(Math.ceil(s.remaining*10)/10).toFixed(1)+' 秒':'压哨'):'');
   const tone=!next||r?.clear?gold:theme;
@@ -193,8 +193,8 @@ function status(values){
   text(state.practice?'练习中 · 不计榜':tag,15+hearts/2,top+25,13,
     state.practice?theme:'#ff8593','center',hearts-6);
   if(quick){
-    strip([['继续闯关',()=>{if(s.ranked)enter(false,next)},s.ranked?'':'solid'],
-      ['从头冲榜',()=>{if(!s.ranked)enter()},s.ranked?'solid':'']],top+9,31,hearts+20,W-hearts-135,4,11);
+    strip([['继续闯关',()=>{if(!s.resuming)enter(false,course.resumeIndex())},s.resuming?'solid':''],
+      ['从头冲榜',()=>{if(s.resuming)enter()},s.resuming?'':'solid']],top+9,31,hearts+20,W-hearts-135,4,11);
   }
   button('玩法',W-110,top+9,45,31,()=>{panel='help'},'',12);
   button(state.practice?'重练':'选关',W-60,top+9,45,31,state.practice?()=>enter(true):choose,'',12);
@@ -293,13 +293,13 @@ function dialog(){
   if(kind==='choose'){
     const n=course.progress(),next=course.resumeIndex();
     title('选关与重开');
-    info('进度 '+n+' / '+stages.length+' 关　慢镜 ×'+(data.slowStock||0)+' / 3　冲榜最高 '+data.bestCleared+' 关',mint,-.25);
-    info('新局 3 颗心，分数和连立归零，保留加旋和慢镜。',pale,.7);
+    info('进度 '+n+' / '+stages.length+' 关　慢镜 ×'+(data.slowStock||0)+' / 3　存档 '+format(course.savedScore())+' 分',mint,-.25);
+    info('续关保留过关总分。两种开局都计榜，连立归零。',pale,.7);
     const starts=[['从头冲榜',()=>enter(),'gold']];
-    if(next!==null)starts.unshift(['继续闯关 · 第 '+course.number(next)+' 关',()=>enter(false,next),'solid']);
+    if(next!==null)starts.unshift(['继续闯关 · 第 '+course.number(next)+' 关',()=>enter(false,course.resumeIndex()),'solid']);
     items(starts,105,13);
     if(n){
-      info('已过关卡可重玩 · 续关和重玩均不计榜',soft,3.7);
+      info('选关重玩 · 不计榜，不更改续关存档',soft,3.7);
       for(let j=0;j<10;j++){
         const i=10*mapPage+j;
         if(i>=n)break;
@@ -311,16 +311,16 @@ function dialog(){
     if(n>10)nav.unshift([mapPage?'上一页':'下一页',()=>{mapPage=1-mapPage}]);
     items(nav,h-56);
   }else if(kind==='map'){
-    title(s.ranked?'冲榜 · 本局通过 '+s.cleared+' 关':'已存进度 '+course.progress()+' / '+stages.length+' 关');
-    info('翻瓶 '+format(run.score-s.bonus)+'　保底 '+format(s.bonus-s.performance)+'　表现 '+format(s.performance),mint);
+    title(s.resuming?'续关 · 已通过 '+s.cleared+' 关':s.ranked?'冲榜 · 本局通过 '+s.cleared+' 关':'已存进度 '+course.progress()+' / '+stages.length+' 关');
+    info((s.resuming?'接续 '+format(s.carry)+'　':'')+'翻瓶 '+format(course.newThrowPoints())+'　保底 '+format(s.bonus-s.performance)+'　表现 '+format(s.performance),mint);
     const current=course.stage();
     if(current&&!s.result?.clear&&!state.practice){
       info(current.goal+' · '+course.goalLine(current),gold,.88);
       info(course.reward(current),theme,1.7);
     }else info('翻瓶分照常计入总分，达成全部条件再领过关奖励。',pale,1.2);
     stages.slice(mapPage*10,mapPage*10+10).forEach((v,row)=>{
-      const i=mapPage*10+row,r=s.history[i-s.startIndex];
-      const status=r?r.score.grade+' 级 '+r.score.value+' 分　+'+format(r.bonus):i===s.index?'挑战中':s.ranked?format(v.at)+' 分解锁':i<course.progress()?'已通过':'待解锁';
+      const i=mapPage*10+row,r=course.stageResult(i);
+      const status=r?r.score.grade+' 级 '+r.score.value+' 分　+'+format(r.bonus):i===s.index?'挑战中':s.ranked&&!s.resuming?format(v.at)+' 分解锁':i<course.progress()?'已通过':'待解锁';
       const tone=r?gold:i===s.index?theme:soft;
       text(course.number(i)+'  '+v.name,x+24,y+144+row*24,13,tone,'left',w*.4);
       text(status,x+w-24,y+144+row*24,12,tone,'right',w*.48);
@@ -328,9 +328,9 @@ function dialog(){
     items([[mapPage?'第 1 – 10 关':'第 11 – 20 关',()=>{mapPage=1-mapPage}],['选关',choose],['继续游戏',resume,'solid']],h-56,12);
   }else if(kind==='final'){
     title('星海征服者　'+stages.length+' / '+stages.length);
-    for(let j=0;j<2;j++)info(s.history.slice(j*10,j*10+10).map(r=>r.score.grade).join('　'),gold,j*.78-.33);
+    for(let j=0;j<2;j++)info(stages.slice(j*10,j*10+10).map((_,i)=>course.stageResult(j*10+i)?.score.grade||'✓').join('　'),gold,j*.78-.33);
     text(format(run.score)+' 分',W/2,y+113,25,gold);
-    info('翻瓶得分　'+format(run.score-s.bonus),pale,3.4);
+    info((s.resuming?'接续 '+format(s.carry)+'　':'')+'翻瓶得分 '+format(course.newThrowPoints()),pale,3.4);
     info('过关保底　+'+format(s.bonus-s.performance),pale,4.5);
     info('表现加分　+'+format(s.performance),pale,5.6);
     info('六心补满，连立保留。',mint,7);
@@ -368,14 +368,14 @@ function dialog(){
       '首通第 1 关或单投达 1 万送慢镜，跨局存 3 个。','空中点立即用，出手前可预选或取消。',
       '超 3 万分 +1 心，剩 1 心时超 2 万可重生。','达 10 万 +2 心，20 万 +3 心，30 万补满 6 心。',
       '翻瓶分、过关保底和表现奖励都计入总分。','表现每得 1 分，多拿保底的 1%。',
-      '练习中点「同投」重放，重新选刹车时机。','续关、重玩不计榜，进度和道具保存在本机。']
+      '练习中点「同投」重放，重新选刹车时机。','续关计入本机纪录，保存上次过关时的总分。']
       .forEach((line,i)=>info(line,i===4||i===5?theme:pale,i));
     back();
   }else{
-    title('本局结束 · 闯过 '+s.history.length+' 关');
-    info(storageError?'无法写入本机存档':!s.ranked?'已存进度 '+course.progress()+' 关 · 本局不计榜':run.high?'刷新本机最佳！':'本机最佳 '+format(data.classic),mint);
+    title(s.resuming?'续关 · 已通过 '+s.cleared+' 关':'本局结束 · 闯过 '+s.history.length+' 关');
+    info(storageError?'无法写入本机存档':!s.ranked?'重玩不计榜':course.resumeIndex()!==null?'下次续关从 '+format(course.savedScore())+' 分开始':run.high?'刷新本机最佳！':'本机最佳 '+format(data.classic),mint);
     text(format(run.score),W/2,y+111,29,theme);
-    info('翻瓶得分 '+format(run.score-s.bonus),pale,3.2);
+    info((s.resuming?'接续 '+format(s.carry)+'　':'')+'翻瓶得分 '+format(course.newThrowPoints()),pale,3.2);
     info('保底 +'+format(s.bonus-s.performance)+'　表现 +'+format(s.performance),gold,4.3);
     const row=[['练习这一投',()=>enter(true)]];
     if(wx.shareAppMessage)row.push(['分享给朋友',()=>wx.shareAppMessage(gift())]);
@@ -383,7 +383,7 @@ function dialog(){
     items(row,h-104);
     const next=course.resumeIndex();
     const runs=[['从头冲榜',()=>enter(),next===null?'solid':'']];
-    if(next!==null)runs.unshift(['继续闯关 · 第 '+course.number(next)+' 关',()=>enter(false,next),'solid']);
+    if(next!==null)runs.unshift(['继续闯关 · 第 '+course.number(next)+' 关',()=>enter(false,course.resumeIndex()),'solid']);
     items(runs,h-56,13);
   }
 }
