@@ -19,6 +19,8 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
   const rail=$('coachRail'),panel=$('studyPanel'),pointer=$('rhythmDot'),readout=$('rhythmNote');
   const state={extra:0,flight:false,hit:null,phase:0,caption:'',gain:'',lastMode:'',result:null};
   const canBrake=()=>bottle.state==='air'&&state.flight&&!state.hit&&!state.landed;
+  const waiting=()=>bottle.state==='ready'||bottle.state==='celebrating';
+  const canSlow=locked=>!locked&&!run.over&&clock.canUse(canBrake(),waiting());
   const earlyGuide=()=>stats.sticks<2||stats.shots<4;
   function enter(){
     if(!course.canBoost(state.extra))state.extra=0;
@@ -29,22 +31,27 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     show(panel,false);show(rail,false);refresh();
   }
   function refresh(){
-    const locked=blocked(),inAir=bottle.state==='air',free=bottle.state==='ready'||bottle.state==='celebrating'||bottle.state==='finished';
-    const signature=[mode(),locked,inAir,free,run.practice,run.over,c.stock,c.earned,c.active,c.armed,c.rate,c.used,canBrake(),course.s.index,state.extra,course.unlocked(),data.boostSeen,!!data.newSkin,!!validLast()].join('/');
+    const locked=blocked(),free=waiting()||bottle.state==='finished',slowEnabled=canSlow(locked);
+    // Contact can render during celebration before reward() ends the flight.
+    // Even when inventory stays the same, the next tap now preselects.
+    const signature=[mode(),locked,free,run.practice,run.over,c.flying,slowEnabled,c.stock,c.earned,c.active,c.armed,c.rate,c.used,
+      course.s.index,state.extra,course.unlocked(),data.boostSeen,!!data.newSkin,!!validLast()].join('/');
     if(c.active)slow.style.setProperty('--remaining',clock.fraction().toFixed(3));
     if(signature===state.controls)return;
     state.controls=signature;
-    slow.disabled=locked||run.over||!clock.canUse(canBrake(),free);
+    slow.disabled=!slowEnabled;
     const [name,detail]=clock.label();
+    const settling=c.flying&&c.stock>0&&!c.used&&!canBrake();
     set($('slowName'),name);
-    set($('slowGoal'),!run.practice&&!c.stock&&!c.used&&course.stage()?.opening?'过关可得':detail);
+    set($('slowGoal'),!run.practice&&!c.stock&&!c.used&&course.stage()?.opening?'过关可得':settling?'落稳后预选':detail);
     slow.classList.toggle('stocked',!run.practice&&c.stock>0);
     slow.classList.toggle('earned',c.earned);
     slow.classList.toggle('active',c.active);
     slow.setAttribute('aria-pressed',String(c.armed||c.active));
     slow.title=run.practice?'切换练习速度，空中可按 F 减速':c.active?'慢镜生效中，轻点画面刹车':
       !c.stock?'过第 1 关或单投达 1 万分可得，最多存 3 个':
-      inAir?'点按或按 F 立即减速':c.armed?'取消本投的落地慢镜 (F)':'预选本投的落地慢镜 (F)，也可在空中直接用';
+      settling?'落稳后可预选下一投的慢镜':c.flying&&c.used?'本投已用过慢镜':
+      c.flying?'点按或按 F 立即减速':c.armed?'取消本投的落地慢镜 (F)':'预选本投的落地慢镜 (F)，也可在空中直接用';
     $('stageWrap').classList.toggle('in-focus',c.active);
     const max=course.unlocked(),fresh=max>(data.boostSeen||0);
     set($('spinText'),state.extra?'加旋 +'+state.extra:'加旋');
@@ -195,8 +202,7 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     return '';
   }
   function applySlow(){
-    const waiting=bottle.state==='ready'||bottle.state==='celebrating';
-    if(blocked()||run.over||!clock.canUse(canBrake(),waiting))return;
+    if(!canSlow(blocked()))return;
     const changed=canBrake()?clock.use():clock.toggle();
     if(changed)sfx.haptic(15);
     refresh();
