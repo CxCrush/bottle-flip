@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="疯狂立水瓶" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0b1120" />
-  <meta name="description" content="上滑翻瓶，挑战经典二十关。每投立住都计分，通关再拿保底分和表现分，冲击全球四榜。" />
+  <meta name="description" content="上滑翻瓶，挑战经典二十关。每投立住都计分，通关再拿保底分和表现分，冲击全球五榜。" />
   <title>疯狂立水瓶 · 天台挑战</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍼</text></svg>" />
   <style>
@@ -351,7 +351,7 @@
     }
     .tab-group {
       display:grid;
-      grid-template-columns:3.3fr 6.2fr 3.3fr 5.2fr;
+      grid-template-columns:repeat(5,minmax(0,1fr));
       gap:3px;
       background:var(--bg);
       border:1px solid var(--border);
@@ -821,6 +821,26 @@
     .single-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; line-height:1.55; color:var(--muted); }
     .single-summary strong { display:block; color:var(--fg); font-size:13px; }
     .single-summary b { white-space:nowrap; color:var(--mode); font-size:17px; font-variant-numeric:tabular-nums; }
+    #clearedSummary {
+      flex:none; padding:10px 13px 11px; border-radius:13px;
+      background:linear-gradient(110deg,var(--mode-wash),var(--card));
+      border:1px solid color-mix(in srgb,var(--mode) 33%,var(--border));
+      font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums;
+    }
+    .clear-heading { display:flex; justify-content:space-between; gap:6px; align-items:center; }
+    .clear-heading strong { font-size:14px; color:var(--fg); }
+    .clear-heading > span { white-space:nowrap; }
+    #myCleared { font-size:22px; color:var(--mode); font-weight:850; }
+    #clearTrack { display:flex; gap:3px; margin:8px 0 10px; }
+    #clearTrack i { height:6px; border-radius:2px; flex:1; background:color-mix(in srgb,var(--muted) 26%,transparent); }
+    #clearTrack i.passed { background:var(--mode); }
+    #clearTrack i.target { box-shadow:inset 0 0 0 1px var(--mode); background:transparent; }
+    #clearRule { color:var(--muted); font-size:12px; margin-bottom:-4px; }
+    .rank-empty { color:var(--muted); text-align:center; font-size:13px; padding:18px 5px; }
+    .rank-row.clear-row { min-height:56px; font-variant-numeric:tabular-nums; }
+    .clear-row .rank-medal { width:26px; }
+    .clear-row .rank-points { font:850 19px/1.2 system-ui,sans-serif; gap:4px; }
+    .clear-row.first-place .rank-points { color:var(--fire); }
     .rank-throw { display:grid; min-width:0; gap:3px; }
     .rank-throw .rank-sub { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .rank-points { color:var(--mode); font-size:14px; font-weight:750; }
@@ -925,11 +945,14 @@
       .stage-track small { display:none; }
       .live-pill,.hearts-row,.quick-reset-btn { padding:4px 6px; font-size:11px; }
     }
-    @media (max-height:565px) and (min-width:590px) and (max-width:900px) {
+    @media (max-height:565px) and (min-width:540px) and (max-width:900px) {
       .leader-panel { max-height:94dvh; gap:9px; }
       .board-nav { display:grid; grid-template-columns:1fr auto; align-items:center; gap:10px; padding-block:8px; }
       .tab-group { margin:0; min-width:260px; }
       .single-summary strong { display:inline-block; margin-right:10px; }
+      #clearedSummary { padding:6px 12px 9px; }
+      #clearTrack { margin:4px 0 7px; height:5px; }
+      #myCleared { font-size:18px; }
     }
     @media (max-height:565px) and (min-width:520px) {
       .bottom-dock { flex-direction:row; align-items:center; gap:6px; padding:5px; }
@@ -1189,9 +1212,10 @@
           </div>
           <div id="boardTabs" class="tab-group" role="group" aria-label="选择排行榜">
             <button id="tabTotalBtn" data-board="total" class="tab-btn active" aria-pressed="true">总分榜</button>
-            <button id="tabSingleBtn" data-board="single" class="tab-btn" aria-pressed="false">单次最高分榜</button>
+            <button id="tabSingleBtn" data-board="single" class="tab-btn" aria-pressed="false" title="单次最高分榜" aria-label="单次最高分榜">单投榜</button>
             <button id="tabSpinBtn" data-board="spin" class="tab-btn" aria-pressed="false">圈数榜</button>
-            <button id="tabStreakBtn" data-board="streak" class="tab-btn" aria-pressed="false">最长连立榜</button>
+            <button id="tabStreakBtn" data-board="streak" class="tab-btn" aria-pressed="false" title="最长连立榜" aria-label="最长连立榜">连立榜</button>
+            <button id="tabClearedBtn" data-board="cleared" class="tab-btn" aria-pressed="false">通关榜</button>
           </div>
         </div>
 
@@ -1206,6 +1230,15 @@
           <div><strong id="singleTitle">每人只取最高一投</strong><span id="boardTieRule"></span></div>
           <b id="myThrowScore"></b>
         </div>
+        <div id="clearedSummary" class="hidden" aria-live="polite">
+          <div class="clear-heading">
+            <strong id="clearedTitle"></strong>
+            <span><b id="myCleared"></b> / <span id="clearLimit"></span> 关</span>
+          </div>
+          <div id="clearTrack" aria-hidden="true"></div>
+          <div id="clearGoal"></div>
+        </div>
+        <div id="clearRule" class="hidden">只取单局最高纪录，通关数相同则并列</div>
         <div id="leaderboardList" class="rank-list"></div>
 
         <div id="classicRules" class="rules-card">
@@ -1587,6 +1620,7 @@
       spinBoard: [],
       singleBoard: [],
       streakBoard: [],
+      clearedBoard: [],
       submitting: 0,
       stats: { totalPlayers: 0, totalGames: 0 },
       me: null
@@ -1598,6 +1632,7 @@
       cloud.online = true;
       cloud.totalBoard = data.totalBoard || [];
       cloud.spinBoard = data.spinBoard || [];
+      cloud.clearedBoard = data.clearedBoard || [];
       cloud.streakBoard = data.streakBoard || cloud.totalBoard.map(r => ({...r, streak:r.maxStreak}));
       cloud.singleBoard = data.singleBoard || cloud.spinBoard.map(row => ({
         ...row, score:row.singleScore, achievedAt:row.updatedAt
@@ -1907,8 +1942,8 @@
       return fx.life;
     }
 
-    const BOARD_LABELS = { total:'总分榜', single:'单次最高分榜', spin:'圈数榜', streak:'最长连立榜' };
-    const BEST_LABELS = { total:'总分', single:'单投', spin:'圈数', streak:'连立' };
+    const BOARD_LABELS = { total:'总分榜', single:'单次最高分榜', spin:'圈数榜', streak:'最长连立榜', cleared:'通关榜' };
+    const BEST_LABELS = { total:'总分', single:'单投', spin:'圈数', streak:'连立', cleared:'通关' };
     function showPersonalBest(items) {
       const repeat = items.every(item => run.newBests.has(item.key));
       fx.personal = { age:0, repeat };
@@ -1924,7 +1959,7 @@
           row.append(old);
         }
         const best = document.createElement('b');
-        best.textContent = formatScore(value);
+        best.textContent = formatScore(value) + (key === 'cleared' ? ' 关' : '');
         row.append(best);
         metrics.append(row);
       }
@@ -1936,7 +1971,13 @@
       // The server returns each board in its final order, including tie breaks.
       for (const key of Object.keys(BOARD_LABELS)) {
         const top = data[key + 'Board']?.[0];
-        if (!improved[key] || top?.playerId !== records.playerId) continue;
+        if (!improved[key] || !top) continue;
+        if (key === 'cleared') {
+          // Another player can appear first among tied leaders, even when our
+          // own row is outside the public list. Check this throw's confirmed rank.
+          if (top.cleared !== improved.cleared || records.bestCleared !== improved.cleared) continue;
+          if (submitted && (data.me?.clearedRank !== 1 || data.me.bestCleared !== improved.cleared)) continue;
+        } else if (top.playerId !== records.playerId) continue;
         if (submitted) {
           if (key === 'total' && top.score !== submitted.score) continue;
           if (key === 'single' && (top.score !== submitted.bestThrow?.score || top.flips !== submitted.bestThrow.flips)) continue;
@@ -1963,13 +2004,14 @@
 
     function recordClassic(turns, points, cap, clutch) {
       run.bestThrowScore = Math.max(run.bestThrowScore, points);
-      // Snapshot all four values before any local or network update. A better
+      // Snapshot all five values before any local or network update. A better
       // tiebreak can move a row up the board without beating its main value.
       const improvements = [
         {key:'total', previous:records.bestTotalScore, value:run.score},
         {key:'single', previous:records.bestThrow?.score || 0, value:points},
         {key:'spin', previous:records.bestSingleFlips, value:turns},
-        {key:'streak', previous:records.bestStreak, value:run.maxStreak}
+        {key:'streak', previous:records.bestStreak, value:run.maxStreak},
+        {key:'cleared', previous:records.bestCleared || 0, value:course.s.cleared}
       ].filter(item => item.value > item.previous);
       const best = run.score > records.bestTotalScore;
       const newStreak = run.maxStreak > records.bestStreak;
@@ -1999,11 +2041,11 @@
       if (high) records.throwPending = true;
       saveRecords();
       if (best || spin || high || newStreak || further) {
-        const improved = { total:best, single:high, spin, streak:newStreak || winsTie };
+        const improved = { total:best, single:high, spin, streak:newStreak || winsTie, cleared:further ? course.s.cleared : 0 };
         if (isHosted) syncScoreToCloud(false, !best && !spin, improved);
         else celebrateFirst(improved, {
           totalBoard:getActiveTotalBoard(), singleBoard:getActiveSingleBoard(), spinBoard:getActiveSpinBoard(),
-          streakBoard:getActiveStreakBoard()
+          streakBoard:getActiveStreakBoard(), clearedBoard:getActiveClearedBoard()
         });
       }
       return improvements;
@@ -2898,6 +2940,57 @@
         (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0));
     }
 
+    function getActiveClearedBoard() {
+      // A pending record belongs in the summary until the server ranks it.
+      if (!cloud.online) return !isHosted && records.bestCleared ? [{
+        playerId:records.playerId, name:records.playerName, cleared:records.bestCleared, rank:1, isPlayer:true
+      }] : [];
+      return cloud.clearedBoard.map(r => r.playerId === records.playerId
+        ? {...r, name:records.playerName, isPlayer:true} : r);
+    }
+
+    function renderClearedBoard(list) {
+      const rows = getActiveClearedBoard();
+      const best = records.bestCleared || 0, stages = course.stages;
+      const confirmed = cloud.me?.bestCleared === best && cloud.me.clearedRank;
+      const title = confirmed ? '我的排名 · '+(cloud.me.clearedTied?'并列':'')+'第 '+confirmed+' 名'
+        : !best ? '通过第 1 关即可上榜' : records.progressPending && isHosted ? '本机纪录 · 待同步' : '本机通关纪录';
+      $('clearedTitle').textContent = title;
+      $('myCleared').textContent = best;
+      $('clearLimit').textContent = stages.length;
+      $('clearGoal').textContent = best === stages.length ? '星海征服者 · 已通过全部关卡'
+        : best ? '下一目标 · 第 '+course.number(best)+' 关　'+stages[best].name
+        : stages[0].name+' · 翻瓶累计 '+formatScore(stages[0].target)+' 分';
+      $('clearTrack').innerHTML = stages.map((v,i) =>
+        '<i class="'+(i<best?'passed':i===best?'target':'')+'"></i>').join('');
+
+      if (!rows.length) {
+        const empty = document.createElement('div');
+        empty.className = 'rank-empty';
+        empty.textContent = cloud.online ? '还没人上榜，来拿第一个 No.1！'
+          : isHosted ? '连接后可查看全球通关榜' : '本地试玩，通关后显示纪录';
+        list.append(empty);
+      }
+      for (const r of rows.slice(0,20)) {
+        const row = document.createElement('div');
+        row.className = 'rank-row clear-row'+(r.isPlayer?' me':'')+(r.rank===1?' first-place':'');
+        const place = (r.tied?'并列':'')+'第 '+r.rank+' 名';
+        const medal = ['👑','🥈','🥉'][r.rank-1] || r.rank+'.';
+        const stage = stages[r.cleared-1]?.name || '';
+        const note = stage + (r.tied ? ' · '+place : r.cleared === stages.length ? ' · 全通关' : '');
+        row.innerHTML = `
+          <div class="rank-left">
+            <span class="rank-medal" aria-label="${place}">${medal}</span>
+            <span class="rank-throw">
+              <span class="rank-name">${escapeHtml(r.name)}${r.isPlayer?' (你)':''}</span>
+              <span class="rank-sub">${escapeHtml(note)}</span>
+            </span>
+          </div>
+          <div class="rank-right rank-points">${r.cleared}<small>关</small></div>`;
+        list.append(row);
+      }
+    }
+
     function showStreakSummary(rows) {
       const saved = cloud.me;
       const confirmed = saved?.bestStreak === records.bestStreak && saved.bestScore === records.bestTotalScore;
@@ -2930,6 +3023,10 @@
     }
 
     function renderLeaderboard() {
+      const cleared = activeTab === 'cleared';
+      $('clearedSummary').classList.toggle('hidden', !cleared);
+      $('clearRule').classList.toggle('hidden', !cleared);
+      $('classicRules').classList.toggle('hidden', cleared);
       $('singleSummary').classList.toggle('hidden', !['streak','single'].includes(activeTab));
       $('boardTitle').textContent = '经典排行榜';
       const listEl = document.getElementById('leaderboardList');
@@ -2955,6 +3052,7 @@
           : `👑 ${cloud.online?'全网':'本地'}第一`;
       }
 
+      if (cleared) return renderClearedBoard(listEl);
       const single = activeTab === 'single', spin = activeTab === 'spin', streak = activeTab === 'streak';
       const rows = streak ? getActiveStreakBoard() : single ? getActiveSingleBoard() : spin ? getActiveSpinBoard() : getActiveTotalBoard();
       if (single) showSingleSummary(rows);
@@ -3241,6 +3339,10 @@
         : '来比比谁一投拿的分更高！';
       if (board === 'streak') headline = records.bestStreak
         ? `我的最长纪录是 ${records.bestStreak} 连立，你能超过我吗？` : '比一比谁能连续立住更多次！';
+      if (board === 'cleared') headline = records.bestCleared === course.stages.length
+        ? '我已经一局打通全部 '+course.stages.length+' 关！来通关榜和我并列第一吧！'
+        : records.bestCleared ? '我在疯狂立水瓶一局闯过了 '+records.bestCleared+' 关，你能超过我吗？'
+        : '来挑战疯狂立水瓶，看看谁一局能闯过更多关！';
       if ((!board||board==='total')&&records.bestCleared)headline='我在疯狂立水瓶最高闯过 '+records.bestCleared+' 关，最高分 '+formatScore(score)+'。你能超过我吗？';
       const title = '疯狂立水瓶 · 经典闯关';
       const shareText = `${title}，${headline} ${shareUrl}`.trim();

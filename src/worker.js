@@ -219,7 +219,28 @@ function throwRecord(row) {
   return { score: row.score, flips: row.flips, note: row.note, achievedAt: row.achieved_at };
 }
 
+// Rank only players with recorded clears. Both generations of saved progress
+// can exist for one player. The old campaign began at today's stage two.
+// Player ID only fixes the display order and never breaks a shared rank.
+const clearedBoardSQL = `
+  WITH progress AS (
+    SELECT player_id, MAX(cleared) AS cleared FROM (
+      SELECT player_id, cleared + 1 AS cleared FROM classic_progress
+      UNION ALL
+      SELECT player_id, cleared FROM classic_progress_v2
+    ) GROUP BY player_id
+  ), ranked AS (
+    SELECT p.player_id, l.nickname, p.cleared,
+           RANK() OVER (ORDER BY p.cleared DESC) AS place,
+           COUNT(*) OVER (PARTITION BY p.cleared) AS peers,
+           ROW_NUMBER() OVER (ORDER BY p.cleared DESC, p.player_id) AS position
+    FROM progress p JOIN leaderboard l ON l.player_id = p.player_id
+  )
+  SELECT player_id, nickname, cleared, place, peers FROM ranked
+  WHERE position <= 30 OR player_id = ?1 ORDER BY position`;
+
 async function fetchLeaderboardPayload(db, playerId) {
+  const validPlayer = typeof playerId === "string" && PLAYER_ID_RE.test(playerId);
   const stmts = [
     db.prepare(
       "SELECT l.player_id, nickname, best_score, best_run_flips, best_streak, updated_at, MAX(COALESCE(c.cleared + 1,0),COALESCE(n.cleared,0)) AS cleared FROM leaderboard l LEFT JOIN classic_progress c ON l.player_id=c.player_id LEFT JOIN classic_progress_v2 n ON l.player_id=n.player_id WHERE best_score > 0 ORDER BY best_score DESC, best_run_flips DESC, updated_at ASC LIMIT 30"
@@ -239,15 +260,14 @@ async function fetchLeaderboardPayload(db, playerId) {
       `SELECT player_id, nickname, best_streak, best_score FROM leaderboard
        WHERE best_streak > 0
        ORDER BY best_streak DESC, best_score DESC, player_id ASC LIMIT 30`
-    )
+    ),
+    db.prepare(clearedBoardSQL).bind(validPlayer ? playerId : null)
   ];
 
-  const validPlayer = typeof playerId === "string" && PLAYER_ID_RE.test(playerId);
   if (validPlayer) {
     stmts.push(
       db.prepare(
-        `SELECT p.best_score, p.best_streak, MAX(COALESCE((SELECT cleared+1 FROM classic_progress c WHERE c.player_id=p.player_id),0),
-                      COALESCE((SELECT cleared FROM classic_progress_v2 n WHERE n.player_id=p.player_id),0)) AS cleared, p.best_single_flips, p.best_single_score, p.best_single_note,
+        `SELECT p.best_score, p.best_streak, p.best_single_flips, p.best_single_score, p.best_single_note,
                 (SELECT COUNT(*) + 1 FROM leaderboard s
                  WHERE s.best_streak > p.best_streak
                     OR (s.best_streak = p.best_streak AND s.best_score > p.best_score)
@@ -292,7 +312,12 @@ async function fetchLeaderboardPayload(db, playerId) {
   const streakBoard = (batchRes[4]?.results || []).map(r => ({
     playerId: r.player_id, name: r.nickname, streak: r.best_streak, score: r.best_score
   }));
-  const meRow = validPlayer ? (batchRes[5]?.results?.[0] || null) : null;
+  const progress = batchRes[5]?.results || [];
+  const clearedBoard = progress.slice(0,30).map(r => ({
+    playerId:r.player_id, name:r.nickname, cleared:r.cleared, rank:r.place, tied:r.peers>1
+  }));
+  const myProgress = validPlayer && progress.find(r => r.player_id === playerId);
+  const meRow = validPlayer ? (batchRes[6]?.results?.[0] || null) : null;
 
   return {
     ok: true,
@@ -300,6 +325,7 @@ async function fetchLeaderboardPayload(db, playerId) {
     spinBoard,
     singleBoard,
     streakBoard,
+    clearedBoard,
     stats: {
       totalPlayers: Number(summaryRow.total_players || 0),
       totalGames: Number(summaryRow.total_games || 0)
@@ -307,7 +333,9 @@ async function fetchLeaderboardPayload(db, playerId) {
     me: meRow
       ? {
           bestScore: meRow.best_score,
-          bestCleared: meRow.cleared || 0,
+          bestCleared: myProgress?.cleared || 0,
+          clearedRank: myProgress?.place ?? null,
+          clearedTied: myProgress?.peers > 1,
           bestStreak: meRow.best_streak,
           streakRank: meRow.best_streak ? meRow.streak_rank : null,
           bestSingleFlips: meRow.best_single_flips,

@@ -41,6 +41,9 @@ test('classic boards accept a 22-turn throw and keep legacy player, single and s
   assert.equal(final.singleBoard[0].score,675000);
   assert.equal(final.streakBoard[0].streak,11);
   assert.equal(final.totalBoard[0].score,675000);
+  assert.deepEqual(final.clearedBoard,[]);
+  assert.equal(final.me.clearedRank,null);
+  assert.equal(final.me.clearedTied,false);
 });
 
 test('retired solo modes open classic, never create old tables, and only serve historical public columns',async t=>{
@@ -94,6 +97,8 @@ test('classic migration keeps legacy ranks, saves maximum clear count separately
   const opening={version:2,total:5200,bottlePoints:4300,ratings:[80],goals:[{count:1,caps:0,capChain:0,points:4300}]};
   const initial=await post({progress:opening,throwOnly:true});
   assert.equal(initial.me.bestCleared,1);assert.equal(initial.totalBoard[0].score,35100);
+  assert.deepEqual(initial.clearedBoard,[{playerId,name:nickname,rank:1,tied:false,cleared:1}]);
+  assert.equal(initial.me.clearedRank,1);
   const progress={total:55072,bottlePoints:53352,ratings:[72]};
   const one=await post({score:progress.total,progress,streak:2});
   assert.equal(one.totalBoard[0].score,55072);
@@ -122,15 +127,19 @@ test('classic migration keeps legacy ranks, saves maximum clear count separately
   ]){
     const result=await post({progress:invalid,throwOnly:true,score:40000000});
     assert.equal(result.me.bestCleared,2);
+    assert.deepEqual(result.clearedBoard,record.clearedBoard);
   }
   const winner=await post({progress:full,score:40000000,throwOnly:true});
   assert.equal(winner.me.bestCleared,20);
+  assert.equal(winner.clearedBoard[0].cleared,20);
+  assert.equal(winner.me.clearedRank,1);
   assert.equal(winner.totalBoard[0].cleared,20);
   assert.equal(winner.totalBoard[0].updatedAt,record.totalBoard[0].updatedAt);
   assert.equal(winner.stats.totalGames,record.stats.totalGames);
   const stale=await post({progress,score:progress.total,throwOnly:true});
   assert.equal(stale.me.bestCleared,20);assert.equal(stale.totalBoard[0].score,40000000);
   assert.deepEqual(stale.singleBoard,record.singleBoard);
+  assert.deepEqual(stale.clearedBoard,winner.clearedBoard);
   assert.equal(stale.streakBoard[0].streak,10);
   assert.doesNotMatch(JSON.stringify(stale),/ratings|bottlePoints|capChain/);
 });
@@ -148,6 +157,66 @@ test('legacy clears are displayed at the corresponding stage and the original D1
   await db.prepare('INSERT INTO classic_progress(player_id,cleared) VALUES(?1,12)').bind(playerId).run();
   const p=await send({version:2,total:2000,bottlePoints:1000,ratings:[100],goals:[{count:1,points:1000,caps:0,capChain:0}]});
   assert.equal(p.me.bestCleared,13);assert.equal(p.totalBoard[0].cleared,13);
+  assert.deepEqual(p.clearedBoard,[{playerId,name:'本地旧存档',rank:1,tied:false,cleared:13}]);
   assert.equal((await db.prepare('SELECT cleared FROM classic_progress WHERE player_id=?1').bind(playerId).first()).cleared,12);
   assert.equal(p.totalBoard[0].score,3510000);
+});
+
+test('clears rank independently of points, merge old runs once and share the lead across generation boundaries',async t=>{
+  const {url,worker,db}=await startLocal();t.after(()=>worker.dispose());
+  const read=async (id='')=>(await worker.dispatchFetch(url+'api/leaderboard?playerId='+id)).json();
+  const seed=[];
+  for(let i=0;i<35;i++){
+    const id='clear_user_'+i;
+    seed.push(db.prepare('INSERT INTO leaderboard (player_id,nickname,best_score,updated_at) VALUES (?,?,?,?)')
+      .bind(id,'玩家'+i,1000000-i*1000,i));
+  }
+  // Players 33 and 34 are below the score board cut. Their tied clears still lead.
+  for(const [n,old,fresh] of [[0,1,3],[33,3,2],[34,0,4],[3,1,0]]){
+    const id='clear_user_'+n;
+    if(old)seed.push(db.prepare('INSERT INTO classic_progress VALUES (?,?)').bind(id,old));
+    if(fresh)seed.push(db.prepare('INSERT INTO classic_progress_v2 VALUES (?,?)').bind(id,fresh));
+  }
+  await db.batch(seed);
+  const all=await read();
+  assert.equal(all.me,null);
+  assert.deepEqual(all.clearedBoard.map(r=>[r.name,r.cleared,r.rank,r.tied]),[
+    ['玩家33',4,1,true],['玩家34',4,1,true],['玩家0',3,3,false],['玩家3',2,4,false]
+  ]);
+  assert.deepEqual(Object.keys(all.clearedBoard[0]).sort(),['cleared','name','playerId','rank','tied']);
+  assert.ok(!all.totalBoard.some(r=>r.playerId==='clear_user_34'));
+  for(const r of all.clearedBoard){
+    const {me}=await read(r.playerId);
+    assert.equal(me.clearedRank,r.rank);assert.equal(me.bestCleared,r.cleared);
+    assert.equal(me.clearedTied,r.tied);
+  }
+  const {me}=await read('clear_user_5');
+  assert.equal(me.bestCleared,0);assert.equal(me.clearedRank,null);
+  const rename=await (await worker.dispatchFetch(url+'api/leaderboard',{method:'POST',
+    headers:{'content-type':'application/json'},body:JSON.stringify({playerId:'clear_user_34',nickname:'同一玩家',onlyRename:true})
+  })).json();
+  assert.equal(rename.clearedBoard[1].name,'同一玩家');assert.equal(rename.me.clearedRank,1);
+  assert.equal(rename.clearedBoard.length,4);
+});
+
+test('the private clear rank remains exact outside the top 30 even in a 31-way tie',async t=>{
+  const {url,worker,db}=await startLocal();t.after(()=>worker.dispose());
+  const writes=[];
+  for(let i=0;i<33;i++){
+    const id='stage_player_'+String(i).padStart(2,'0');
+    writes.push(db.prepare('INSERT INTO leaderboard (player_id,nickname,best_score,updated_at) VALUES (?,?,?,?)')
+      .bind(id,'过关玩家'+i,40000000,i));
+    writes.push(db.prepare('INSERT INTO classic_progress_v2 VALUES (?,?)').bind(id,i<31?20:19));
+  }
+  await db.batch(writes);
+  for(const [end,rank] of [[30,1],[31,32],[32,32]]){
+    const id='stage_player_'+end;
+    const result=await (await worker.dispatchFetch(url+'api/leaderboard?playerId='+id)).json();
+    assert.equal(result.me.clearedRank,rank);
+    assert.equal(result.me.clearedTied,true);
+    assert.equal(result.me.bestCleared,end===30?20:19);
+    assert.equal(result.clearedBoard.length,30);
+    assert.ok(result.clearedBoard.every(r=>r.playerId!==id&&r.rank===1&&r.tied));
+    assert.equal(result.clearedBoard.at(-1).playerId,'stage_player_29');
+  }
 });

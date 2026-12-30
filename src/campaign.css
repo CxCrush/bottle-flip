@@ -216,6 +216,20 @@
 .short-stage #routePrize span { font-size:11px; margin-top:0; }
 .short-stage #routePrize i { font-size:17px; width:28px; height:28px; }
 .short-stage:not(.wide-stage) .with-stage.with-podium.result-stack { top:max(36%,126px); }
+/* The medal, stage prize and five personal records can all arrive together. */
+.wide-stage.tiny-stage .result-stack.with-stage { top:calc(50% + 13px); }
+.wide-stage.tiny-stage .with-stage #turnToast { width:min(54%,300px); padding:3px 6px; font-size:11px; line-height:1.15; }
+.wide-stage.tiny-stage .with-stage #turnToast #personalBest { margin:0 0 2px; padding:0 4px 1px; }
+.wide-stage.tiny-stage #routePrize { margin:0 auto 2px; padding-bottom:2px; line-height:1.16; }
+.wide-stage.tiny-stage #routePrize .award-spin { margin-top:1px; padding-block:1px; }
+.wide-stage.tiny-stage #turnToast small { margin-top:2px; line-height:1.15; }
+.wide-stage.tiny-stage:has(.with-stage) #playHint { visibility:hidden; }
+@media (max-height:340px) {
+  /* The same bonus breakdown is already visible in the pinned objective. */
+  .wide-stage.tiny-stage #routePrize span:not(.award-spin) { display:none; }
+  .wide-stage.tiny-stage .with-stage .best-heading svg { width:16px; height:16px; }
+  .wide-stage.tiny-stage .with-stage #turnToast small { margin-top:1px; }
+}
 @media (max-height:500px) {
   #routeBtn { height:41px; flex-direction:row; align-items:center; gap:10px; padding:3px 8px 10px; }
   .route-summary { flex:none; width:auto; }
