@@ -185,11 +185,18 @@ async function ensureClassicBoards(db) {
         WHERE best_single_score > 0 AND best_single_flips > 0`)
     ]);
   }
-  const progress = await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='classic_progress'").first();
-  if(!progress)await db.prepare(`CREATE TABLE IF NOT EXISTS classic_progress (
-    player_id TEXT PRIMARY KEY REFERENCES leaderboard(player_id) ON DELETE CASCADE,
-    cleared INTEGER NOT NULL CHECK (cleared > 0)
-  )`).run();
+  // Keep old progress intact. A first clear in the original campaign
+  // was Moon Flight, now stage 2. Read both versions when ranking.
+  const progress = await db.prepare(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('classic_progress','classic_progress_v2')"
+  ).all();
+  for (const table of ['classic_progress','classic_progress_v2']) {
+    if (progress.results.some(row => row.name === table)) continue;
+    await db.prepare(`CREATE TABLE IF NOT EXISTS ${table} (
+      player_id TEXT PRIMARY KEY REFERENCES leaderboard(player_id) ON DELETE CASCADE,
+      cleared INTEGER NOT NULL CHECK (cleared > 0)
+    )`).run();
+  }
   classicBoardsReady = true;
 }
 
@@ -215,7 +222,7 @@ function throwRecord(row) {
 async function fetchLeaderboardPayload(db, playerId) {
   const stmts = [
     db.prepare(
-      "SELECT l.player_id, nickname, best_score, best_run_flips, best_streak, updated_at, c.cleared FROM leaderboard l LEFT JOIN classic_progress c ON l.player_id=c.player_id WHERE best_score > 0 ORDER BY best_score DESC, best_run_flips DESC, updated_at ASC LIMIT 30"
+      "SELECT l.player_id, nickname, best_score, best_run_flips, best_streak, updated_at, MAX(COALESCE(c.cleared + 1,0),COALESCE(n.cleared,0)) AS cleared FROM leaderboard l LEFT JOIN classic_progress c ON l.player_id=c.player_id LEFT JOIN classic_progress_v2 n ON l.player_id=n.player_id WHERE best_score > 0 ORDER BY best_score DESC, best_run_flips DESC, updated_at ASC LIMIT 30"
     ),
     db.prepare(
       "SELECT player_id, nickname, best_single_flips, best_single_score, best_single_note, updated_at FROM leaderboard WHERE best_single_flips > 0 ORDER BY best_single_flips DESC, best_single_score DESC, updated_at ASC LIMIT 30"
@@ -239,7 +246,8 @@ async function fetchLeaderboardPayload(db, playerId) {
   if (validPlayer) {
     stmts.push(
       db.prepare(
-        `SELECT p.best_score, p.best_streak, (SELECT cleared FROM classic_progress c WHERE c.player_id=p.player_id) AS cleared, p.best_single_flips, p.best_single_score, p.best_single_note,
+        `SELECT p.best_score, p.best_streak, MAX(COALESCE((SELECT cleared+1 FROM classic_progress c WHERE c.player_id=p.player_id),0),
+                      COALESCE((SELECT cleared FROM classic_progress_v2 n WHERE n.player_id=p.player_id),0)) AS cleared, p.best_single_flips, p.best_single_score, p.best_single_note,
                 (SELECT COUNT(*) + 1 FROM leaderboard s
                  WHERE s.best_streak > p.best_streak
                     OR (s.best_streak = p.best_streak AND s.best_score > p.best_score)
@@ -715,9 +723,9 @@ export default {
           const writes = [savePlayer];
           const cleared=campaign.clearedStages(body.progress,score);
           if(cleared){
-            writes.push(env.DB.prepare(`INSERT INTO classic_progress (player_id,cleared)
+            writes.push(env.DB.prepare(`INSERT INTO classic_progress_v2 (player_id,cleared)
               SELECT player_id, ?2 FROM leaderboard WHERE player_id=?1 AND best_score>=?3
-              ON CONFLICT(player_id) DO UPDATE SET cleared=MAX(classic_progress.cleared,excluded.cleared)`
+              ON CONFLICT(player_id) DO UPDATE SET cleared=MAX(classic_progress_v2.cleared,excluded.cleared)`
             ).bind(playerId,cleared,body.progress.total));
           }
           // A standalone streak can improve without a higher score or spin.

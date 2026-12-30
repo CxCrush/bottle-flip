@@ -17,7 +17,7 @@ const {s,stages}=course;
 const view={},rect={};
 let W,H,dpr,header,top,bottom,safeBottom,compact;
 let now=0,last=null,hidden=false,drag=null,pressed=null,panel='',pending=null;
-let buttons=[],goal=0,finalStart=0;
+let buttons=[],goal=0,finalStart=0,mapPage=0;
 const theme='#67e6ff';
 const fill='#111f38',line='#293d5b',pale='#e9f4ff',soft='#a6bbd8',gold='#ffda77',mint='#69f6ce';
 const format=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
@@ -29,7 +29,7 @@ function resize(){
   compact=H<660;
   safeBottom=Math.max(0,H-(safe.bottom||H));
   header=Math.max((safe.top||sys.statusBarHeight||0)+40,(menu?.bottom||0)+6);
-  top=header+(compact?39:46);
+  top=header+(compact?56:65);
   bottom=H-safeBottom-(compact?93:110);
   rect.x=7;rect.y=top;rect.w=W-14;rect.h=Math.max(120,bottom-top);
   Object.assign(view,{w:rect.w,h:rect.h,dpr});
@@ -99,7 +99,7 @@ function switchTo(practice=false){
 function startPractice(){switchTo(!state.practice)}
 function gift(){
   const best=data.classic;
-  return {title:best?'我在疯狂立水瓶拿了 '+format(best)+' 分，你能超过我吗？':'十二关翻瓶挑战，你能闯过几关？',
+  return {title:best?'我在疯狂立水瓶拿了 '+format(best)+' 分，你能超过我吗？':'二十关翻瓶挑战，你能闯过几关？',
     query:'mode=classic&target='+best};
 }
 function incoming(query){
@@ -163,11 +163,22 @@ function topBar(){
   const y=header-20,v=course.stage(),next=stages[s.cleared];
   text('经典冲榜',12,y,17,pale,'left',W*.28);
   text(format(run.score)+' 分',W*.32,y,16,theme,'left',W*.34);
-  const name=state.practice?'自由练习':!next?'全部通关':course.number(s.cleared)+' / '+stages.length+'　'+next.name;
-  const status=state.practice?'不计榜':!next?'继续冲榜':s.result?.clear?'奖励已到账':
+  const h=top-header-6,r=s.result;
+  const name=state.practice?'自由练习':r?.clear?'第 '+course.number(s.index)+' 关通过':
+    !next?'全部通关':v?course.number(s.index)+' / '+stages.length+'　'+v.name:'普通重力 · 冲分';
+  const status=state.practice?'不计榜':r?.clear?r.score.grade+' 级 · 闯关 +'+format(r.bonus):!next?'继续冲榜':
     !v?'还差 '+format(Math.max(0,next.at-run.score))+' 分':course.scoreLine()+
       (v.seconds?' · '+(s.remaining>0?(Math.ceil(s.remaining*10)/10).toFixed(1)+' 秒':'压哨'):'');
-  button(name+'　　 '+status+'　›',7,header,W-14,compact?32:38,()=>{panel='map'},!next||s.result?.clear?'gold':'on',W<360?11:13);
+  const tone=!next||r?.clear?gold:theme;
+  button('',7,header,W-14,h,()=>{mapPage=Math.min(1,Math.floor(s.cleared/10));panel='map'},tone===gold?'gold':'on');
+  text(name,17,header+h*.30,W<360?12:13,tone,'left',W*.42);
+  text(status+'  ›',W-17,header+h*.30,12,tone,'right',W*.47);
+  const detail=state.practice?(v?course.objective():'练习不消耗道具'):
+    r?.clear?'翻瓶 +'+format(r.points)+' · 保底 +'+format(r.base)+' · 表现 +'+format(r.performance):
+    !next?'全线通关，保留连立继续冲榜':v?[v.goal,...course.requirements(v,true)].join('  '):
+    '累计 '+format(next.at)+' 分开启第 '+course.number(s.cleared)+' 关 · '+next.name;
+  text(detail,W/2,header+h*.73,12,pale,'center',W-33);
+  if(v?.alternate&&!r?.clear)text(course.windLabel(),W-19,y,12,gold,'right',60);
 }
 function status(values){
   const v=course.stage(),r=s.result,air=bottle.state==='air',waiting=bottle.state==='ready';
@@ -177,33 +188,23 @@ function status(values){
     state.practice?theme:'#ff8593','center',Math.min(148,W-156));
   button('玩法',W-133,top+9,55,31,()=>{panel='help'},'',12);
   button('重开',W-72,top+9,57,31,()=>switchTo(state.practice),'',12);
-  if(waiting&&s.intro&&values){
-    box(15,bottom-65,W-30,22,'#081831eb',line);
-    text(course.goalLine(v),W/2,bottom-54,11,gold,'center',W-44);
-  }else if(waiting&&!values){
-    const ringTop=v?.gate?view.oy+(world.tableY-v.gate-v.gap-12)*view.scale:Infinity;
-    const side=ringTop<(s.intro?145:99);
+  if(waiting&&!values&&s.intro){
+    const side=v.gate&&view.oy+(world.tableY-v.gate-v.gap-12)*view.scale<108;
     const x=side?rect.x+view.ox+(course.gateX()+42)*view.scale:15;
-    const rows=[];
-    if(s.intro){
-      const extra=v.boost?course.spinReward(v):course.hearts(v).slice(3);
-      const name='第 '+course.number(s.index)+' 关 · '+v.name;
-      rows.push([name+(!side&&extra?'　'+extra:''),mint,13]);
-      if(side&&extra)rows.push([extra,mint,11]);
-      rows.push([v.goal,pale,14]);
-      if(side){
-        rows.push([course.scoreGoal(v),gold]);
-        if(v.need)rows.push([course.requirements(v).join(' · '),gold]);
-        rows.push(['过关保底 +'+format(v.bonus),pale],['表现最高 +'+format(v.bonus),pale]);
-      }else rows.push([course.goalLine(v),gold],['过关保底 +'+format(v.bonus)+'　表现最高 +'+format(v.bonus),pale]);
-    }else{
-      const tip=v?course.objective():state.practice?game.progress():goal?'好友目标 '+format(goal)+' 分':'目标 · '+rules.goal(data.stats);
-      rows.push([tip,v?gold:theme]);
-      if(v?.need&&!state.practice)rows.push([course.requirements(v,true).join(' · '),pale]);
-    }
+    const rows=[],extra=course.extraReward(v);
+    const name='第 '+course.number(s.index)+' 关 · '+v.name;
+    rows.push([name+(!side&&extra?'　'+extra:''),mint,13]);
+    if(side){
+      if(extra)rows.push([extra,mint,11]);
+      rows.push(['过关保底 +'+format(v.bonus),pale],['表现最高 +'+format(v.bonus),pale]);
+    }else rows.push(['过关保底 +'+format(v.bonus)+'　表现最高 +'+format(v.bonus),pale]);
     const w=W-15-x,dy=side?18:21,y=top+47;
-    box(x,y,w,dy*rows.length+10,'#081831eb',s.intro?theme:line);
+    box(x,y,w,dy*rows.length+10,'#081831eb',theme);
     rows.forEach(([label,tone,size],i)=>text(label,x+w/2,y+5+dy*(i+.5),size||12,tone,'center',w-10));
+  }else if(waiting&&!v&&!values){
+    const tip=state.practice?game.progress():goal?'好友目标 '+format(goal)+' 分':'目标 · '+rules.goal(data.stats);
+    box(15,top+47,W-30,31,'#081831eb',line);
+    text(tip,W/2,top+63,12,theme,'center',W-40);
   }
   if(air){timing();return}
   let tip=run.detail||'向上划出手，白点进绿区时轻点';
@@ -214,7 +215,8 @@ function status(values){
   }
   if(bottle.state==='sliding')tip='轻点止滑，停在金垫上';
   if(bottle.state==='settling')tip='等待落稳…';
-  if(!state.practice&&waiting&&focus.armed&&!values&&!s.expired)tip='这一投落地前自动放慢';
+  if(!state.practice&&waiting&&focus.armed&&!values&&!s.expired)tip='已预选落地慢镜 · 再点取消，生效才扣';
+  if(focus.earned&&bottle.state==='celebrating')tip='慢镜 +1 · 已存 '+focus.stock+'/'+rules.slowCapacity+'　'+tip;
   if(state.practice&&waiting&&game.last()&&!values)tip='点「同投」复现上一投的轨迹';
   box(15,bottom-40,W-30,29,'#071731db');
   text(tip,W/2,bottom-25,12,pale,'center',W-42);
@@ -236,18 +238,17 @@ function status(values){
 
 function controls(){
   const free=bottle.state==='ready',available=free||bottle.state==='celebrating';
-  const auto=focus.armed,active=focus.active;
-  const pending=focus.bonus&&!focus.used&&!run.hit&&bottle.state==='air';
-  const speed=state.practice?(auto&&focus.rate===.5?'半速':auto||active?'慢镜':'原速')+' ∞':
-    active?'慢镜中':auto?'下投慢镜':pending?'慢镜就绪':focus.bonus?'奖励投':rules.slowTarget()+'得慢镜';
-  const canSlow=state.practice&&!active&&(available||bottle.state==='air'&&!game.pose().braked&&!focus.used);
+  const [label]=game.clock.label();
+  const speed=state.practice?label:focus.active?'慢镜中 ×'+focus.stock:
+    focus.armed?'已预选 ×'+focus.stock:!focus.stock?'慢镜 ×0':label;
   const h=compact?36:41;
   strip([
-    [speed,canSlow?game.slow:null,state.practice?(auto||active?'solid':''):'status'],
+    [speed,game.canSlow()?game.slow:null,focus.armed||focus.active?'solid':focus.stock?'on':''],
     [state.extra?'加旋 +'+state.extra:course.unlocked()?'加旋':'加旋 · 待解锁',available?()=>{panel='spin'}:null,state.extra?'on':''],
     [state.practice?'回正式':'练习',available?startPractice:null,state.practice?'on':''],
     [state.practice?'同投':'成长',available?(state.practice?(game.last()?game.repeat:null):()=>{panel='growth'}):null,state.practice?'solid':'']
   ],bottom+7,h,7,W-14,5,W<360?11:12);
+  if(focus.active)box(16,bottom+h,((W-29)/4-18)*game.clock.fraction(),3,'#006a99');
   const y=bottom+14+h;
   const enabled=free;
   const width=Math.floor(W*.61)-10;
@@ -280,24 +281,24 @@ function dialog(){
   const back=(str='继续游戏')=>items([[str,resume,'solid']],h-56);
   const accept=()=>{course.accept();resume();finalStart=0};
   if(kind==='map'){
-    title('经典闯关　'+s.cleared+' / '+stages.length);
+    title('经典闯关 · 已过 '+s.cleared+' / '+stages.length+' 关');
     info('翻瓶 '+format(run.score-s.bonus)+'　保底 '+format(s.bonus-s.performance)+'　表现 '+format(s.performance),mint);
     const current=course.stage();
     if(current&&!s.result?.clear&&!state.practice){
       info(current.goal+' · '+course.goalLine(current),gold,.88);
       info(course.reward(current),theme,1.7);
     }else info('翻瓶分照常计入总分，达成全部条件再领过关奖励。',pale,1.2);
-    stages.forEach((v,i)=>{
-      const r=s.history[i];
+    stages.slice(mapPage*10,mapPage*10+10).forEach((v,row)=>{
+      const i=mapPage*10+row,r=s.history[i];
       const status=r?r.score.grade+' 级 '+r.score.value+' 分　+'+format(r.bonus):i===s.index?'挑战中':format(v.at)+' 分解锁';
       const tone=r?gold:i===s.index?theme:soft;
-      text(course.number(i)+'  '+v.name,x+24,y+136+i*21,13,tone,'left',w*.4);
-      text(status,x+w-24,y+136+i*21,12,tone,'right',w*.48);
+      text(course.number(i)+'  '+v.name,x+24,y+144+row*24,13,tone,'left',w*.4);
+      text(status,x+w-24,y+144+row*24,12,tone,'right',w*.48);
     });
-    back();
+    items([[mapPage?'第 1 – 10 关':'第 11 – 20 关',()=>{mapPage=1-mapPage}],['继续游戏',resume,'solid']],h-56);
   }else if(kind==='final'){
-    title('天穹征服者　12 / 12');
-    info(s.history.map(r=>r.score.grade).join('　'),gold);
+    title('星海征服者　'+stages.length+' / '+stages.length);
+    for(let j=0;j<2;j++)info(s.history.slice(j*10,j*10+10).map(r=>r.score.grade).join('　'),gold,j*.78-.33);
     text(format(run.score)+' 分',W/2,y+113,25,gold);
     info('翻瓶得分　'+format(run.score-s.bonus),pale,3.4);
     info('过关保底　+'+format(s.bonus-s.performance),pale,4.5);
@@ -315,7 +316,7 @@ function dialog(){
     items(core.boosts.map(n=>[n?'+'+n:'原速',course.canBoost(n)?()=>{game.selectBoost(n);resume()}:null,state.extra===n?'on':'']),94);
     const next=course.nextBoost();
     info(next?'首通第 '+core.requiredStage(next)+' 关解锁加旋 +'+next+' 圈':'全部加旋档位已解锁',mint,3.35);
-    info('首通第 1、3、6、9 关依次解锁，重开保留。',soft,4.35);back();
+    info('首通第 2、4、7、10 关依次解锁，重开保留。',soft,4.35);back();
   }else if(panel==='growth'){
     title('我的成长 · 本机');
     const s=data.stats,open=rules.unlocked(s);
@@ -334,7 +335,7 @@ function dialog(){
   }else if(panel==='help'){
     title('经典冲榜 · 玩法');
     ['直上划飞高，往右斜划飞得更远。','等白点到绿区点一下，金区可以倒立。',
-      '单投达 '+rules.slowTarget()+'，下投落地前自动慢镜。','提前刹车也消耗，奖励投不能再赚慢镜。',
+      '过第 1 关或单投达 1 万送慢镜，最多 3 个。','空中点立即用，出手前可预选或取消。',
       '超 3 万分 +1 心，剩 1 心时超 2 万可重生。','达 10 万 +2 心，20 万 +3 心，30 万补满 6 心。',
       '翻瓶分、过关保底和表现奖励都计入总分。','表现每得 1 分，多拿保底的 1%。',
       '练习中点「同投」重放，重新选刹车时机。','左下角切换练习速度。成绩仅保存在本机。']
@@ -372,6 +373,7 @@ wx.onTouchStart(e=>{
   const t=point(e);if(!t)return;
   const {clientX:x,clientY:y,identifier:id}=t;
   const target=buttons.find(b=>inside(x,y,b));
+  if(target?.action===game.slow&&bottle.state==='air'){game.slow();return}
   if(target){pressed={id,target};return}
   if(panel||s.notice||run.over||!inside(x,y,rect))return;
   if(bottle.state==='air'||bottle.state==='sliding'){game.brake();return}

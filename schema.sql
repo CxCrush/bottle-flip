@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS classic_progress (
   cleared INTEGER NOT NULL CHECK (cleared > 0)
 );
 
+-- Twenty-stage runs use their own numbering. A legacy positive clear
+-- is displayed one place later, without changing the original rows.
+CREATE TABLE IF NOT EXISTS classic_progress_v2 (
+  player_id TEXT PRIMARY KEY REFERENCES leaderboard(player_id) ON DELETE CASCADE,
+  cleared INTEGER NOT NULL CHECK (cleared > 0)
+);
+
 -- Keep the highest scoring throw independent from the throw with the most flips.
 -- Only that latter throw's points survived in older databases.
 CREATE TABLE IF NOT EXISTS best_throws (

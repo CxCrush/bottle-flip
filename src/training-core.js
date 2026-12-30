@@ -1,9 +1,9 @@
 // Shared practice, timing and unlock rules. Measured time below is in ms.
 function createTrainingCore(){
   const SPEED=.18, SLOW_MS=2850, WINDOW=510;
-  const slowThreshold=10000;
+  const slowThreshold=10000,slowCapacity=3;
   const slowTarget=()=>slowThreshold/10000+'万分';
-  const slowRule=()=>'单投达 '+slowTarget()+'，下一投落地前自动放慢。提前刹车也会消耗，奖励投不能再赚慢镜。';
+  const slowRule=()=>'通过第 1 关或单投翻瓶达 '+slowTarget()+' 可得 1 个，每投最多得 1 个，最多存 '+slowCapacity+' 个。空中点慢镜立即放慢，也可出手前预选落地慢镜，再点取消。生效时才扣，蓝条耗尽或刹车、触地时结束。使用当投不再补充，重开清空。';
   const skins=[
     {name:'清泉',goal:'初始瓶身',color:'#4cbcff',label:'AQUA'},
     {name:'青柠汽水',goal:'立住第一瓶',color:'#00bd94',label:'LIME'},
@@ -78,37 +78,41 @@ function createTrainingCore(){
   function createClock(){
     const c={};
     function reset(practice=false){
-      Object.assign(c,{practice,armed:practice,
-        rate:SPEED,left:0,bonus:false,used:false,active:false,flying:false});
+      Object.assign(c,{practice,armed:practice,stock:0,earned:false,
+        rate:SPEED,left:0,used:false,active:false,flying:false});
     }
+    // Selecting the landing window reserves no charge. An early brake,
+    // canceled selection or missed spring leaves the item in the pocket.
     function toggle(){
-      if(!c.practice)return false;
-      if(!c.armed){c.rate=SPEED;c.armed=true}
+      if(c.flying)return false;
+      if(!c.practice){
+        if(!c.stock)return false;
+        c.armed=!c.armed;
+      }else if(!c.armed){c.rate=SPEED;c.armed=true}
       else if(c.rate===SPEED)c.rate=.5;
       else {c.rate=SPEED;c.armed=false}
       return true;
     }
-    function activate(){
-      if(!c.flying||c.used)return false;
-      c.left=c.rate===SPEED?SLOW_MS:WINDOW/c.rate;c.active=true;c.used=true;
+    const duration=()=>c.rate===SPEED?SLOW_MS:WINDOW/c.rate;
+    const fraction=()=>c.active?c.left/duration():0;
+    function use(){
+      if(!c.flying||c.used||(!c.practice&&!c.stock))return false;
+      if(!c.practice){c.stock--;c.armed=false}
+      c.left=duration();c.active=true;c.used=true;
       return true;
     }
-    function use(){return c.practice&&activate()}
     function stop(){c.left=0;c.active=false}
     function start(){
-      stop();c.flying=true;c.used=false;
-      // Spend at launch, even if an early brake skips the slow window.
-      c.bonus=!c.practice&&c.armed;
-      if(!c.practice)c.armed=false;
+      stop();c.flying=true;c.used=false;c.earned=false;
     }
     // Only the simulation advances slowly. Positions, collision tests, the
     // challenge clock and replay input times all use the resulting delta.
     function advance(ms,toLand,canBrake=true){
       if(!canBrake){stop();return ms}
       let normal=0;
-      if(c.flying&&(c.armed||c.bonus)&&!c.used&&toLand>0&&toLand-ms<=WINDOW){
+      if(c.flying&&c.armed&&!c.used&&toLand>0&&toLand-ms<=WINDOW){
         normal=Math.min(ms,Math.max(0,toLand-WINDOW));
-        activate();
+        use();
       }
       if(!c.active)return ms;
       const slow=Math.min(ms-normal,c.left);
@@ -116,19 +120,37 @@ function createTrainingCore(){
       if(c.left<=0)stop();
       return ms-slow*(1-c.rate);
     }
-    function reward({success,points}){
+    function reward({success,points,slow=0}){
       if(!c.flying)return false;
       stop();c.flying=false;
-      // Reward throws can still heal, but cannot earn another slow window.
-      const earned=!c.practice&&!c.bonus&&success&&Number.isFinite(points)&&points>=slowThreshold;
-      c.bonus=false;
-      if(!earned)return false;
-      c.armed=true;
+      if(c.practice)return false;
+      c.armed=false;
+      if(c.used||!success||c.stock>=slowCapacity||!Number.isFinite(points)||
+        points<=0||(!slow&&points<slowThreshold))return false;
+      c.stock++;c.earned=true;
       return true;
     }
+    function canUse(canBrake,waiting){
+      if(c.active||(!c.practice&&!c.stock))return false;
+      return c.flying?canBrake&&!c.used:waiting;
+    }
+    function label(){
+      const count='×'+c.stock;
+      if(c.practice){
+        const speed=c.armed?(c.rate===.5?'半速':'慢镜'):'原速';
+        return [c.active?(c.rate===.5?'半速中':'慢镜中'):speed+' ∞',''];
+      }
+      const name='慢镜 '+count;
+      if(c.active)return [name,'慢镜中'];
+      if(c.flying&&c.used)return [name,'本投已用'];
+      if(c.armed)return [name,c.flying?'点按立即用':'已预选 · 取消'];
+      if(!c.stock)return [name,'单投1万 +1'];
+      if(c.flying)return [name,'点按立即用'];
+      return [name,'预选落地慢镜'];
+    }
     reset();
-    return {state:c,reset,start,stop,use,toggle,advance,reward};
+    return {state:c,reset,start,stop,use,toggle,advance,reward,canUse,label,fraction};
   }
-  return {slowThreshold,slowTarget,slowRule,SPEED,SLOW_MS,WINDOW,skins,drill,progress,goal,count,unlocked,createStats,timing,correction,createClock};
+  return {slowThreshold,slowCapacity,slowTarget,slowRule,SPEED,SLOW_MS,WINDOW,skins,drill,progress,goal,count,unlocked,createStats,timing,correction,createClock};
 }
 if(typeof module!=='undefined')module.exports=createTrainingCore;

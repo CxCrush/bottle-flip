@@ -321,6 +321,8 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,course,
       ctx.globalAlpha=1;
     }
     if(v.wind){
+      ctx.save();
+      if(course.wind()>0){ctx.translate(world.w,0);ctx.scale(-1,1)}
       ctx.strokeStyle=light()?'#27699e99':'#92f2ff99';
       ctx.lineCap='round';ctx.lineWidth=2;
       for(let i=0;i<12;i++){
@@ -332,6 +334,7 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,course,
         }
         ctx.stroke();
       }
+      ctx.restore();
     }
     if(v.ice){
       const ice=ctx.createLinearGradient(0,y,0,y+24);

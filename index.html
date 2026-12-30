@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="疯狂立水瓶" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0b1120" />
-  <meta name="description" content="上滑翻瓶，挑战经典十二关。每投立住都计分，通关再拿保底分和表现分，冲击全球四榜。" />
+  <meta name="description" content="上滑翻瓶，挑战经典二十关。每投立住都计分，通关再拿保底分和表现分，冲击全球四榜。" />
   <title>疯狂立水瓶 · 天台挑战</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍼</text></svg>" />
   <style>
@@ -974,9 +974,12 @@
     <div class="main-area">
       <div class="stage-col">
         <button id="routeBtn" type="button" aria-haspopup="dialog" aria-controls="routeDialog" title="查看闯关路线与评分 · 暂停 (P)">
-          <span id="routeIcon"></span><span id="routeName">经典闯关</span>
-          <span id="routeCount"></span><span id="routeTime" class="hidden"></span>
-          <svg viewBox="0 0 24 24" class="route-more" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+          <span class="route-summary">
+            <span id="routeIcon"></span><span id="routeName">经典闯关</span>
+            <span id="routeCount"></span><span id="routeTime" class="hidden"></span>
+            <svg class="route-more" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+          </span>
+          <span class="route-objective"><span id="routeAction"></span><span id="routeGoals"></span></span>
           <span id="routeTrack" aria-hidden="true"></span>
         </button>
         <div id="stageWrap" class="canvas-card">
@@ -997,8 +1000,6 @@
           <div id="introGoal" class="hidden"></div>
           <div id="stageToast" class="hidden" role="status" aria-live="polite" aria-atomic="true">
             <div class="stage-heading"><i id="stageSymbol" aria-hidden="true"></i><b id="stageName"></b><span id="stageExtra"></span></div>
-            <strong id="stageAction"></strong>
-            <div id="stageGoal"><span id="stageThreshold"></span> <span id="stageCombo"></span></div>
             <div id="stageLoot"><span id="stageBase"></span> <span id="stagePerformance"></span></div>
           </div>
           <div id="playHint" class="play-hint"></div>
@@ -1076,9 +1077,9 @@
                 <p class="clutch-note">极限绝杀 · 最后 0.2 秒绿区刹车立住 +50%</p>
                 <p><b>高分续命</b> · <span id="heartBase"></span></p>
                 <div id="heartTiers"></div>
-                <p><b>慢镜奖励</b> · <span id="slowRule"></span></p>
-                <p><b>经典闯关</b> · 本局总分依次解锁 12 关，提示出现时就能上划。每投立住都得分，只有进关后完成指定动作的翻瓶分计入目标。连立关失手会清空本关进度，总分保留。点顶部进度条可查看目标和奖励。</p>
-                <p><b>加旋</b> · 首次通过第 1、3、6、9 关，依次解锁 +4、+8、+12、+16 圈。重开保留。</p>
+                <p><b>慢镜道具</b> · <span id="slowRule"></span></p>
+                <p><b>经典闯关</b> · 共 20 关，从普通重力开始。顶部显示目标和进度，提示出现时就能上划。每投立住都得分，只有进关后完成指定动作的翻瓶分计入目标。连立关失手会清空本关进度，总分保留。点顶部进度条可查看目标和奖励。</p>
+                <p><b>加旋</b> · 首次通过第 2、4、7、10 关，依次解锁 +4、+8、+12、+16 圈。重开保留。</p>
               </div>
               <button id="closeBrakeHelp" class="btn btn-primary">继续游戏</button>
             </div>
@@ -1150,11 +1151,10 @@
         </div>
 
         <div class="training-controls">
-          <div id="slowStatus" role="status" aria-atomic="true">
+          <button type="button" id="slowBtn" aria-keyshortcuts="F" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M12 3v4M6 8 4 6M18 8l2-2M12 14l4-4"/><circle cx="12" cy="14" r="8"/></svg>
-            <span><b id="slowName">慢镜奖励</b><small id="slowGoal"></small></span>
-          </div>
-          <button type="button" class="hidden" id="slowBtn" title="练习中切换速度，或飞行中按 F 启用慢镜"><span id="slowText">慢镜 ∞</span></button>
+            <span id="slowStatus" aria-live="polite" aria-atomic="true"><b id="slowName">慢镜 ×0</b><small id="slowGoal">过关可得</small></span>
+          </button>
           <button type="button" id="spinBtn"><svg viewBox="0 0 24 24"><path d="M4 8a9 9 0 1 1 0 8M4 3v6h6M9 13h7m-3.5-3.5v7"/></svg><span id="spinText">加旋</span></button>
           <button type="button" id="practiceBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 21 3m-5 0h5v5"/></svg><span id="practiceText">练习</span></button>
           <button type="button" id="repeatBtn" class="hidden" title="重练上一投 (R)"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 0 5"/></svg>同投</button>
@@ -1222,7 +1222,7 @@
           <div>最后 0.2 秒绿区刹车并立住，再加 50%。</div>
           <div>金色杯垫 ×1.5 · 极限不倒 +40% · 秒稳 +30%</div>
           <div data-heart-rule></div>
-          <div>闯关保底分和表现分计入本局总分，单投成绩只算翻瓶分。点顶部进度条查看 12 关。</div>
+          <div>闯关保底分和表现分计入本局总分，单投成绩只算翻瓶分。点顶部进度条查看 20 关。</div>
         </div>
       </aside>
     </div>
@@ -1560,6 +1560,7 @@
     }
 
     const records = loadRecords();
+    upgradeRoute(records);
     // Legacy bestSingleScore belongs to the most flips, even when a shorter
     // throw was worth more. Track points independently from now on.
     for (const key of ['bestTotalScore','bestRunFlips','bestStreak','bestSingleFlips','bestSingleScore']) {
@@ -1789,7 +1790,7 @@
         over:false, started:false, practice, clutches:0, target:.55
       });
       course.reset(practice,sample);
-      pickTarget(true);
+      pickTarget(true);course.ready();
     }
 
     function positionTarget() {
@@ -2053,7 +2054,7 @@
       stageWrap.classList.toggle('tiny-stage', view.h < 210);
       // Keep the entire ring (including its moving sparks) visible on short screens.
       const ringTop=Math.max(...course.stages.filter(v=>v.gate).map(v=>v.gate+v.gap+12));
-      const toastEdge=view.h<520?149:view.w<495?169:195;
+      const toastEdge=view.h<520?105:view.w<495?117:130;
       stageWrap.classList.toggle('high-ring',view.oy+(world.tableY-ringTop)*view.scale<toastEdge);
       stageWrap.style.setProperty('--ring-right',Math.ceil(view.ox+(course.gateX()+42)*view.scale)+'px');
       if (fx.life) for (const flight of fx.life.flights) flight.target=null;
@@ -2130,7 +2131,7 @@
       }
 
       const out=bottle.x<world.deskLeft||bottle.x>world.deskRight||bottle.y>world.tableY+80;
-      coach.result({success:stuck,turns,cap:isCapStand,points,streak:run.streak,cleared:!!challenge?.clear,
+      coach.result({success:stuck,turns,cap:isCapStand,points,streak:run.streak,cleared:!!challenge?.clear,slow:challenge?.slow,
         error:short?'short':out?'distance':'',hint:bottle.x>world.w/2?'落点太远 · 向左收一点':'向右多划一点，落稳桌面'});
       const x = Math.max(132, Math.min(world.w - 132, bottle.x));
       if (short) {
@@ -2143,6 +2144,7 @@
           : bottle.braked ? '刹车立住' : '自然立住';
         const headline = `${style} · ${turns} 圈  +${formatScore(points)}`;
         showThrowResult(headline, tags.join(' · '), clutch, life, improvements);
+        if(coach.earned()&&!challenge?.slow) addFloatText(x,world.tableY-150,'慢镜 +1','#8affea',true);
         if(challenge?.clear){
           journey.prizeBox(challenge);
           fx.stage={age:0};
@@ -2250,7 +2252,7 @@
 
     window.addEventListener('keydown', (e) => {
       if (!e.repeat && !e.target.matches?.('input') && !blocked()) {
-        if(e.code==='KeyF' && run.practice){e.preventDefault();coach.applySlow();return}
+        if(e.code==='KeyF'){e.preventDefault();coach.applySlow();return}
         if(e.code==='KeyR' && run.practice){e.preventDefault();$('repeatBtn').click();return}
       }
       if (e.code === 'KeyP' && !e.repeat && !e.target.matches?.('input')) {
@@ -2787,15 +2789,15 @@
         }
       }
       const intro=$('introGoal');
-      intro.classList.toggle('mission',!!course.stage());
       const aiming=input.dragging||input.spaceCharging;
       $('stageToast').classList.toggle('aiming',aiming);
-      const show=bottle.state==='ready'&&!aiming&&!run.over&&!course.s.intro;
+      const show=bottle.state==='ready'&&!aiming&&!run.over&&!course.stage();
       intro.classList.toggle('hidden',!show);
       if(show){
-        const goal=course.stage()?course.liveObjective():run.practice?coach.trainingGuide():coach.earlyGuide()?'白点进绿区时轻点 · '+coach.goal():'目标 · '+coach.goal();
+        const goal=run.practice?coach.trainingGuide():coach.earlyGuide()?'白点进绿区时轻点 · '+coach.goal():'目标 · '+coach.goal();
         if(intro.textContent!==goal)intro.textContent=goal;
       }
+      if(bottle.state==='ready'&&!aiming&&coach.reserved()&&!course.s.expired)text='已预选落地慢镜 · 再点取消，生效才扣';
       if(hint.textContent!==text)hint.textContent=text;
       hint.classList.toggle('ready-brake', !!locked);
       hint.classList.toggle('clutch-window', clutch);

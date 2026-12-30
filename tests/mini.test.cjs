@@ -36,23 +36,24 @@ test('classic recovery takes the best single-throw tier and caps the actual gain
   }
 });
 
-test('a high score earns slow motion once and bonus throws can still heal',()=>{
+test('a high first clear only gives one item and manual slow throws can still heal',()=>{
   const g=createPlay({saved:{bestCleared:9}});
   g.slow();assert.equal(g.focus.armed,false);
   g.state.extra=16;g.launch([100,0]);g.slow();stand(g,22);
-  assert.equal(g.data.classic,126360);
+  assert.equal(g.data.classic,126360+g.course.s.bonus);assert.equal(g.data.classicSingle,126360);
   assert.equal(g.data.classicTurn,22);
   assert.equal(g.run.hearts,5);
   assert.match(g.run.message,/续命 \+2/);
   assert.equal(g.focus.used,false);
-  assert.equal(g.focus.armed,true);
-  assert.match(g.run.detail,/下投自动慢镜/);
+  assert.equal(g.focus.armed,false);assert.equal(g.focus.stock,1);
+  assert.match(g.run.detail,/慢镜 \+1/);
   waitFor(g,'ready');assert.equal(g.course.s.notice,'');assert.ok(g.course.s.intro);
-  g.slow();g.launch([100,0]);g.slow();
-  assert.equal(g.focus.active,false);
+  g.launch([100,0]);assert.equal(g.focus.active,false);
+  assert.ok(g.slow());assert.equal(g.focus.active,true);assert.equal(g.focus.stock,0);
+  assert.equal(g.slow(),false);
   stand(g,22);
   assert.equal(g.focus.used,true);
-  assert.equal(g.focus.armed,false);
+  assert.equal(g.focus.armed,false);assert.equal(g.focus.stock,0);
   assert.equal(g.run.hearts,6);
   assert.match(g.run.message,/续命 \+1/);
   assert.equal(g.data.stats.sticks,2);
@@ -64,12 +65,12 @@ test('a cap stand can heal three hearts or refill from the last heart, never in 
   ]){
     const g=createPlay({saved:{bestCleared:9}});g.run.hearts=initial;g.state.extra=16;
     g.launch([100,0]);stand(g,turns);
-    assert.equal(g.run.score,score);
+    const total=score+g.course.s.bonus;assert.equal(g.run.score,total);assert.equal(g.data.classicSingle,score);
     assert.equal(g.run.hearts,hearts);
     assert.ok(g.run.message.startsWith(title));
     g.enter(true);assert.ok(g.repeat());stand(g,turns);
     assert.equal(g.run.hearts,3);
-    assert.equal(g.data.classic,score);
+    assert.equal(g.data.classic,total);
     assert.doesNotMatch(g.run.message,/续命|满心/);
     g.enter();assert.equal(g.focus.armed,false);
   }
@@ -82,28 +83,42 @@ test('a missed reward throw costs one heart and the next landing can earn it bac
     g.state.extra=16;
     g.launch([100,0]);stand(g,21.5);assert.equal(g.run.hearts,6);
     waitFor(g,'ready');
-    g.launch([100,100]);stand(g,3);assert.equal(g.run.hearts,5);
+    g.launch([100,100]);assert.ok(g.slow());stand(g,3);assert.equal(g.run.hearts,5);
     assert.equal(g.focus.armed,false);
     g.run.coasterX=pad;
     g.launch([100,0]);stand(g,21.5);assert.equal(g.run.hearts,6);
     assert.equal(g.run.score,315900+score+g.course.s.bonus);
-    assert.equal(g.course.s.cleared,1);
+    assert.equal(g.course.s.cleared,2);
     assert.ok(g.run.message.startsWith(badge));
-    assert.equal(g.focus.armed,true);
+    assert.equal(g.focus.armed,false);assert.equal(g.focus.stock,1);
   }
 });
 
-test('a swipe during the previous reward launches into the stage and uses slow motion exactly once',()=>{
-  const g=createPlay({saved:{bestCleared:9}});
-  g.state.extra=16;g.launch([100,0]);stand(g,22);
-  assert.ok(g.focus.armed);
+test('a swipe through the reward keeps the charge unless the player opts in',()=>{
+  const g=createPlay();
+  assert.equal(g.course.s.index,0);assert.equal(g.course.stage().name,'普通重力');
+  g.launch([85,10]);stand(g,4);
+  assert.equal(g.focus.stock,1);assert.equal(g.focus.armed,false);
   assert.ok(g.launch([70,0]));
   assert.equal(g.course.s.notice,'');assert.equal(g.course.s.intro,0);
-  assert.equal(g.course.s.index,0);assert.equal(g.run.attempts,2);
-  assert.equal(g.focus.bonus,true);
+  assert.equal(g.course.s.index,1);assert.equal(g.run.attempts,2);
+  assert.equal(g.focus.stock,1);assert.equal(g.focus.active,false);
   stand(g,4);
-  assert.equal(g.focus.armed,false);
-  assert.equal(g.course.s.cleared,1);
+  assert.equal(g.focus.used,false);assert.equal(g.focus.stock,1);assert.equal(g.course.s.cleared,2);
+});
+
+test('canceling a reservation or braking early keeps the charge across challenges',()=>{
+  const g=createPlay();
+  g.launch([85,10]);stand(g,4);
+  assert.equal(g.focus.stock,1);
+  assert.ok(g.slow());assert.ok(g.focus.armed);assert.ok(g.slow());assert.ok(!g.focus.armed);
+  assert.ok(g.slow());assert.ok(g.launch([85,10]));stand(g,1);
+  assert.equal(g.focus.stock,1);assert.equal(g.focus.used,false);assert.equal(g.focus.armed,false);
+  assert.ok(g.slow());assert.ok(g.launch([85,10]));
+  until(g,()=>g.focus.active);
+  assert.equal(g.focus.stock,0);assert.equal(g.focus.used,true);
+  assert.ok(!g.slow());stand(g,5);
+  g.enter();assert.equal(g.focus.stock,0);assert.ok(!g.focus.armed);
 });
 
 test('same launch in three practice speeds only affects training and unlocks',()=>{
@@ -123,11 +138,11 @@ test('same launch in three practice speeds only affects training and unlocks',()
 test('ranked bottle points survive a missed objective and practice cannot change a record',()=>{
   const g=createPlay();
   g.launch([85,10]);stand(g,4);waitFor(g,'ready');
-  const first=g.run.score;
-  assert.equal(g.course.s.index,0);
+  const first=g.run.score,bonus=g.course.s.bonus;
+  assert.equal(g.course.s.index,1);
   g.launch([85,10]);stand(g,1);
-  assert.equal(g.course.s.cleared,0);
-  assert.equal(g.course.s.bonus,0);
+  assert.equal(g.course.s.cleared,1);
+  assert.equal(g.course.s.bonus,bonus);
   assert.ok(g.run.score>first);
   assert.equal(g.run.score,first+g.course.s.result.points);
   assert.equal(g.run.hearts,3);
@@ -137,13 +152,13 @@ test('ranked bottle points survive a missed objective and practice cannot change
   assert.equal(g.course.s.result.hit,true);
   assert.equal(g.course.s.result.clear,false);
   assert.equal(g.course.s.bonus,0);
-  assert.equal(g.data.bestCleared,0);
+  assert.equal(g.data.bestCleared,1);
   assert.equal(g.data.classic,best);
 });
 
 test('completing a stage with a small throw cannot turn its bonus into a high throw, slow motion or healing',()=>{
   const g=createPlay();
-  g.run.score=12000;g.course.s.cleared=2;
+  g.run.score=12000;g.course.reset();g.course.s.cleared=3;
   g.ready();g.selectBoost(4);
   g.launch([85,10]);stand(g,5);
   const first=g.course.s.result.points;
@@ -157,28 +172,35 @@ test('completing a stage with a small throw cannot turn its bonus into a high th
   assert.ok(r.bonus+r.points>10000&&r.points<first&&first<10000);
   assert.equal(g.run.hearts,3);
   assert.equal(g.focus.armed,false);
-  assert.equal(g.data.bestCleared,3);
+  assert.equal(g.focus.stock,0);assert.equal(g.data.bestCleared,4);
 });
 
-test('real swipes, double brakes, ice stops and cap streaks beat the twelve stages in one uninterrupted run',()=>{
+test('real swipes, double brakes, ice stops and cap streaks beat all twenty stages in one uninterrupted run',()=>{
   const g=createPlay(),s=g.course.s,unlocks=[];
   assert.equal(g.course.unlocked(),0);assert.equal(g.selectBoost(4),false);
   // Power, aim, turns, boost and (for a spring) turns before bouncing.
   // Take each shot as soon as the bottle returns so the moving pads line up.
   const plans=[
-    [100,0,5.5,0],
-    [85,10,4.5,0],
-    [85,20,8.5,4],
-    [85,10,6,4],[85,10,6,4],
-    [65,20,7,8],
-    [65,40,7,8],[65,40,7,8],
-    [50,-40,1.5,8,6],[50,-40,1,8,6],
-    [74,-27,8,8],[75,-28,8,8],[76,4,8,8],
-    [85,30,6,4],[85,30,6.5,4],[85,30,6,4],
-    [52,18,6.5,4],[52,18,6,4],[52,18,6.5,4],
-    [75,-15,2.5,8,7],[75,-15,2,8,7],[75,-15,2.5,8,7],
-    [55,18,9.5,8],[55,-1,9.5,8],
-    [60,45,6,4],[60,80,6,4],[60,34,9.5,8],[60,37,9.5,8],[62,83,9.5,8]
+    [100,0,5.5,0], // 普通重力
+    [85,10,4.5,0], // 月面初航
+    [85,20,8.5,4], // 逆风着陆
+    [85,10,6,4],[85,10,6,4], // 十秒双响
+    [65,20,7,8], // 冰面急停
+    [65,40,7,8],[65,40,7,8], // 穿越星门
+    [50,-40,1.5,8,6],[50,-40,1,8,6], // 弹簧接力
+    [74,-27,8,8],[75,-28,8,8],[76,4,8,8], // 追月飞行
+    [85,30,6,4],[85,30,6.5,4],[85,30,6,4], // 风暴连击
+    [52,18,6.5,4],[52,18,6,4],[52,18,6.5,4], // 极光冰桥
+    [75,-15,2.5,8,7],[75,-15,2,8,7],[75,-15,2.5,8,7], // 凌空接力
+    [55,18,9.5,8],[55,-1,9.5,8], // 倒悬星轨
+    [60,45,6,4],[60,80,6,4],[60,34,9.5,8],[60,37,9.5,8],[60,86,9.5,8], // 天穹之巅
+    [57,37,11.5,12],[57,39,10,12],[56,42,12.5,12],[55,39,10,12], // 月影穿梭
+    [58,-41,2.5,12,12],[58,-41,2,12,12],[58,-41,2.5,12,12],[58,-41,2.5,12,12], // 极地飞跃
+    [65,46,13.5,12],[66,-32,11,12],[64,49,13.5,12],[65,0,11,12],[65,84,13.5,12], // 季风交替
+    [54,66,13,12],[54,66,13.5,12],[54,66,13,12],[54,66,13.5,12],[54,66,13.5,12], // 极夜冰环
+    [66,10,2.5,16,14],[66,-23,2.5,16,14],[65,-16,2,16,14],[66,11,2.5,16,14],[66,-17,2.5,16,14], // 星轨回弹
+    [57,60,15.5,16],[56,6,15.5,16],[57,57,15.5,16],[57,2,15.5,16], // 倒悬双星
+    [58,72,15.5,16],[58,-9,12,12],[58,63,15.5,16],[58,-17,12,12],[58,53,15.5,16],[58,4,15.5,16],[58,74,15.5,16], // 星海终章
   ];
   let total=0,topThrow=0,notices=0;
   for(const [power,aim,turns,extra,first] of plans){
@@ -217,23 +239,25 @@ test('real swipes, double brakes, ice stops and cap streaks beat the twelve stag
     }
     waitFor(g,'ready');
   }
-  assert.deepEqual(unlocks,[[1,4],[3,8],[6,12],[9,16]]);
-  assert.equal(s.cleared,12);assert.equal(notices,12);assert.equal(s.notice,'final');
-  assert.equal(g.data.bestCleared,12);assert.equal(g.run.hearts,6);
+  assert.deepEqual(unlocks,[[2,4],[4,8],[7,12],[10,16]]);
+  assert.equal(s.cleared,20);assert.equal(notices,20);assert.equal(s.notice,'final');
+  assert.equal(g.data.bestCleared,20);assert.equal(g.run.hearts,6);
   assert.equal(g.data.classicStreak,plans.length);
-  assert.equal(s.history.length,12);
+  assert.equal(s.history.length,20);assert.equal(g.focus.stock,3);
   const report=g.course.report();
   assert.equal(report.bottlePoints,total-s.bonus);
-  assert.equal(clearedStages(report,total),12);
-  assert.equal(report.goals[11].capChain,3);
-  assert.equal(report.goals[11].count,5);
-  assert.ok(report.goals[11].points>=1000000);
+  assert.equal(clearedStages(report,total),20);
+  assert.equal(report.goals[19].caps,5);assert.equal(report.goals[19].capChain,3);
+  assert.equal(report.goals[19].count,7);assert.ok(report.goals[19].points>=3200000);
+  assert.equal(report.goals[12].capChain,3);
+  assert.equal(report.goals[12].count,5);
+  assert.ok(report.goals[12].points>=1000000);
   assert.equal(g.launch([85,10]),false);
   g.course.accept();g.launch([85,10]);stand(g,4);waitFor(g,'ready');
   assert.ok(g.run.score>total);
-  assert.equal(s.notice,'');assert.equal(s.index,-1);assert.equal(s.cleared,12);
+  assert.equal(s.notice,'');assert.equal(s.index,-1);assert.equal(s.cleared,20);
   g.enter();assert.equal(s.cleared,0);assert.equal(g.run.score,0);assert.equal(g.run.hearts,3);
-  assert.equal(g.data.bestCleared,12);assert.ok(g.selectBoost(16));
+  assert.equal(g.data.bestCleared,20);assert.ok(g.selectBoost(16));
   const next=createPlay({saved:g.data});assert.ok(next.selectBoost(16));
   next.enter(true);assert.ok(next.selectBoost(16));
 });
@@ -263,6 +287,8 @@ test('standalone mini-game build boots without a browser and registers native to
   assert.doesNotMatch(source,/document\.|window\.|localStorage|fetch\(/);
   runInNewContext(source,{wx,requestAnimationFrame:f=>{raf=f}});
   raf(0);assert.ok(labels.includes('经典冲榜'));
+  assert.ok(labels.some(s=>s.includes('第 01 关 · 普通重力')));
+  assert.ok(labels.some(s=>s.includes('0 / 1,000 分')));
   const touch=(type,y)=>events[type]({changedTouches:[{clientX:135,clientY:y,identifier:1}]});
   touch('onTouchStart',520);touch('onTouchMove',370);raf(16);
   assert.ok(labels.some(s=>s.includes('力度')));
@@ -277,8 +303,9 @@ test('standalone mini-game build boots without a browser and registers native to
   };
   tickUntil(()=>labels.includes('4 圈')&&labels.includes('现在点！'));
   touch('onTouchStart',480);touch('onTouchEnd',480);
-  tickUntil(()=>labels.some(s=>s.includes('第 01 关')));
-  assert.ok(labels.includes('单投 1,500 分'));
+  tickUntil(()=>labels.some(s=>s.includes('第 02 关')));
+  assert.ok(labels.some(s=>s.includes('单投 1,500 分')));
+  assert.ok(labels.includes('慢镜 ×1'));
   assert.ok(labels.some(s=>s.includes('过关保底')));
   assert.ok(!labels.includes('开始挑战'));
   touch('onTouchStart',500);touch('onTouchMove',355);touch('onTouchEnd',355);

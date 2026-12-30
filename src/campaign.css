@@ -1,10 +1,18 @@
-/* A single strip replaces mode tabs. It remains readable during a throw. */
+/* The objective stays in the fixed top HUD during aiming, flight and landing.
+   Reserve its space so changing the score never changes the trajectory. */
 #routeBtn {
-  position:relative; flex:none; display:flex; align-items:center; gap:10px; min-width:0;
+  position:relative; flex:none; display:flex; flex-direction:column; justify-content:center;
+  gap:4px; min-width:0; width:100%; text-align:left; line-height:1.25;
   border:1px solid var(--border); color:var(--fg); background:var(--card);
-  border-radius:13px; height:50px; padding:2px 12px 8px; cursor:pointer;
+  border-radius:14px; height:72px; padding:6px 12px 14px; cursor:pointer;
   font-size:14px; font-weight:750; font-variant-numeric:tabular-nums;
 }
+.route-summary,.route-objective { display:flex; align-items:center; gap:9px; width:100%; }
+.route-objective { justify-content:space-between; color:var(--fg); font-size:13px; font-weight:600; }
+#routeAction { min-width:0; text-wrap:balance; }
+#routeGoals { font-weight:750; color:var(--fire); white-space:pre; }
+#routeGoals:empty { display:none; }
+#routeBtn.playing { box-shadow:0 4px 14px #030f2414; }
 #routeBtn svg,#routeDialog svg,#stageToast svg {
   width:22px; height:22px; display:block; fill:none; stroke:currentColor; stroke-width:1.9;
   stroke-linecap:round; stroke-linejoin:round;
@@ -23,7 +31,6 @@
 #routeTrack .here { background:color-mix(in srgb,var(--mode) 29%,var(--card)); }
 #routeTrack b { display:block; height:100%; background:var(--mode); transform-origin:left; border-radius:inherit; }
 .complete #routeTrack b { background:var(--fire); }
-#introGoal.mission { border-color:#fbc95899; color:#ffeba1; background:#211e36ed; white-space:pre-line; line-height:1.5; }
 /* The stage announcement never takes focus or intercepts a swipe. */
 #stageToast {
   position:absolute; inset:62px 0 auto; margin:auto; width:min(91%,366px); overflow:hidden;
@@ -37,9 +44,6 @@
 .stage-heading b { font-weight:800; }
 #stageToast svg { width:18px; height:18px; }
 #stageExtra { color:#93fbd6; font-size:11px; margin-left:auto; }
-#stageAction { display:block; font-size:15px; margin:7px 0 3px; text-wrap:balance; }
-#stageGoal { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 12px; color:#ffe29b; text-wrap:balance; }
-#stageCombo:empty { display:none; }
 #stageExtra:empty { display:none; }
 #stageLoot { display:flex; justify-content:center; flex-wrap:wrap; column-gap:12px; border-top:1px solid #bbe5ff29; font-size:12px; margin-top:7px; padding-top:7px; color:#cee5ff; }
 @media(prefers-reduced-motion:no-preference){
@@ -49,33 +53,22 @@
 }
 @media(max-width:900px){
   #stageToast { top:49px; padding:9px 11px; font-size:12px; }
-  #stageAction { font-size:14px; }
 }
 .short-stage #stageToast { top:45px; padding:8px 10px; font-size:11px; border-radius:13px; }
-.short-stage #stageAction { font-size:13px; margin:4px 0 2px; }
 .short-stage #stageLoot { font-size:11px; padding-top:4px; margin-top:4px; }
 .short-stage .stage-heading { font-size:12px; }
 .wide-stage #stageToast { inset:38px auto auto 10px; width:min(40%,317px); padding:6px 9px; }
 .wide-stage #stageToast,.wide-stage #stageLoot,.wide-stage #stageExtra { font-size:10px; }
-.wide-stage #stageAction,.wide-stage .stage-heading { font-size:11px; }
+.wide-stage .stage-heading { font-size:11px; }
 .wide-stage #stageToast svg { width:14px; height:14px; }
 /* The ring moves up on short phones and on desktop. Use the empty sky beside it. */
-.ring-stage.high-ring:not(.wide-stage) :is(#stageToast:not(.aiming),#introGoal.mission) {
-  inset-inline:var(--ring-right) 2%; width:auto; max-width:366px; margin-inline:auto; transform:none;
+.ring-stage.high-ring:not(.wide-stage) #stageToast {
+  inset-inline:var(--ring-right) 2%; width:auto; max-width:340px; margin-inline:auto;
 }
-.ring-stage.high-ring:not(.wide-stage) #introGoal.mission { width:fit-content; max-width:calc(98% - var(--ring-right)); }
-.ring-stage.high-ring.short-stage :is(#stageToast,#introGoal.mission) { padding-inline:6px; }
+.ring-stage.high-ring.short-stage #stageToast { padding-inline:6px; }
 .ring-stage.high-ring.short-stage .stage-heading { justify-content:center; font-size:11px; }
 .ring-stage.high-ring.short-stage #stageExtra { margin-inline:auto; }
-.ring-stage.high-ring.short-stage #stageAction { font-size:12px; }
-.ring-stage.high-ring.short-stage #introGoal.mission { font-size:10px; }
-/* A swipe through the celebration still tells the player the new goal.
-   Dock this one-line reminder under the table, away from the trajectory. */
-#stageToast.aiming { animation:none; padding:3px 8px; font-size:11px; width:fit-content; max-width:98%; }
-#stageToast.aiming :is(.stage-heading,#stageAction,#stageLoot) { display:none; }
-#stageWrap:not(.wide-stage) #stageToast.aiming { inset: auto 0 calc(4% + 21px); }
-.short-stage #stageToast.aiming { padding-block:2px; font-size:10px; }
-.wide-stage #stageToast.aiming { max-width:32%; }
+#stageToast.aiming { opacity:0; transition:none; animation:none; }
 @media(max-width:360px){
   #routeName { letter-spacing:-.02em; }
   #routeCount { letter-spacing:-.02em; }
@@ -170,7 +163,7 @@
   box-shadow:0 0 27px #ffc5446b,inset 0 0 18px #ffcd7375;
 }
 #routeDialog[data-kind=final] #routeContinue { background:linear-gradient(120deg,#fff4ab,#ffb749); color:#5d2809; }
-.final-grades { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin:14px auto; max-width:240px; }
+.final-grades { display:grid; grid-template-columns:repeat(10,1fr); gap:4px; margin:14px auto; max-width:310px; }
 .final-grades i { width:100%; height:26px; }
 .final-score { font-size:28px; font-weight:900; color:#ffdc87; margin-bottom:13px; font-variant-numeric:tabular-nums; }
 @media (prefers-reduced-motion:no-preference){
@@ -189,7 +182,10 @@
   @keyframes rush-warning { to { border-color:#fc6678; } }
 }
 @media (max-width:900px){
-  #routeBtn { height:41px; font-size:12px; gap:6px; padding-inline:9px; }
+  #routeBtn { height:61px; font-size:12px; gap:4px; padding:5px 9px 12px; }
+  .route-summary,.route-objective { gap:6px; }
+  .route-objective { font-size:11.5px; }
+  #routeGoals { font-size:11px; }
   #routeBtn svg { width:18px; height:18px; }
   #routeBtn .route-more { width:12px; height:12px; }
   #routeTrack { bottom:5px; left:9px; right:9px; gap:3px; }
@@ -199,7 +195,10 @@
   .canvas-card:has(#routeDialog:not(.hidden)) { z-index:25; }
 }
 @media (max-width:360px),(max-height:670px){
-  #routeBtn { gap:4px; font-size:11px; height:36px; }
+  #routeBtn { gap:3px; font-size:11px; height:56px; padding:4px 7px 11px; }
+  .route-summary,.route-objective { gap:4px; }
+  .route-objective,#routeGoals { font-size:10.5px; }
+  .many-goals :is(#routeAction,#routeGoals) { font-size:10px; letter-spacing:-.025em; }
   #routeBtn .route-more { display:none; }
   #routeCount { font-size:10px; }
   #routeDialog .modal-box { padding:12px; gap:6px; }
@@ -208,15 +207,23 @@
   .route-seal { width:53px; height:53px; margin:4px auto 9px; }
   #routeDialog .route-seal svg { width:32px; height:32px; }
 }
+@media (max-width:319px) {
+  #routeBtn { height:61px; }
+  #routeIcon { display:none; }
+  #routeAction { line-height:1.15; }
+}
 .short-stage #routePrize { gap:6px; margin:1px auto 4px; padding-bottom:4px; font-size:12px; }
 .short-stage #routePrize span { font-size:11px; margin-top:0; }
 .short-stage #routePrize i { font-size:17px; width:28px; height:28px; }
 .short-stage:not(.wide-stage) .with-stage.with-podium.result-stack { top:max(36%,126px); }
 @media (max-height:500px) {
-  #routeBtn { height:29px; }
+  #routeBtn { height:41px; flex-direction:row; align-items:center; gap:10px; padding:3px 8px 10px; }
+  .route-summary { flex:none; width:auto; }
+  .route-objective { justify-content:center; gap:12px; }
+  #routeName { max-width:134px; }
   #routeDialog .modal-box { max-width:520px; }
   .route-seal { display:none; }
   #routeBody h3 { margin-top:5px; }
   #routeContinue { min-height:35px; }
-  .final-grades { display:flex; max-width:360px; }
+  .final-grades { max-width:350px; margin-block:7px; }
 }

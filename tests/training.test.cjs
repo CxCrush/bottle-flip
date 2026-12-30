@@ -9,7 +9,7 @@ function play({hz=60,power=100,aim=0,extra=0,fill=.35,index=0,at=1,lock,slow=fal
   const vessel=classicVessels()[index],bottle={};
   let score,brake,impact,high=Infinity,hit=0;
   const clock=rules.createClock();
-  if(slow){clock.start();clock.reward({success:true,points:10000})}
+  if(slow){clock.start();clock.reward({success:true,points:10000});clock.toggle()}
   const physics=createClassicCore({bottle,world,gear:()=>({v:vessel,fill}),
     onImpact(){impact={x:bottle.x,braked:bottle.braked};clock.stop()},
     onTurn:n=>{hit=n},resolveAttempt(success,why,cap=false){
@@ -67,53 +67,59 @@ test('targeted bonus turns add time, not distance, and a 22-turn green brake sta
   assert.equal(out.score.success,false,'no automatic lock beyond the table');
 });
 
-test('ranked slow motion requires a successful single throw at the classic threshold',()=>{
-    const c=rules.createClock(),target=10000;
-    c.reset();
-    for(const result of [{success:true,first:true,streak:2,points:target-1},
-      {success:true,streak:4,points:target-1},{success:false,points:0},{success:false,points:target}]){
-      assert.equal(c.state.armed,false);
-      assert.equal(c.toggle(),false);
-      c.start();
-      assert.equal(c.use(),false);
-      assert.equal(c.advance(40,400),40);
-      assert.equal(c.state.used,false);
-      assert.equal(c.reward(result),false);
-    }
-    c.start();
-    assert.equal(c.reward({success:true,points:target}),true);
-    assert.equal(c.state.armed,true);
+test('items are earned on a qualifying landing or first clear and never fire by themselves',()=>{
+  const c=rules.createClock(),target=10000;
+  for(const result of [{success:true,points:target-1},{success:false,points:target},{success:true,points:NaN},
+    {success:false,points:0,slow:1},{success:true,points:0,slow:1}]){
     assert.equal(c.toggle(),false);
-    assert.equal(c.reward({success:true,points:target}),false,'one result per launch');
-    c.start();
-    assert.equal(c.state.armed,false);
-    assert.equal(c.use(),false);
-    assert.equal(c.advance(100,620),100);
-    assert.equal(c.state.active,false);
-    assert.ok(Math.abs(c.advance(50,520)-(10+40*rules.SPEED))<.0001);
-    assert.equal(c.state.active,true);
-    assert.equal(c.advance(10,500,false),10);
-    assert.equal(c.state.active,false);
-    assert.equal(c.advance(10,400),10,'the same launch cannot trigger twice');
-    assert.equal(c.reward({success:true,points:300000}),false,'a reward cannot fund its successor');
-    c.start();
-    assert.equal(c.advance(50,400),50);
-    assert.equal(c.reward({success:true,points:target}),true);
-    c.start();
-    assert.equal(c.advance(20,850,false),20);
-    assert.equal(c.state.used,false);
-    assert.equal(c.reward({success:true,points:target}),false,'an early brake still consumes the bonus');
-    assert.equal(c.state.armed,false);
+    c.start();assert.equal(c.use(),false);assert.equal(c.advance(40,400),40);
+    assert.equal(c.reward(result),false);assert.equal(c.state.stock,0);
+  }
+  for(let i=0;i<5;i++){
+    c.start();assert.equal(c.state.armed,false);
+    assert.equal(c.advance(500,510),500);assert.equal(c.state.used,false);
+    const hit={success:true,points:i?target:target-1,slow:i<2?1:0};
+    assert.equal(c.reward(hit),i<3);assert.equal(c.reward(hit),false);
+    assert.equal(c.state.stock,Math.min(3,i+1));
+  }
+  assert.equal(c.state.stock,3);assert.equal(c.use(),false);
 });
 
-test('an earned slow window is spent at launch or discarded on a full restart',()=>{
+test('manual activation takes exactly one item immediately and cannot recharge on the same throw',()=>{
   const c=rules.createClock();
-  c.start();assert.ok(c.reward({success:true,points:15000}));
-  c.reset(false);assert.equal(c.state.armed,false);
-  c.start();assert.ok(c.reward({success:true,points:15000}));
-  c.start();assert.equal(c.state.bonus,true);
-  c.reset(true);assert.ok(c.state.armed);assert.equal(c.state.bonus,false);
-  c.reset(false);assert.equal(c.state.armed,false);
+  for(let i=0;i<3;i++){c.start();assert.ok(c.reward({success:true,points:50000}))}
+  c.start();assert.equal(c.advance(100,800),100);assert.ok(c.use());assert.equal(c.state.stock,2);
+  assert.equal(c.fraction(),1);
+  assert.equal(c.use(),false);assert.ok(Math.abs(c.advance(100,700)-18)<1e-6);
+  assert.ok(Math.abs(c.fraction()-(1-100/rules.SLOW_MS))<1e-6);
+  assert.equal(c.advance(100,580,false),100);assert.equal(c.fraction(),0);
+  assert.equal(c.state.active,false);assert.equal(c.use(),false);
+  assert.equal(c.reward({success:true,points:300000}),false);assert.equal(c.state.stock,2);
+  c.start();assert.ok(c.use());assert.equal(c.state.stock,1);
+  assert.ok(Math.abs(c.advance(3000,4500)-(150+2850*rules.SPEED))<1e-6);
+  assert.equal(c.state.used,true);assert.equal(c.state.active,false);
+  assert.equal(c.use(),false);
+  c.reward({success:false,points:0});
+  c.start();assert.ok(c.reward({success:true,points:50000}));assert.equal(c.state.stock,2);
+  c.reset();assert.equal(c.state.stock,0);assert.equal(c.state.armed,false);
+});
+
+test('preselection can be canceled and is paid for only when the chosen window starts',()=>{
+  const c=rules.createClock();
+  c.start();assert.ok(c.reward({success:true,points:1000,slow:1}));
+  assert.ok(c.toggle());assert.ok(c.toggle());assert.equal(c.state.armed,false);
+  c.start();assert.equal(c.advance(100,450),100);
+  assert.equal(c.reward({success:false,points:0}),false);assert.equal(c.state.stock,1);
+  assert.ok(c.toggle());c.start();assert.equal(c.advance(20,850,false),20);
+  assert.equal(c.reward({success:true,points:2000}),false);assert.equal(c.state.stock,1);
+  assert.equal(c.state.armed,false);assert.ok(c.toggle());c.start();
+  assert.equal(c.advance(300,Infinity),300);assert.equal(c.state.stock,1);
+  assert.equal(c.advance(40,840,false),40);
+  assert.ok(Math.abs(c.advance(50,520)-(10+40*rules.SPEED))<.0001);
+  assert.equal(c.state.active,true);assert.equal(c.state.stock,0);
+  assert.equal(c.advance(10,500,false),10);assert.equal(c.state.active,false);
+  assert.equal(c.advance(10,400),10);assert.equal(c.use(),false);
+  assert.equal(c.reward({success:true,points:300000}),false);
 });
 
 test('practice retains three speeds and unlimited manual slow windows without ranked rewards',()=>{
@@ -121,9 +127,9 @@ test('practice retains three speeds and unlimited manual slow windows without ra
   c.reset(true);
   assert.equal(c.state.rate,rules.SPEED);
   c.toggle();assert.equal(c.state.rate,.5);
-  c.start();assert.equal(c.advance(40,400),20);c.stop();
+  c.start();assert.equal(c.advance(40,400),20);c.stop();c.reward({success:true,points:10000});
   c.toggle();assert.equal(c.state.armed,false);
-  c.start();assert.equal(c.advance(40,400),40);
+  c.start();assert.equal(c.advance(40,400),40);c.reward({success:true,points:50000});
   c.toggle();assert.equal(c.state.rate,rules.SPEED);
   for(let i=0;i<8;i++){c.start();assert.ok(c.use());c.stop()}
   assert.equal(c.reward({success:true,points:1000000}),false);

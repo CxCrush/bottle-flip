@@ -116,12 +116,12 @@ test('client sends final revision after an in-flight first shot, can replay offl
     }
   })({dayAt,isHosted:true,saveRecords(){},records});
   const tasks=()=>new Promise(resolve=>setImmediate(resolve));
-  metrics.enter();metrics.launch('classic',false,4,11);
+  metrics.enter();metrics.launch('classic',false,4,19);
   metrics.tick(10);metrics.land({slow:true,success:true,braked:true,cleared:true});
   metrics.finish();unblock();await tasks();
   assert.equal(calls.length,2);assert.equal(calls[1].ends,1);
   assert.equal(calls[1].firstWin,1);assert.equal(calls[1].boostWins,1);
-  assert.deepEqual(calls[1].levels.slice(22),[1,1]);
+  assert.deepEqual(calls[1].levels.slice(38),[1,1]);
   metrics.enter();metrics.launch('classic',false,0);await tasks();
   assert.equal(calls.at(-1).again,1);
   online=false;metrics.land({success:false,braked:true,error:'late'});await tasks();
@@ -147,10 +147,17 @@ test('stage attempts and completed objectives are distinct from bottle landings 
   await post(activity(1,8,today,'practice',{levels}),400);
   await post(activity(2,7,today,'classic',{wins:1}));
   await post(activity(1,6,today,'trail',{levels:[1,0,...Array(10).fill(0)]}));
+  const expanded=Array(40).fill(0);
+  expanded[0]=2;expanded[1]=1;
+  expanded[6]=4;expanded[7]=2;
+  expanded[38]=7;expanded[39]=1;
+  await post(activity(3,10,today,'classic',{shots:13,results:13,wins:10,levels:expanded}));
   const d=await stats();
-  assert.equal(d.campaign.length,12);
-  assert.deepEqual(d.campaign[0],{name:'月面初航',shots:0,wins:0});
-  assert.deepEqual(d.campaign[2],{name:'十秒双响',shots:3,wins:1});
-  assert.deepEqual(d.campaign.at(-1),{name:'天穹之巅',shots:4,wins:1});
-  assert.equal(d.stages[0].shots,1);assert.equal(d.total.wins,8);
+  assert.equal(d.campaign.length,20);
+  assert.deepEqual(d.campaign[0],{name:'普通重力',shots:2,wins:1});
+  assert.deepEqual(d.campaign[1],{name:'月面初航',shots:0,wins:0});
+  assert.deepEqual(d.campaign[3],{name:'十秒双响',shots:7,wins:3});
+  assert.deepEqual(d.campaign[12],{name:'天穹之巅',shots:4,wins:1});
+  assert.deepEqual(d.campaign.at(-1),{name:'星海终章',shots:7,wins:1});
+  assert.equal(d.stages[0].shots,1);assert.equal(d.total.wins,18);
 });

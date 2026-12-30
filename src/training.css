@@ -14,20 +14,29 @@
   width:18px; height:18px; stroke:currentColor; stroke-width:2; fill:none;
   stroke-linejoin:round; stroke-linecap:round;
 }
-#slowStatus {
-  display:flex; align-items:center; justify-content:center; gap:6px; min-width:0;
-  border-radius:12px; color:var(--ice); line-height:1.16; pointer-events:none;
-  background:linear-gradient(105deg,transparent,#33bbeb12);
-}
+#slowStatus { line-height:1.12; pointer-events:none; }
 #slowStatus b,#slowStatus small { display:block; white-space:nowrap; }
 #slowStatus b { font-size:13px; }
-#slowStatus small { font-size:11px; color:var(--muted); margin-top:2px; }
-#slowStatus.earned small { color:inherit; }
-#slowStatus.earned svg { stroke-width:2.5; }
-#slowBtn { color:var(--ice); }
-#slowStatus.earned,#slowBtn[aria-pressed=true] {
+#slowStatus small { font-size:11px; color:var(--muted); margin-top:3px; }
+#slowStatus small:empty { display:none; }
+#slowBtn { color:var(--ice); touch-action:manipulation; }
+#slowBtn:disabled { opacity:.8; }
+#slowBtn.stocked {
+  background:var(--mode-wash); color:var(--mode); border-color:var(--mode);
+}
+#slowBtn.stocked small,#slowBtn[aria-pressed=true] small { color:inherit; }
+#slowBtn[aria-pressed=true] {
   color:#003944; background:linear-gradient(115deg,#9cfaed,#79d9ff); border-color:#9cefff;
   box-shadow:0 2px 13px #2ecbfb2b; opacity:1;
+}
+#slowBtn.active::after {
+  content:""; position:absolute; left:11%; right:11%; bottom:1px; height:3px;
+  background:#006a99; border-radius:3px; pointer-events:none;
+  transform:scaleX(var(--remaining,1)); transform-origin:left;
+}
+@media(prefers-reduced-motion:no-preference){
+  #slowBtn.earned { animation:pocket-glow .68s ease-out; }
+  @keyframes pocket-glow { 30% { transform:scale(1.04); box-shadow:0 0 18px #50fff4aa; } }
 }
 #spinBtn.boosted,#practiceBtn.learning,#repeatBtn:enabled,.skin[aria-pressed=true],.spin-choices [aria-pressed=true] {
   background:var(--mode-wash); border-color:var(--mode); color:var(--mode);
@@ -138,7 +147,7 @@
 .usage input { width:18px; height:18px; }
 @media(max-width:900px) {
   .training-controls { gap:5px; }
-  #slowStatus { gap:4px; }
+  #slowBtn { gap:4px; }
   #slowStatus b { font-size:12px; }
   #slowStatus small { font-size:10px; }
   .training-controls button { font-size:12px; gap:4px; height:40px; border-radius:11px; }

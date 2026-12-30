@@ -15,7 +15,6 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
       shot.gear?.[0]>=0&&shot.gear[0]<=3&&shot.gear[1]>=10&&shot.gear[1]<=80?shot:null;
   };
   const slow=$('slowBtn'),spin=$('spinBtn'),study=$('practiceBtn'),again=$('repeatBtn');
-  const status=$('slowStatus');
   $('slowRule').textContent=rules.slowRule();
   const rail=$('coachRail'),panel=$('studyPanel'),pointer=$('rhythmDot'),readout=$('rhythmNote');
   const state={extra:0,flight:false,hit:null,phase:0,caption:'',gain:'',lastMode:'',result:null};
@@ -26,34 +25,32 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     state.lastMode=mode();
     Object.assign(state,{hit:null,flight:false,caption:'',gain:'',result:null,landed:false,phase:0});
     clock.reset(run.practice);
-    show(slow,run.practice);show(status,!run.practice);
     $('stageWrap').classList.toggle('training',run.practice);
     show(panel,false);show(rail,false);refresh();
   }
   function refresh(){
     const locked=blocked(),inAir=bottle.state==='air',free=bottle.state==='ready'||bottle.state==='celebrating'||bottle.state==='finished';
-    const signature=[mode(),locked,inAir,free,run.practice,run.over,c.bonus,c.active,c.armed,c.rate,c.used,canBrake(),state.extra,course.unlocked(),data.boostSeen,!!data.newSkin,!!validLast()].join('/');
+    const signature=[mode(),locked,inAir,free,run.practice,run.over,c.stock,c.earned,c.active,c.armed,c.rate,c.used,canBrake(),course.s.index,state.extra,course.unlocked(),data.boostSeen,!!data.newSkin,!!validLast()].join('/');
+    if(c.active)slow.style.setProperty('--remaining',clock.fraction().toFixed(3));
     if(signature===state.controls)return;
     state.controls=signature;
-    slow.disabled=!run.practice||locked||run.over||c.active||(inAir&&(!canBrake()||c.used));
-    if(run.practice){
-      const training=c.armed?(c.rate===.5?'半速':'慢镜'):'原速';
-      set($('slowText'),c.active?(c.rate===.5?'半速中':'慢镜中'):training+' ∞');
-      slow.setAttribute('aria-pressed',String(c.armed||c.active));
-    }else{
-      const pending=c.bonus&&state.flight&&!state.hit&&!state.landed&&!c.used;
-      const [name,detail]=c.active?['慢镜中','轻点刹车']:
-        c.armed?['下投慢镜','自动触发']:pending?['慢镜就绪','落地前触发']:
-        c.bonus?['奖励投','下投可再赚']:['慢镜奖励','单投 '+rules.slowTarget()];
-      set($('slowName'),name);set($('slowGoal'),detail);
-      status.classList.toggle('earned',c.armed||pending||c.active);
-    }
+    slow.disabled=locked||run.over||!clock.canUse(canBrake(),free);
+    const [name,detail]=clock.label();
+    set($('slowName'),name);
+    set($('slowGoal'),!run.practice&&!c.stock&&!c.used&&course.stage()?.opening?'过关可得':detail);
+    slow.classList.toggle('stocked',!run.practice&&c.stock>0);
+    slow.classList.toggle('earned',c.earned);
+    slow.classList.toggle('active',c.active);
+    slow.setAttribute('aria-pressed',String(c.armed||c.active));
+    slow.title=run.practice?'切换练习速度，空中可按 F 减速':c.active?'慢镜生效中，轻点画面刹车':
+      !c.stock?'过第 1 关或单投达 1 万分可得，最多存 3 个':
+      inAir?'点按或按 F 立即减速':c.armed?'取消本投的落地慢镜 (F)':'预选本投的落地慢镜 (F)，也可在空中直接用';
     $('stageWrap').classList.toggle('in-focus',c.active);
     const max=course.unlocked(),fresh=max>(data.boostSeen||0);
     set($('spinText'),state.extra?'加旋 +'+state.extra:'加旋');
     spin.classList.toggle('unseen',fresh);
     spin.classList.toggle('spin-locked',!max);
-    spin.title=!max?'首通第 1 关解锁加旋':fresh?'新解锁加旋 +'+max+' 圈':'选择加旋档位';
+    spin.title=!max?'首通第 '+core.requiredStage(course.nextBoost())+' 关解锁加旋':fresh?'新解锁加旋 +'+max+' 圈':'选择加旋档位';
     spin.setAttribute('aria-label',spin.title);
     spin.classList.toggle('boosted',state.extra>0);
     spin.disabled=locked||!free||run.over;
@@ -175,36 +172,47 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     refresh();
   }
   function gain(){
-    if(run.practice||!c.armed)return state.gain;
-    return (state.gain?state.gain+' · ':'')+'下投自动慢镜';
+    if(run.practice||!c.earned)return state.gain;
+    return (state.gain?state.gain+' · ':'')+'慢镜 +1 · 已存 '+c.stock+'/'+rules.slowCapacity;
   }
   function feedback(){
     if(!state.result)return '';
-    if(!run.practice&&c.armed)return gain();
+    if(!run.practice&&c.earned)return gain();
     if(run.practice&&state.gain&&/达标|特训/.test(state.gain))return state.gain;
     return state.gain&&state.result.success ? state.gain+' · '+(run.practice?'点「同投」再练':'在成长中换装') : state.caption;
   }
   function prompt(){
     if(run.over)return '';
     if(bottle.state==='ready'&&!state.result&&!run.practice){
-      if(c.armed)return '获得慢镜 · 这一投落地前自动放慢';
       if(earlyGuide()&&state.lastMode==='classic')return '直直上划半屏 · 松手出瓶';
     }
     if(canBrake()&&clock.state.active)return state.aimCap?'慢镜 · 白点到金区就轻点':'慢镜 · 白点移到绿区就轻点';
     if(bottle.state==='celebrating'||bottle.state==='ready'){
       if(run.practice&&validLast()&&!state.result)return '点「同投」重放 · 点左下角切换速度';
       if(!state.result&&run.practice)return '练习不限次数 · 慢镜不限量';
-      if(state.result&&(!state.result.success||run.practice||c.armed||state.gain))return feedback();
+      if(state.result&&(!state.result.success||run.practice||c.earned||state.gain))return feedback();
     }
     return '';
   }
   function applySlow(){
-    if(!run.practice||slow.disabled||blocked())return;
-    if(canBrake()){if(clock.use())sfx.haptic(15)}
-    else clock.toggle();
+    const waiting=bottle.state==='ready'||bottle.state==='celebrating';
+    if(blocked()||run.over||!clock.canUse(canBrake(),waiting))return;
+    const changed=canBrake()?clock.use():clock.toggle();
+    if(changed)sfx.haptic(15);
     refresh();
   }
-  slow.onclick=applySlow;
+  // In-flight touches take effect on contact, including a last-second save.
+  // Ignore their later synthetic click even if the bottle has already landed.
+  let pressedInAir=false;
+  slow.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    pressedInAir=canBrake();
+    if(pressedInAir)applySlow();
+  };
+  slow.onclick=e=>{
+    if(!pressedInAir||!e.detail)applySlow();
+    pressedInAir=false;
+  };
   function close(){
     show(panel,false);
     refresh();
@@ -295,7 +303,7 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
   }
   function restore(shot){if(shot)state.extra=course.canBoost(shot.extra)?shot.extra:0;refresh()}
   return {enter,start,aimHint,result,contact,bounce,speed,live,brake,feedback,prompt,refresh,close,dress,applySlow,restore,
-    active:()=>c.active,practiceDialog,extra:()=>state.extra,earlyGuide,last:validLast,
+    active:()=>c.active,earned:()=>c.earned,reserved:()=>!c.practice&&c.armed,practiceDialog,extra:()=>state.extra,earlyGuide,last:validLast,
     trainingGuide:()=>rules.progress(validLast()&&data.drills[key()]),
     goal:()=>rules.goal(stats),gain};
 }

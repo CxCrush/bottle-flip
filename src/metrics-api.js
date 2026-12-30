@@ -4,6 +4,7 @@ import campaign from "./campaign.js";
 // anonymous identifier with the public rankings or with request metadata.
 const {dayAt}=campaign.flipControls;
 const levels=campaign.CLASSIC_STAGES;
+const legacyLength=campaign.LEGACY_STAGES.length*2;
 // Older clients used 6 pairs of counters only for the retired trail mode.
 const archived=['月球基地','暴风天台','冰雪世界','弹簧工厂','精密实验室','极限之巅'];
 const modes=['classic','trail','rush','daily','practice'];
@@ -39,7 +40,7 @@ function valid(row,today){
       row.beforeWins>row.beforeN||row.afterWins>row.afterN||row.beforeN>5||row.afterN>Math.min(5,results)||
       (mode==='practice'?(row.ends||row.afterN||row.again):row.beforeN))return false;
   if(!Array.isArray(stages)||!stages.every(v=>integer(v)))return false;
-  const campaignRow=mode==='classic'&&stages.length===levels.length*2;
+  const campaignRow=mode==='classic'&&(stages.length===levels.length*2||stages.length===legacyLength);
   if(!campaignRow&&stages.length!==archived.length*2)return false;
   let n=0,m=0;
   for(let i=0;i<stages.length;i+=2){
@@ -95,8 +96,10 @@ export async function analytics(db){
      FROM cohort c LEFT JOIN active next ON next.player=c.player AND next.day=d+1
        LEFT JOIN active week ON week.player=c.player AND week.day=d+7
      GROUP BY d ORDER BY d`).bind(today),
-    db.prepare(`SELECT a.mode,CAST(j.key AS INTEGER) AS idx,SUM(j.value) AS n FROM activity a,json_each(a.levels) j
-                WHERE a.mode IN ('classic','trail') AND a.day BETWEEN ?1 AND ?2 GROUP BY a.mode,j.key`).bind(since,today),
+    db.prepare(`SELECT a.mode,CAST(j.key AS INTEGER)+
+                  CASE WHEN a.mode='classic' AND json_array_length(a.levels)=?3 THEN 2 ELSE 0 END AS idx,
+                  SUM(j.value) AS n FROM activity a,json_each(a.levels) j
+                WHERE a.mode IN ('classic','trail') AND a.day BETWEEN ?1 AND ?2 GROUP BY a.mode,idx`).bind(since,today,legacyLength),
     db.prepare(`WITH learners AS (
        SELECT player,SUM(beforeN) n,SUM(beforeWins) w,SUM(afterN) m,SUM(afterWins) v FROM activity
        WHERE day BETWEEN ?1-29 AND ?1 GROUP BY player)

@@ -81,6 +81,7 @@ test('classic migration keeps legacy ranks, saves maximum clear count separately
   const {url,worker,db}=await startLocal();t.after(()=>worker.dispose());
   const playerId='campaign_player_1',nickname='本地玩家';
   await db.prepare('DROP TABLE classic_progress').run();
+  await db.prepare('DROP TABLE classic_progress_v2').run();
   const post=async patch=>{
     const r=await worker.dispatchFetch(url+'api/leaderboard',{method:'POST',
       headers:{'content-type':'application/json'},body:JSON.stringify({playerId,nickname,
@@ -90,41 +91,63 @@ test('classic migration keeps legacy ranks, saves maximum clear count separately
   };
   const old=await post({});
   assert.equal(old.me.bestCleared,0);assert.equal(old.totalBoard[0].cleared,0);
+  const opening={version:2,total:5200,bottlePoints:4300,ratings:[80],goals:[{count:1,caps:0,capChain:0,points:4300}]};
+  const initial=await post({progress:opening,throwOnly:true});
+  assert.equal(initial.me.bestCleared,1);assert.equal(initial.totalBoard[0].score,35100);
   const progress={total:55072,bottlePoints:53352,ratings:[72]};
   const one=await post({score:progress.total,progress,streak:2});
   assert.equal(one.totalBoard[0].score,55072);
   assert.equal(one.singleBoard[0].score,35100);
   assert.equal(one.spinBoard[0].flips,5.5);
   assert.equal(one.streakBoard[0].streak,2);
-  assert.equal(one.me.bestCleared,1);
-  const record=await post({score:5000000,streak:10});
-  assert.equal(record.me.bestCleared,1);
-  const ratings=[72,97,85,100,91,70,100,84,81,79,83,77];
+  assert.equal(one.me.bestCleared,2);
+  const record=await post({score:40000000,streak:10});
+  assert.equal(record.me.bestCleared,2);
+  const ratings=[80,72,97,85,100,91,70,100,84,81,79,83,77,88,74,95,82,75,86,90];
   const goals=campaign.CLASSIC_STAGES.map(v=>({points:v.target,count:v.need||1,
-    caps:v.capChain||v.caps||0,capChain:v.capChain||0}));
+    caps:v.caps||v.capChain||0,capChain:v.capChain||0}));
   const bottlePoints=goals.reduce((sum,p)=>sum+p.points,40000);
   const total=campaign.CLASSIC_STAGES.reduce((sum,v,i)=>sum+v.bonus+Math.round(v.bonus*ratings[i]/100),bottlePoints);
-  const full={bottlePoints,total,ratings,goals};
+  const full={version:2,bottlePoints,total,ratings,goals};
   const incorrect=(stage,patch)=>({...full,goals:goals.with(stage-1,{...goals[stage-1],...patch})});
   for(const invalid of [
-    incorrect(1,{count:2}),incorrect(4,{points:17999}),incorrect(6,{caps:0}),incorrect(8,{count:2}),
-    incorrect(9,{caps:1}),incorrect(10,{caps:4}),incorrect(11,{capChain:1}),incorrect(12,{capChain:2}),
-    incorrect(12,{count:4}),incorrect(12,{caps:2}),incorrect(12,{points:999999}),
-    incorrect(1,{points:41500}),{...full,goals:goals.slice(1)},{...full,goals:null},
+    incorrect(1,{points:999}),incorrect(2,{count:2}),incorrect(5,{points:17999}),incorrect(7,{caps:0}),
+    incorrect(9,{count:2}),incorrect(10,{caps:1}),incorrect(11,{caps:4}),incorrect(12,{capChain:1}),
+    incorrect(13,{capChain:2}),incorrect(13,{count:4}),incorrect(13,{caps:2}),incorrect(13,{points:999999}),
+    incorrect(18,{caps:3}),incorrect(19,{capChain:3}),incorrect(20,{count:6}),incorrect(20,{caps:4}),
+    incorrect(20,{capChain:2}),incorrect(20,{points:3199999}),incorrect(1,{points:41001}),
+    {...full,goals:goals.slice(1)},{...full,goals:null},{...full,goals:undefined},{...full,version:3},
     {...full,total:total+50},{...full,bottlePoints:0},{...full,ratings:[102,4]},
     {...full,ratings:ratings.concat(70)}, {bottlePoints:1200,total:7200,ratings:[100,100]}
   ]){
-    const result=await post({progress:invalid,throwOnly:true,score:5000000});
-    assert.equal(result.me.bestCleared,1);
+    const result=await post({progress:invalid,throwOnly:true,score:40000000});
+    assert.equal(result.me.bestCleared,2);
   }
-  const winner=await post({progress:full,score:5000000,throwOnly:true});
-  assert.equal(winner.me.bestCleared,12);
-  assert.equal(winner.totalBoard[0].cleared,12);
+  const winner=await post({progress:full,score:40000000,throwOnly:true});
+  assert.equal(winner.me.bestCleared,20);
+  assert.equal(winner.totalBoard[0].cleared,20);
   assert.equal(winner.totalBoard[0].updatedAt,record.totalBoard[0].updatedAt);
   assert.equal(winner.stats.totalGames,record.stats.totalGames);
   const stale=await post({progress,score:progress.total,throwOnly:true});
-  assert.equal(stale.me.bestCleared,12);assert.equal(stale.totalBoard[0].score,5000000);
+  assert.equal(stale.me.bestCleared,20);assert.equal(stale.totalBoard[0].score,40000000);
   assert.deepEqual(stale.singleBoard,record.singleBoard);
   assert.equal(stale.streakBoard[0].streak,10);
   assert.doesNotMatch(JSON.stringify(stale),/ratings|bottlePoints|capChain/);
+});
+
+test('legacy clears are displayed at the corresponding stage and the original D1 rows stay intact',async t=>{
+  const {url,worker,db}=await startLocal();t.after(()=>worker.dispose());
+  const playerId='old_12_archive';
+  const send=async progress=>{
+    const r=await worker.dispatchFetch(url+'api/leaderboard',{method:'POST',
+      headers:{'content-type':'application/json'},body:JSON.stringify({playerId,nickname:'本地旧存档',
+        score:3510000,runFlips:5.5,singleFlips:5.5,singleScore:35100,progress})});
+    assert.equal(r.status,200);return r.json();
+  };
+  await send(null);
+  await db.prepare('INSERT INTO classic_progress(player_id,cleared) VALUES(?1,12)').bind(playerId).run();
+  const p=await send({version:2,total:2000,bottlePoints:1000,ratings:[100],goals:[{count:1,points:1000,caps:0,capChain:0}]});
+  assert.equal(p.me.bestCleared,13);assert.equal(p.totalBoard[0].cleared,13);
+  assert.equal((await db.prepare('SELECT cleared FROM classic_progress WHERE player_id=?1').bind(playerId).first()).cleared,12);
+  assert.equal(p.totalBoard[0].score,3510000);
 });

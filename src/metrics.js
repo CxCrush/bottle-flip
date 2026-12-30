@@ -1,6 +1,6 @@
 // One anonymous snapshot per page, play mode and China date. The server
 // only accepts a newer revision, so retries never count as extra rounds.
-function createPlayMetrics({isHosted,records,saveRecords,dayAt,stageCount=12}){
+function createPlayMetrics({isHosted,records,saveRecords,dayAt,stageCount=20}){
   const profileKey='flip.metrics.v1',prefix='flip.batch.';
   const enabled=()=>records.usageDisabled!==true;
   const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');

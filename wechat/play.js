@@ -1,7 +1,7 @@
 // Local-only adapter. The browser and WeChat builds use the same physics,
 // timers, scoring, unlocks and practice rules.
 const {createClassicCore,classicVessels,CLASSIC_RULES}=require('../src/classic-core.js');
-const {flipControls:core,createCampaign}=require('../src/campaign.js');
+const {flipControls:core,createCampaign,upgradeRoute}=require('../src/campaign.js');
 const rules=require('../src/training-core.js')();
 const vessels=classicVessels();
 const {START_HEARTS,MAX_HEARTS,CLUTCH_SECONDS}=CLASSIC_RULES;
@@ -11,6 +11,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
   const bottle={},run={},clock=rules.createClock(),focus=clock.state;
   const data=Object.assign({classic:0,classicTurn:0,classicSingle:0,classicStreak:0,bestCleared:0,
     stats:rules.createStats(),skin:0,last:{},modes:{},drills:{}},saved);
+  upgradeRoute(data);
   const state={gear:0,fill:35,extra:0,practice:false};
   const gear=()=>({v:vessels[state.gear],fill:state.fill/100});
   const course=createCampaign({world,bottle,run,records:data});
@@ -95,11 +96,15 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
     run.shot.brake={raw:current.angle,bounce:!!bottle.bounced};
     clock.stop();buzz(current.hot?'medium':'light');
   }
+  function canSlow(){
+    const airborne=bottle.state==='air'&&!bottle.braked&&!bottle.firstImpactDone;
+    return !run.over&&!course.s.notice&&clock.canUse(airborne,['ready','celebrating'].includes(bottle.state));
+  }
   function slow(){
-    if(!state.practice||run.over)return;
-    if(bottle.state==='air'){
-      if(!pose().braked&&clock.use())buzz('light');
-    }else if(['ready','celebrating'].includes(bottle.state))clock.toggle();
+    if(!canSlow())return false;
+    const used=bottle.state==='air'?clock.use():clock.toggle();
+    if(used)buzz('light');
+    return used;
   }
   function growth(r){
     const stats=data.stats,prior=rules.unlocked(stats);
@@ -115,7 +120,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
     data.last.classic=run.shot;
     run.detail=rules.correction(outcome,run.hit);
     const unlock=newSkins.length?'解锁 '+newSkins.join('、'):'';
-    if(charged)run.detail=(unlock?unlock+' · ':'')+'下投自动慢镜';
+    if(charged)run.detail=(unlock?unlock+' · ':'')+'慢镜 +1 · 已存 '+focus.stock+'/'+rules.slowCapacity;
     else if(unlock)run.detail=unlock+' · 在成长中换装';
     else if(drill?.earned)run.detail=drill.mastered?'同投三档全部达标':drill.speed+'达标 · 试试'+drill.next;
     save(data);buzz(r.success?'medium':'light');
@@ -147,7 +152,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
       run.over=run.hearts===0;
     }
     const out=bottle.x<world.deskLeft||bottle.x>world.deskRight;
-    growth({success:stuck,cap,turns,points,error:short?'short':out?'distance':'',
+    growth({success:stuck,cap,turns,points,slow:stage?.slow,error:short?'short':out?'distance':'',
       hint:bottle.x<world.deskLeft?'再向右划一点':'向左收一点'});
   }
   function tick(dt){
@@ -157,6 +162,6 @@ function createPlay({saved={},save=()=>{},buzz=()=>{}}={}){
   }
   enter();
   return {progress:()=>rules.progress(last()&&data.drills.classic),state,bottle,world,run,clock,focus,data,physics,gear,
-    last,course,enter,configure,selectBoost,launch,preview,repeat,ready,clutchWindow,brake,pose,slow,tick};
+    last,course,enter,configure,selectBoost,launch,preview,repeat,ready,clutchWindow,brake,pose,slow,canSlow,tick};
 }
 module.exports={createPlay,core,rules,vessels,MAX_HEARTS};
