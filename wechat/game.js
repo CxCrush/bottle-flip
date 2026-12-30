@@ -220,10 +220,10 @@ function status(values){
   let tip=run.detail||'向上划出手，白点进绿区时轻点';
   if(v)tip=waiting&&!state.practice?course.guide():course.status();
   if(values){
-    const note=v?course.preview(game.preview(values),physics.getMassProps().comH).tip:'松手出瓶';
+    const note=course.preview(game.preview(values),physics.getMassProps().comH).tip;
     tip='力度 '+values[0]+'%  ·  '+(values[1]?(values[1]<0?'左偏 ':'右偏 ')+Math.abs(values[1])+'%':'直上')+'  ·  '+note;
   }
-  if(bottle.state==='sliding')tip='轻点止滑，停在金垫上';
+  if(bottle.state==='sliding')tip=physics.slidingOnPad(run)?'现在点停！':'轻点止滑，停在金垫上';
   if(bottle.state==='settling')tip='等待落稳…';
   if(!state.practice&&waiting&&focus.armed&&!values&&!s.expired)tip='已预选落地慢镜 · 再点取消，生效才扣';
   if(focus.earned&&bottle.state==='celebrating')tip='慢镜 +1 · 已存 '+focus.stock+'/'+rules.slowCapacity+'　'+tip;
@@ -367,6 +367,7 @@ function dialog(){
     ['直上划飞高，往右斜划飞得更远。','等白点到绿区点一下，金区可以倒立。',
       '首通第 1 关或单投达 1 万送慢镜，跨局存 3 个。','空中点立即用，出手前可预选或取消。',
       '超 3 万分 +1 心，剩 1 心时超 2 万可重生。','达 10 万 +2 心，20 万 +3 心，30 万补满 6 心。',
+      '瓶底或倒立的瓶盖擦到金垫就有 1.5 倍翻瓶分。',
       '翻瓶分、过关保底和表现奖励都计入总分。','表现每得 1 分，多拿保底的 1%。',
       '练习中点「同投」重放，重新选刹车时机。','续关计入本机纪录，保存上次过关时的总分。']
       .forEach((line,i)=>info(line,i===4||i===5?theme:pale,i));

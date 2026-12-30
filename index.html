@@ -1111,6 +1111,7 @@
                   <div><span><i style="background:#f9bd28"></i>白点进金区，瓶盖倒立</span><b>×3.0</b></div>
                 </div>
                 <p class="clutch-note">极限绝杀 · 最后 0.2 秒绿区刹车立住 +50%</p>
+                <p><b>金色杯垫</b> · 瓶底或倒立的瓶盖擦到边缘并立稳，就能拿到 1.5 倍翻瓶分。越靠近中心，表现分越高。</p>
                 <p><b>高分续命</b> · <span id="heartBase"></span></p>
                 <div id="heartTiers"></div>
                 <p><b>慢镜道具</b> · <span id="slowRule"></span></p>
@@ -1285,7 +1286,7 @@
           </div>
           <div>自然立住 ×1.5 · 绿区刹车 ×1.2 · 倒立 ×3</div>
           <div>最后 0.2 秒绿区刹车并立住，再加 50%。</div>
-          <div>金色杯垫 ×1.5 · 极限不倒 +40% · 秒稳 +30%</div>
+          <div>杯垫擦边 ×1.5 · 极限不倒 +40% · 秒稳 +30%</div>
           <div data-heart-rule></div>
           <div>续关和从头冲榜都参与全球五榜。保底和表现分计入总分，单投只算翻瓶分。</div>
         </div>
@@ -2857,7 +2858,7 @@
         else if (clutch) text = '绝杀时刻 · 绿区刹车立住再加 50%';
         else text = touchInput.matches ? '白点进绿区时轻点刹车 · 金区可倒立' : '白点进绿区时点击或按空格刹车 · 金区可倒立';
       } else if (bottle.state === 'sliding') {
-        text=Math.abs(bottle.x-run.coasterX)<=run.coasterHalfW?'现在点停！':'再点一次止滑 · 停在金垫上';
+        text=physics.slidingOnPad(run)?'现在点停！':'再点一次止滑 · 停在金垫上';
       } else if (bottle.state === 'settling') text = '等待落稳…';
       else if (bottle.state === 'celebrating') text = run.over ? '' : (touchInput.matches ? '再次上滑可直接开始下一投' : '上滑或按空格可直接开始下一投');
       else if (input.spaceCharging) text = '← → 调整落点 · 松开空格出手';
@@ -2865,9 +2866,7 @@
       if(!flying&&(input.dragging||input.spaceCharging)){
         const v=input.spaceCharging?keyboardLaunch():computeUpSwipeLaunch(input.curX-input.startX,input.startY-input.curY);
         if(v){
-          const x=world.launchX+v.vx*v.duration;
-          const tip=x-currentVessel.rBase<world.deskLeft?'向右多划一点':x+currentVessel.rBase>world.deskRight?'向左收一点':Math.abs(x-run.coasterX)<run.coasterHalfW?'对准杯垫':'松开出手';
-          text=coach.aimHint(v.power,v.aim,course.stage()?course.preview(v,getMassProps().comH).tip:tip);
+          text=coach.aimHint(v.power,v.aim,course.preview(v,getMassProps().comH).tip);
         }
       }
       if(flying&&!bottle.braked)coach.live(bottle.angle/(2*Math.PI),brakeWindow());

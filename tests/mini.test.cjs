@@ -421,3 +421,64 @@ test('replay, free practice and paid slow motion keep the same local inventory a
   assert.equal(restored.data.slowStock,1);assert.equal(restored.data.bestCleared,2);
   assert.equal(restored.course.progress(),2);
 });
+
+test('a real edge landing awards the coaster bonus and qualifies on fixed and moving pads',()=>{
+  // Stage, turns, aim, expected contact. All centers finish outside the pad.
+  for(const [stage,turns,aim,touch] of [
+    [3,4,-37,true],[3,4,-38,false],[3,4,76,true],[3,4,77,false],
+    [8,4,-55,true],[8,4,-56,false],[8,4,33,true],[8,4,34,false],
+    [12,4.5,-55,true],[12,4.5,-62,false]
+  ]){
+    const g=createPlay({saved:{routeVersion:2,bestCleared:stage-1}});
+    const {run,course,bottle,physics}=g;
+    const shot=[85,aim];
+    const preview=course.preview(g.preview(shot),physics.getMassProps().comH);
+    assert.equal(preview.onPad,touch);
+    assert.equal(preview.radius,turns===4?26:13);
+    if(touch)assert.equal(preview.tip,turns===4?'正立可擦边':'倒立可擦边');
+    assert.ok(Math.abs(preview.x-preview.pad)>run.coasterHalfW);
+    assert.ok(g.launch(shot));stand(g,turns);
+    if(turns===4){
+      assert.ok(Math.abs(preview.x-bottle.x)<1e-6);
+      assert.ok(Math.abs(preview.pad-run.coasterX)<1e-6);
+    }
+    const gap=Math.abs(bottle.x-run.coasterX)-run.coasterHalfW;
+    assert.ok(gap>0);assert.equal(gap<=(turns===4?26:13),touch);
+    const r=course.s.result;
+    assert.equal(r.hit,touch);
+    assert.equal(r.points,turns===4?(touch?4212:2808):(touch?21060:14040));
+    assert.equal(course.s.tally.count,touch?1:0);
+    if(stage===3){
+      assert.equal(r.clear,touch);
+      if(touch){
+        assert.equal(g.data.bestCleared,3);
+        assert.equal(r.score.parts[2],0);
+        assert.equal(g.data.checkpoint.total,r.points+r.bonus);
+      }
+    }
+  }
+});
+
+test('the ice stop cue opens when the supporting base or cap first touches the coaster',()=>{
+  for(const turns of [8,7.5]){
+    const g=createPlay({saved:{routeVersion:2,bestCleared:4}});
+    const {run,bottle,physics,course}=g;
+    assert.ok(g.selectBoost(4));assert.ok(g.launch([85,-34]));
+    until(g,()=>g.pose()?.angle>=turns-.049);
+    g.brake();waitFor(g,'sliding');
+    assert.equal(bottle.slideCap,turns===7.5);
+    const left=run.coasterX-run.coasterHalfW;
+    assert.ok(bottle.x+26<left);
+    assert.equal(physics.slidingOnPad(run),false);
+    until(g,()=>bottle.x+26>=left);
+    assert.equal(physics.slidingOnPad(run),turns===8);
+    until(g,()=>physics.slidingOnPad(run));
+    assert.ok(bottle.x<left);
+    const overlap=bottle.x+(bottle.slideCap?13:26)-left;
+    assert.ok(overlap>=0&&overlap<1.3);
+    g.brake();
+    assert.equal(course.s.result.clear,true);
+    assert.equal(course.s.result.points,turns===8?28080:70200);
+    assert.equal(physics.slidingOnPad(run),false);
+  }
+});

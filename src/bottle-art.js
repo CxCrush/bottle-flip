@@ -345,7 +345,7 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,course,
         ctx.beginPath();ctx.moveTo(x,y+15);ctx.lineTo(x+15,y+6);ctx.stroke();
       }
       if(bottle.state==='sliding'){
-        const stop=Math.abs(bottle.x-run.coasterX)<=run.coasterHalfW;
+        const stop=physics.slidingOnPad(run);
         const w=stop?90:78;
         const x=Math.min(world.deskRight-w/2,Math.max(world.deskLeft+w/2,bottle.x));
         ctx.fillStyle=stop?'#86ffca':'#c3efff';drawRoundRect(ctx,x-w/2,y-178,w,26,11);ctx.fill();
@@ -435,19 +435,19 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,course,
 
   function drawAim(preview) {
     const {vx, vyUp, estTurns} = preview;
-    const time = preview.duration;
-    const goal=course?.stage()?course.preview(preview,getMassProps().comH):null;
+    const time=preview.duration,startY=bottle.y-preview.lift;
+    const goal=course?.preview(preview,getMassProps().comH);
     const x=goal?goal.x:bottle.x+vx*time;
     ctx.save();
     ctx.strokeStyle=course?.stage()?.gate?(goal.through?'#84ffbe':'#ff9eac'):'#d5fbffcc';
     ctx.lineWidth = 2; ctx.setLineDash([3,7]);
     ctx.beginPath();
-    ctx.moveTo(bottle.x,bottle.y-8);
-    ctx.quadraticCurveTo(bottle.x+vx*time/2,bottle.y-8-vyUp*time/2,goal?goal.first:x,bottle.y-8);
+    ctx.moveTo(bottle.x,startY);
+    ctx.quadraticCurveTo(bottle.x+vx*time/2,startY-vyUp*time/2,goal?goal.first:x,startY);
     ctx.stroke();
     if(goal?.bounce){
-      ctx.beginPath();ctx.moveTo(goal.first,bottle.y-8);ctx.strokeStyle='#eecbff';
-      ctx.quadraticCurveTo((goal.first+x)/2,bottle.y-8-310*course.spring().duration**2,x,bottle.y-8);
+      ctx.beginPath();ctx.moveTo(goal.first,startY);ctx.strokeStyle='#eecbff';
+      ctx.quadraticCurveTo((goal.first+x)/2,startY-310*course.spring().duration**2,x,startY);
       ctx.stroke();
     }
     if(course?.stage()?.ice){
@@ -464,11 +464,14 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,course,
       ctx.fillStyle='#ffe584';
       ctx.fillRect(tx-run.coasterHalfW,ty+12,run.coasterHalfW*2,2);
     }
-    const onPad=goal?goal.onPad:Math.abs(x-run.coasterX)<run.coasterHalfW;
-    const out=x-vessel().rBase<world.deskLeft||x+vessel().rBase>world.deskRight;
+    const {onPad,out,radius}=goal||preview.footprint(x,run);
     ctx.fillStyle = out?'#ff9c9e':onPad?'#fde047':'#83edff';
-    const tx = Math.max(48,Math.min(world.w-48,x));
-    ctx.beginPath(); ctx.moveTo(x,world.tableY-9); ctx.lineTo(x-7,world.tableY-22); ctx.lineTo(x+7,world.tableY-22); ctx.fill();
+    const tx=Math.max(48,Math.min(world.w-48,x)),y=world.tableY-9;
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-7,y-13); ctx.lineTo(x+7,y-13); ctx.fill();
+    // The arrow marks the center. This bracket shows what can touch the pad.
+    ctx.fillRect(x-radius,y,radius*2,2);
+    ctx.fillRect(x-radius,y-4,2,4);
+    ctx.fillRect(x+radius-2,y-4,2,4);
     drawRoundRect(ctx,tx-40,world.tableY-77,80,26,10);ctx.fill();
     ctx.fillStyle = '#0f253e'; ctx.font = '800 13px -apple-system,sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(out?'落点危险':`约 ${estTurns.toFixed(1)} 圈`,tx,world.tableY-59);

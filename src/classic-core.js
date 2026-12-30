@@ -83,7 +83,22 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
     }
 
 
-    function scoreLanding({success,cap=false,coasterX,coasterHalfW,streak=0}){
+    // Use the end resting on the table. A single point of contact counts.
+    // Aim may supply the predicted center of a moving coaster.
+    function footprint(x, target, cap=false, center=target.coasterX){
+      const {v}=gear();
+      const radius=cap?v.rCap:v.rBase;
+      return {
+        radius,
+        onPad:Math.abs(x-center)<=target.coasterHalfW+radius+1e-9,
+        out:x-radius<world.deskLeft||x+radius>world.deskRight
+      };
+    }
+    function slidingOnPad(target){
+      return bottle.state==='sliding'&&footprint(bottle.x,target,bottle.slideCap).onPad;
+    }
+    function scoreLanding(landing){
+      const {success,cap=false,streak=0}=landing;
       const {v}=gear();
       const raw=Math.abs(bottle.airSpin)/TAU;
       const short=success?!cap&&raw<.62:!bottle.braked&&raw<.45&&bottle.y<=world.tableY+40;
@@ -91,7 +106,7 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
       const turns=cap?Math.max(.5,Math.round(raw*2)/2):Math.round(raw);
       const perfect=stuck&&!cap&&bottle.locked==='upright';
       const clutch=perfect&&bottle.firstImpactDone&&bottle.brakeAge<=CLASSIC_RULES.CLUTCH_SECONDS+1e-9;
-      const onPad=Math.abs(bottle.x-coasterX)<=coasterHalfW;
+      const onPad=stuck&&footprint(bottle.x,landing,cap).onPad;
       const flips=Math.max(1,Math.ceil(turns)),tags=[];
       let points=0;
       if(stuck){
@@ -156,7 +171,8 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
       const ratio=normalTime/duration;
       const omega=(7.7+19.5*p+(0.35-gear().fill)*3.0)*ratio+extra*TAU/duration;
       const vx=Math.max(-35,Math.min(370,140+73*p+1.62*aim))*world.horizScale*ratio;
-      const cfg={substep:STEP/SUBSTEPS,vx,vyUp:speed*ratio,omega,gravity:GRAVITY*ratio*ratio,duration,estTurns:omega*duration/TAU,power,aim,extra};
+      const cfg={footprint,step:STEP,substep:STEP/SUBSTEPS,lift:8,
+        vx,vyUp:speed*ratio,omega,gravity:GRAVITY*ratio*ratio,duration,estTurns:omega*duration/TAU,power,aim,extra};
       return course?course.adjust(cfg):cfg;
     }
     function launch(cfg){
@@ -164,7 +180,7 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
       reset();
       Object.assign(bottle,{state:'air',vx:cfg.vx,vy:-cfg.vyUp,omega:cfg.omega,
         surfaceVel:cfg.omega*.35,gravity:cfg.gravity,duration:cfg.duration});
-      bottle.ax=cfg.ax||0;bottle.y-=8;
+      bottle.ax=cfg.ax||0;bottle.y-=cfg.lift;
       return true;
     }
     function windowAt(angle=bottle.angle) {
@@ -416,6 +432,6 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
     }
 
 
-    return {reset,launch,step,vector,brake,stopSlide,windowAt,getMassProps,getOrientationErrors,calcRotationBaseScore,scoreLanding,heartReward,GREEN_ARC,GOLD_ARC,ASSIST_ARC};
+    return {reset,launch,step,vector,brake,stopSlide,windowAt,getMassProps,getOrientationErrors,calcRotationBaseScore,scoreLanding,slidingOnPad,heartReward,GREEN_ARC,GOLD_ARC,ASSIST_ARC};
 }
 if(typeof module!=='undefined')module.exports={createClassicCore,classicVessels,CLASSIC_RULES};

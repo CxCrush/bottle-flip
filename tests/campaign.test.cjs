@@ -539,3 +539,35 @@ test('an unsent 12-stage score survives the switch to twenty stages and later of
   assert.equal(clearedStages(records.checkpoint,120000),4);
   assert.equal(records.checkpoint.bottlePoints,old.bottlePoints+16000);
 });
+
+test('coaster tangency counts on both sides for every base and cap, but visible gaps and falls never count',()=>{
+  const {bottle,world}=arena();
+  const target={coasterX:270.25,coasterHalfW:24.5};
+  for(const v of classicVessels()){
+    const physics=createClassicCore({world,bottle,gear:()=>({v,fill:.35})});
+    for(const cap of [false,true]){
+      const radius=cap?v.rCap:v.rBase;
+      Object.assign(bottle,{airSpin:(cap?4.5:4)*2*Math.PI,braked:true,maxWobbleDeg:7});
+      const score=(x,success=true)=>{
+        bottle.x=x;
+        return physics.scoreLanding({...target,cap,success,streak:0});
+      };
+      const center=score(target.coasterX);
+      assert.ok(center.onPad&&center.stuck);
+      for(const side of [-1,1]){
+        const edge=target.coasterX+side*(target.coasterHalfW+radius);
+        for(const x of [edge,edge-side*.01]){
+          const touch=score(x);
+          assert.equal(touch.onPad,true,v.name+' '+(cap?'cap':'base')+' '+side);
+          assert.equal(touch.points,center.points);assert.ok(touch.tags.includes('杯垫×1.5'));
+        }
+        const outside=score(edge+side*.01);
+        assert.equal(outside.onPad,false);
+        assert.equal(center.points,Math.round(outside.points*1.5));
+        assert.ok(!outside.tags.includes('杯垫×1.5'));
+        const fall=score(edge,false);
+        assert.equal(fall.points,0);assert.equal(fall.onPad,false);
+      }
+    }
+  }
+});

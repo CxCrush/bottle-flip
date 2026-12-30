@@ -11,7 +11,7 @@ const CLASSIC_STAGES=[
   {at:1000,name:'月面初航',boost:4,icon:'moon',bonus:1000,moon:true,min:2,target:1500,
     goal:'低重力转满 2 圈立住',tip:'试试转 3 至 4 圈再刹车，瞄准金垫可多拿 50% 翻瓶分。'},
   {at:5000,name:'逆风着陆',icon:'wind',bonus:2000,wind:-42,pad:254,width:52,target:4000,
-    goal:'逆风立上金垫',tip:'风把瓶子推向左边。往右斜划，虚线落点变金色后出手，试试 4 圈正立。'},
+    goal:'逆风立上金垫',tip:'往右斜划抵消逆风，落点变金色后试试 4 圈正立。瓶底或瓶盖擦边也算，越靠近垫心表现分越高。'},
   {at:12000,name:'十秒双响',boost:8,icon:'timer',bonus:4000,seconds:10,need:2,target:12000,
     goal:'限时翻瓶',tip:'首投出手才开始计时。试试加旋 +4 圈，立住两次分数不足还能继续投。'},
   {at:25000,name:'冰面急停',icon:'ice',bonus:6000,hearts:1,ice:true,pad:312,width:42,target:18000,
@@ -476,22 +476,35 @@ function createCampaign({world,bottle,run,records={}}){
     }
     const prev=xAfter(cfg,lo*h),next=xAfter(cfg,hi*h);
     const t=lo*h,rise=t*(cfg.vyUp-.5*cfg.gravity*(t+h));
-    const height=com+8+rise+(x-prev)/(next-prev)*h*(cfg.vyUp-hi*h*cfg.gravity);
+    const height=com+cfg.lift+rise+(x-prev)/(next-prev)*h*(cfg.vyUp-hi*h*cfg.gravity);
     return Math.abs(height-v.gate)<=v.gap;
   }
   function preview(cfg,com){
-    const v=stage(),t=cfg.duration,first=xAfter(cfg,t),springPad=spring();
+    const v=stage(),cap=capNeeded(),springPad=spring();
+    // Cap landings and spring rebounds depend on when the player brakes.
+    let t=cfg.duration,padTime=t;
+    if(!cap&&!v?.spring){
+      // A locked base must fall the extra launch lift. Contact is sampled
+      // each substep, but the moving pad advances once per full step.
+      const peak=cfg.vyUp/cfg.gravity-cfg.substep/2;
+      const touch=peak+Math.sqrt(peak*peak+2*cfg.lift/cfg.gravity);
+      t=Math.ceil(touch/cfg.substep)*cfg.substep;
+      padTime=Math.ceil(touch/cfg.step)*cfg.step;
+    }
+    const first=xAfter(cfg,t);
     const bounce=!!v?.spring&&Math.abs(first-springPad.x)<=springPad.half;
     const x=first+(bounce?springPad.dx:0);
-    const pad=v?.pad?target(v,s.phase+t+(bounce?springPad.duration:0)):run.coasterX;
+    const pad=v?.pad?target(v,s.phase+padTime+(bounce?springPad.duration:0)):run.coasterX;
     const through=!!v?.gate&&first>=gateX()&&hitsRing(cfg,com,v);
-    const out=x<world.deskLeft+20||x>world.deskRight-20;
-    const onPad=Math.abs(x-pad)<=run.coasterHalfW;
-    let tip=out?(x>world.launchX?'落点太远':'落点太近'):
+    // Preview the requested stance, including the final landing after a spring.
+    const {onPad,out,radius}=cfg.footprint(x,run,cap,pad);
+    const edge=onPad&&Math.abs(x-pad)>run.coasterHalfW;
+    const tip=out?(x>world.launchX?'落点太远':'落点太近'):
       v?.spring&&!bounce?'瞄准紫色弹簧':v?.gate&&!through?'调整高度穿环':
       v?.ice?'落冰后再点止滑':v?.pad&&!onPad?(x<pad?'再向右一点':'向左收一点'):
-      v?.spring?'弹起再刹车':onPad?'对准杯垫':v?.gate?'已对准光环':'松开出手';
-    return {x,first,pad,through,onPad,bounce,out,tip};
+      v?.spring?'弹起再刹车':edge?(cap?'倒立可擦边':'正立可擦边'):
+      onPad?'对准杯垫':v?.gate?'已对准光环':'松开出手';
+    return {x,first,pad,through,onPad,bounce,out,radius,tip};
   }
   function cross(oldX,oldY){
     const v=stage();
