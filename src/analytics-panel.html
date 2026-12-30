@@ -43,7 +43,7 @@
 <script>
 (()=>{
   const box=document.getElementById('analytics');
-  const modes={classic:'经典冲榜',trail:'物理挑战',rush:'极限生存',daily:'每日一瓶',practice:'自由练习'};
+  const modes={classic:'经典冲榜',trail:'旧版物理',rush:'旧版限时',daily:'旧版每日',practice:'自由练习'};
   const fmt=n=>Number(n).toLocaleString('zh-CN');
   const pct=(n,d=1)=>d?(n/d*100).toFixed(1).replace(/\.0$/,'')+'%':'—';
   const date=d=>new Date(d*86400000).toISOString().slice(5,10).replace('-','/');
@@ -59,6 +59,7 @@
       <b>${t.users||'·'}</b><i><span style="height:${t.users/peak*100}%"><em style="height:${t.users?t.fresh/t.users*100:0}%"></em></span></i>${date(t.day).slice(-2)}</div>`).join('');
     const rows=Object.entries(modes).map(([m,label])=>{
       const v=d.byMode.find(s=>s.mode===m)||{};
+      if(m!=='classic'&&m!=='practice'&&!v.shots)return '';
       const shown=['users','starts','ends','shots','wins'].map(k=>'<td>'+(m==='practice'&&k==='ends'?'—':fmt(v[k]||0))+'</td>').join('');
       return `<tr><td><b>${label}</b></td>${shown}<td class="mint">${pct(v.wins,v.results||0)}</td>
         <td>${fmt(v.slow||0)}</td><td>${fmt(v.boost||0)}</td><td>${v.users?Math.round(v.ms/1000/v.users)+' 秒':'—'}</td></tr>`;
@@ -102,9 +103,9 @@
         ${ratio('其他',remaining,missed)}
         <p>含所有玩法与练习，共 ${fmt(missed)} 次失误。每投只计算一个主要原因。</p>
       </div>
-      <div class="card"><h2>物理挑战 · 各关立住率</h2>
-        ${d.stages.map(v=>ratio(v.name,v.wins,v.shots)).join('')}
-        <p>近 7 日各关成功投数 / 出手次数，不含练习。</p>
+      <div class="card"><h2>经典闯关 · 近 7 日</h2>
+        ${d.campaign.map(v=>ratio(v.name,v.wins,v.shots)).join('')}
+        <p>每关通关次数 / 本关出手次数。多投关只在最后达标时计一次通关。练习和旧版记录单独统计。</p>
       </div>
     </div>
     <div class="card"><h2>道具与操作 · 近 7 日</h2>

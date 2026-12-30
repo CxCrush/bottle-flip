@@ -1,6 +1,6 @@
 // Bottle silhouettes, liquid and the classic arena. The caller supplies
 // the offscreen canvas so both a browser and a mini game can render it.
-function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,
+function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,course,
   skyline,vessel,fill,light=()=>false,now=()=>Date.now()}) {
   const {getMassProps,GREEN_ARC,GOLD_ARC,ASSIST_ARC}=physics;
   function drawRoundRect(c, x, y, w, h, r) {
@@ -280,6 +280,7 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,
     for (let x=left+14; x<right-6; x+=18) ctx.fillRect(x,y+5,1.5,4);
     ctx.fillStyle = '#84eaff'; ctx.fillRect(world.launchX-32,y-2,64,4);
 
+    if(course?.stage())drawCourse(course.stage());
     const x = run.coasterX, radius = run.coasterHalfW;
     ctx.translate(x,y);
     const shine = ctx.createLinearGradient(0,-55,0,0);
@@ -300,11 +301,102 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,
       const dy = -24 + 4*Math.sin(now()*.004);
       ctx.beginPath(); ctx.moveTo(-8,dy-6); ctx.lineTo(0,dy); ctx.lineTo(8,dy-6); ctx.stroke();
     }
-    ctx.fillStyle = '#fff0b0'; ctx.font = '800 12px -apple-system,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = course?.stage()?.ice?'#122953':'#fff0b0'; ctx.font = '800 12px -apple-system,sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('杯垫 ×1.5',0,18);
     ctx.restore();
   }
 
+  function drawCourse(v){
+    const t=course.s.phase,y=world.tableY,scale=course.scale();
+    ctx.save();
+    if(v.moon){
+      // Floating motes remain behind the bottle and timing ring.
+      for(let i=0;i<31;i++){
+        const x=(i*83+Math.sin(t+i)*9+30)%world.w,dy=(i*147+t*19)%(y+30);
+        ctx.globalAlpha=.28+.25*Math.sin(i+2*t);
+        ctx.fillStyle=light()?'#5754da':'#cbbeff';
+        const r=1.4+i%4;
+        ctx.fillRect(x-r,y-dy,2*r,1.6);ctx.fillRect(x,y-dy-r,1.6,2*r);
+      }
+      ctx.globalAlpha=1;
+    }
+    if(v.wind){
+      ctx.strokeStyle=light()?'#27699e99':'#92f2ff99';
+      ctx.lineCap='round';ctx.lineWidth=2;
+      for(let i=0;i<12;i++){
+        const x=world.w+55-(i*157+t*(145+i%3*46))%(world.w+120);
+        const yy=y-53-((i*107)%(y-100))+Math.sin(t*2+i)*5;
+        ctx.beginPath();ctx.moveTo(x+30+i%4*7,yy);ctx.lineTo(x,yy);
+        if(i%3===0){
+          ctx.moveTo(x+8,yy-5);ctx.lineTo(x,yy);ctx.lineTo(x+8,yy+5);
+        }
+        ctx.stroke();
+      }
+    }
+    if(v.ice){
+      const ice=ctx.createLinearGradient(0,y,0,y+24);
+      ice.addColorStop(0,'#d6fcff');ice.addColorStop(.32,'#55d4ff');ice.addColorStop(1,'#265ba1');
+      ctx.fillStyle=ice;drawRoundRect(ctx,world.deskLeft,y,world.deskRight-world.deskLeft,24,6);ctx.fill();
+      ctx.strokeStyle='#ffffffaa';ctx.lineWidth=2;
+      for(let x=world.deskLeft+12;x<world.deskRight-26;x+=29){
+        ctx.beginPath();ctx.moveTo(x,y+15);ctx.lineTo(x+15,y+6);ctx.stroke();
+      }
+      if(bottle.state==='sliding'){
+        const stop=Math.abs(bottle.x-run.coasterX)<=run.coasterHalfW;
+        const w=stop?90:78;
+        const x=Math.min(world.deskRight-w/2,Math.max(world.deskLeft+w/2,bottle.x));
+        ctx.fillStyle=stop?'#86ffca':'#c3efff';drawRoundRect(ctx,x-w/2,y-178,w,26,11);ctx.fill();
+        ctx.font='900 14px sans-serif';ctx.fillStyle='#0b2941';ctx.textAlign='center';
+        ctx.fillText(stop?'现在点！':'轻点止滑',x,y-160);
+        ctx.strokeStyle='#c7faff';ctx.lineWidth=2;
+        for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(bottle.x-24,y-5-i*4);ctx.lineTo(bottle.x-35-i*9,y-5-i*4);ctx.stroke()}
+      }
+    }
+    if(v.travel){
+      const l=run.coasterX-(v.width+6)*scale,r=run.coasterX+(v.width+6)*scale;
+      ctx.strokeStyle='#ffd26a';ctx.lineWidth=2;ctx.lineJoin='round';
+      for(const [x,d] of [[l,-1],[r,1]]){
+        ctx.beginPath();ctx.moveTo(x,y-11);ctx.lineTo(x+7*d,y-5);ctx.lineTo(x,y+1);ctx.stroke();
+      }
+    }
+    if(v.spring){
+      const p=course.spring(),h=bottle.bounced?12+Math.max(0,18-bottle.airTime*70):10+Math.sin(t*5)*1.4;
+      ctx.save();ctx.translate(p.x,y);
+      ctx.fillStyle='#332153';drawRoundRect(ctx,-p.half,0,p.half*2,24,5);ctx.fill();
+      ctx.lineWidth=3;ctx.strokeStyle='#dbb3ff';
+      for(const i of [-1,0,1]){
+        const x=p.half*i*.58;
+        ctx.beginPath();ctx.moveTo(x-6,19);ctx.lineTo(x+6,13);ctx.lineTo(x-6,6);
+        ctx.lineTo(x+6,-h+1);ctx.stroke();
+      }
+      ctx.shadowColor='#ad63ff';ctx.shadowBlur=17;ctx.fillStyle='#b17aff';
+      drawRoundRect(ctx,-p.half,-h-4,2*p.half,9,4);ctx.fill();
+      ctx.fillStyle='#fff5ff';ctx.fillRect(-p.half+4,-h-4,2*p.half-8,2);
+      ctx.strokeStyle='#f8e9ff';ctx.lineWidth=3;
+      for(let i=0;i<2;i++){
+        const dy=-h-13-i*10;
+        ctx.beginPath();ctx.moveTo(-11,dy);ctx.lineTo(0,dy-7);ctx.lineTo(11,dy);ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if(v.gate){
+      ctx.save();ctx.translate(course.gateX(),y-v.gate);
+      const hit=course.s.gateHit;
+      const color=hit===null?'#50eaff':hit?'#61ffb2':'#ff7788';
+      ctx.fillStyle=hit===false?'#fa356544':'#34dbff22';
+      ctx.beginPath();ctx.ellipse(0,0,25,v.gap,0,0,Math.PI*2);ctx.fill();
+      ctx.shadowColor=color;ctx.shadowBlur=16;ctx.strokeStyle=color;ctx.lineWidth=5;ctx.stroke();
+      ctx.strokeStyle='#f6ffff';ctx.lineWidth=1.6;ctx.stroke();
+      ctx.shadowBlur=0;ctx.fillStyle=color;
+      for(let i=0;i<9;i++){
+        const a=t*2+i*(Math.PI*2)/9;
+        ctx.beginPath();ctx.arc(32*Math.cos(a),(v.gap+9)*Math.sin(a),2.3,0,(Math.PI*2));ctx.fill();
+      }
+      ctx.fillStyle='#ffffff';ctx.fillRect(-4,-1,8,2);ctx.fillRect(-1,-4,2,8);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   function drawBrakeRing() {
     if (bottle.state !== 'air') return;
     const {comH} = getMassProps();
@@ -341,15 +433,35 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,
   function drawAim(preview) {
     const {vx, vyUp, estTurns} = preview;
     const time = preview.duration;
-    const x = bottle.x + vx*time;
+    const goal=course?.stage()?course.preview(preview,getMassProps().comH):null;
+    const x=goal?goal.x:bottle.x+vx*time;
     ctx.save();
-    ctx.strokeStyle = '#d5fbffcc'; ctx.lineWidth = 2; ctx.setLineDash([3,7]);
+    ctx.strokeStyle=course?.stage()?.gate?(goal.through?'#84ffbe':'#ff9eac'):'#d5fbffcc';
+    ctx.lineWidth = 2; ctx.setLineDash([3,7]);
     ctx.beginPath();
     ctx.moveTo(bottle.x,bottle.y-8);
-    ctx.quadraticCurveTo(bottle.x+vx*time/2,bottle.y-8-vyUp*time/2,x,bottle.y-8);
+    ctx.quadraticCurveTo(bottle.x+vx*time/2,bottle.y-8-vyUp*time/2,goal?goal.first:x,bottle.y-8);
     ctx.stroke();
+    if(goal?.bounce){
+      ctx.beginPath();ctx.moveTo(goal.first,bottle.y-8);ctx.strokeStyle='#eecbff';
+      ctx.quadraticCurveTo((goal.first+x)/2,bottle.y-8-310*course.spring().duration**2,x,bottle.y-8);
+      ctx.stroke();
+    }
+    if(course?.stage()?.ice){
+      ctx.strokeStyle='#b9fcff';ctx.lineWidth=4;ctx.beginPath();
+      ctx.moveTo(x,world.tableY-6);ctx.lineTo(Math.min(world.deskRight,x+91*course.scale()),world.tableY-6);
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
-    const onPad = Math.abs(x-run.coasterX) < run.coasterHalfW;
+    if(course?.stage()?.travel){
+      const tx=goal.pad,ty=world.tableY-36;
+      ctx.strokeStyle='#ffe584';ctx.lineWidth=2.8;ctx.fillStyle='#463116dd';
+      ctx.beginPath();ctx.moveTo(tx,ty-9);ctx.lineTo(tx+8,ty);ctx.lineTo(tx,ty+9);
+      ctx.lineTo(tx-8,ty);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.fillStyle='#ffe584';
+      ctx.fillRect(tx-run.coasterHalfW,ty+12,run.coasterHalfW*2,2);
+    }
+    const onPad=goal?goal.onPad:Math.abs(x-run.coasterX)<run.coasterHalfW;
     const out=x-vessel().rBase<world.deskLeft||x+vessel().rBase>world.deskRight;
     ctx.fillStyle = out?'#ff9c9e':onPad?'#fde047':'#83edff';
     const tx = Math.max(48,Math.min(world.w-48,x));
@@ -362,3 +474,33 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,
   return {drawBottleAt,drawBrakeRing,drawPlatform,drawAim,paintSky,skyline};
 }
 if(typeof module!=='undefined')module.exports=createBottleArt;
+
+// Draw the burst in screen coordinates. The final uses a repeating sky show
+// behind the medal, ordinary checkpoints get two short fans by the score.
+function drawCelebration(g,w,h,elapsed,final=false){
+  const colors=['#ffdf75','#66f3ff','#ff8eb3','#ccc3ff','#77ffcb'];
+  g.save();
+  g.lineCap='round';
+  for(let n=0;n<(final?8:4);n++){
+    const t=(final?(elapsed+n*.55)%2.45:elapsed-Math.floor(n/2)*.27);
+    if(t<0||t>1.32)continue;
+    const p=t/1.32;
+    const x=w*(n%2?1:0)+(n%2?-1:1)*(final ? .07+(n%4)*.036:.1)*w;
+    const y=h*(final ? .08+((n*7)%9)*.095:.29+.11*Math.floor(n/2));
+    const a=Math.min(w,h)*(final ? .29:.19);
+    g.globalAlpha=(1-p)**1.35;
+    for(let j=0;j<24;j++){
+      const angle=j*Math.PI/12+n*.7;
+      const r=a*(j%2 ? .77 : 1)*(1-(1-p)**3);
+      const dx=r*Math.cos(angle),dy=r*Math.sin(angle);
+      g.strokeStyle=colors[(n+Math.floor(j/6))%colors.length];
+      g.lineWidth=1+2*(1-p);
+      g.beginPath();
+      g.moveTo(x+dx*.85,y+dy*.85+a*.4*p*p);
+      g.lineTo(x+dx,y+dy+a*.45*p*p);
+      g.stroke();
+    }
+  }
+  g.restore();
+}
+if(typeof module!=='undefined')module.exports.drawCelebration=drawCelebration;

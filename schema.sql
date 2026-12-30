@@ -22,6 +22,13 @@ CREATE INDEX IF NOT EXISTS idx_best_score ON leaderboard(best_score DESC, best_r
 CREATE INDEX IF NOT EXISTS idx_best_flips ON leaderboard(best_single_flips DESC, best_single_score DESC);
 CREATE INDEX IF NOT EXISTS idx_best_streak ON leaderboard(best_streak DESC, best_score DESC, player_id ASC);
 
+-- Badges are independent of score order. Classic scores before the
+-- campaign have no row in this table and keep their existing rank.
+CREATE TABLE IF NOT EXISTS classic_progress (
+  player_id TEXT PRIMARY KEY REFERENCES leaderboard(player_id) ON DELETE CASCADE,
+  cleared INTEGER NOT NULL CHECK (cleared > 0)
+);
+
 -- Keep the highest scoring throw independent from the throw with the most flips.
 -- Only that latter throw's points survived in older databases.
 CREATE TABLE IF NOT EXISTS best_throws (

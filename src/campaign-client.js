@@ -1,0 +1,160 @@
+// The route lives inside a classic run. Its header doubles as the pause and
+// score breakdown button so it never competes with a swipe on the canvas.
+function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMotion,sfx}){
+  const {s,stages,money,number,stage}=course;
+  const main=$('routeBtn'),modal=$('routeDialog'),body=$('routeBody'),button=$('routeContinue');
+  const prize=$('routePrize'),canvas=$('routeFx'),g=canvas.getContext('2d');
+  const shapes={
+    moon:'M19 15.7A8 8 0 0 1 8.3 5 8.2 8.2 0 1 0 19 15.7ZM16 2v6m-3-3h6m1 3v4m-2-2h4',
+    wind:'M2 8h11a3 3 0 1 0-3-3M5 12h14a3 3 0 1 0 0-6M2 16h11a3 3 0 1 1-3 3',
+    timer:'M9 2h6m-3 0v4m0 8 4-4m2-2 2-2M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0Z',
+    ice:'M12 2v20M3.3 7 20.7 17M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4m10 12-1-4 4-1M4 13l4 1-1 4m10-12-1 4 4 1',
+    gate:'M12 2c-9 0-9 20 0 20s9-20 0-20ZM2 12h20m-3-3 3 3-3 3',
+    spring:'M3 21h18M4 10h16M6 18l12-3-12-3M8 6l4-4 4 4',
+    move:'M2 8h20M6 4 2 8l4 4m12-8 4 4-4 4M5 17h14v3H5Z',
+    cap:'M9 21h6v-5l3-4V3H6v9l3 4v5Zm0-3h6M6 7h12',
+    crown:'M3 6l5 4 4-7 4 7 5-4-2 11H5ZM6 21h12'
+  };
+  const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${shapes[k]}"/></svg>`;
+  const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value};
+  let signature='',startedAt=0;
+  function render(){
+    const v=stage(),next=stages[s.cleared],r=s.result;
+    const running=!!(v&&!r?.clear&&!s.practice);
+    const timed=running&&v.seconds;
+    const time=timed?Math.ceil(s.remaining*10)/10:0;
+    const key=[s.index,s.progress,s.cleared,s.practice,!!r?.clear,run.score,s.expired,run.over].join('/');
+    if(signature!==key){
+      signature=key;
+      const display=r?.clear?v:next||v;
+      main.classList.toggle('playing',running);
+      main.classList.toggle('complete',!!r?.clear||!next);
+      $('routeIcon').innerHTML=icon(r?.clear||!next?'crown':v?.icon||display?.icon||'moon');
+      text('routeName',s.practice?'自由练习'+(v?' · '+v.name:''):r?.clear?'第 '+number(s.index)+' 关通过':
+        !next?'全线通关 · 继续冲榜':number(s.cleared)+' / '+stages.length+'　'+(v?'':'下一关 · ')+next.name);
+      const amount=next?Math.max(0,next.at-run.score):0;
+      const info=s.practice?'练习不上榜':r?.clear?r.score.grade+' 级 · 闯关 +'+money(r.bonus):
+        !next?'查看战绩':running?(v.need?s.progress+'/'+v.need+' 达标':'挑战中'):'还差 '+money(amount)+' 分';
+      text('routeCount',info);
+      main.setAttribute('aria-label',$('routeName').textContent+'，'+info+'。查看闯关路线和得分');
+      $('routeTrack').innerHTML=stages.map((item,i)=>{
+        const base=stages[i-1]?.at||0;
+        const fraction=run.practice?0:i<s.cleared?1:i===s.cleared?
+          (running?(s.progress+.18)/(v.need||1):Math.max(0,Math.min(1,(run.score-base)/(item.at-base)))):0;
+        return `<i class="${i===s.cleared&&!run.practice?'here':''}"><b style="transform:scaleX(${fraction})"></b></i>`;
+      }).join('');
+      $('routeTime').classList.toggle('hidden',!timed);
+    }
+    if(timed)text('routeTime',time?time.toFixed(1)+' 秒':'压哨');
+    main.classList.toggle('urgent',!!timed&&s.started&&time<3);
+    const title=v&&!r?.clear&&!s.practice;
+    if(title){
+      text('liveRankPill',v.seconds?(s.started?(s.remaining?'限时 '+s.progress+'/'+v.need:'压哨一投'):'出手计时'):
+        v.wind?'← 逆风':v.ice?'落冰点停':v.spring?'弹起再刹':v.gate?'穿越光环':v.cap?'金区倒立':'低重力');
+    }
+  }
+  function present(kind,heading,content,action){
+    clearInput();
+    modal.dataset.kind=kind;
+    text('routeTitle',heading);
+    text('routeContinue',action);
+    body.innerHTML=content;
+    modal.classList.remove('hidden');
+    body.scrollTop=0;
+    button.focus({preventScroll:true});
+    startedAt=performance.now();
+  }
+  function explain(v,i){
+    const [spin,brake,pad,clock]=course.weights(v);
+    return `<p class="rating-note">圈数 ${spin} · 立姿 ${brake} · 落点 ${pad}${clock?' · 余时 '+clock:''}</p>
+      <p>满 ${course.maxTurns(i)} 圈拿满圈数分。精准锁转或自然立住，落点越靠近垫心越好。${v.need?'取达标各投的平均表现。':''}</p>`;
+  }
+  function intro(){
+    const v=stage();
+    present('intro',v.name,`<div class="route-seal">${icon(v.icon)}</div>
+      <div class="route-kicker">第 ${number(s.index)} / ${stages.length} 关　·　${money(v.at)} 分解锁</div>
+      <h3>${v.goal}</h3><p>${v.tip}</p>
+      <div class="route-bounty">
+        <div><span>过关保底</span><strong>+${money(v.bonus)}</strong></div>
+        <div><span>表现奖励</span><strong>0 – ${money(v.bonus)}</strong></div>
+        ${v.boost?'<b class="award-spin">'+course.spinReward(v)+'</b>':''}
+        ${v.hearts?'<b>'+course.hearts(v).slice(3)+'</b>':''}
+      </div>
+      ${explain(v,s.index)}
+      <p class="route-reminder">翻瓶分照常结算。${v.seconds?'首投出手开始计时，超时可重试。':'偏离目标也能靠立住得分。'}</p>`,'开始挑战');
+  }
+  function details(){
+    if(blocked()||run.over)return;
+    const v=stage(),r=s.result;
+    const summary=`<div class="journey-sum"><div>翻瓶分<b>${money(run.score-s.bonus)}</b></div>
+      <div>保底分<b>${money(s.bonus-s.performance)}</b></div>
+      <div>表现分<b>${money(s.performance)}</b></div></div>`;
+    const selected=v&&!r?.clear?`<div class="route-selected"><b>${v.name} · ${v.goal}</b><p>${v.tip}</p>
+      <strong>${course.reward(v)}</strong>${explain(v,s.index)}</div>`:'';
+    present('map',run.practice?'练习与闯关':'经典闯关　'+s.cleared+' / '+stages.length,`
+      ${summary}${selected}
+      <p>每投立住都得分。按本局总分依次解锁，每关只领一次。表现每得 1 分，多拿保底的 1%。</p>
+      <p>限时关从出手开始，达标加 1 秒。超时只重置本关进度，已得分数保留。</p>
+      <div class="route-stages">${stages.map((item,i)=>{
+        const score=s.history[i];
+        return `<details class="${score?'done':i===s.cleared?'current':''}">
+          <summary><i>${score?score.score.grade:number(i)}</i><span>${item.name}</span>
+          <b>${score?'+'+money(score.bonus):i===s.index?'挑战中':money(item.at)+' 分'}</b></summary>
+          <p>${item.goal}</p><p>${item.tip}</p>
+          <strong>${score?'保底 +'+money(item.bonus)+' · 表现 '+score.score.value+' 分 +'+money(score.performance):course.reward(item)}</strong>
+          ${score?`<p>圈数 ${score.score.parts[0]} · 立姿 ${score.score.parts[1]} · 落点 ${score.score.parts[2]}${item.seconds?' · 余时 '+score.score.parts[3]:''}</p>`:explain(item,i)}
+        </details>`;
+      }).join('')}</div>`,'继续游戏');
+  }
+  function finale(){
+    sfx.playStickFanfare(10,true);sfx.haptic([50,40,80,50,110]);
+    present('final','天穹征服者',`<div class="route-seal">${icon('crown')}</div>
+      <div class="route-kicker">${stages.length} / ${stages.length}　全部通关</div>
+      <div class="final-grades">${s.history.map(r=>'<i class="grade-'+r.score.grade+'">'+r.score.grade+'</i>').join('')}</div>
+      <p>本局总分</p><div class="final-score">${money(run.score)}</div>
+      <div class="journey-sum"><div>翻瓶分<b>${money(run.score-s.bonus)}</b></div>
+        <div>保底分<b>${money(s.bonus-s.performance)}</b></div><div>表现分<b>${money(s.performance)}</b></div></div>
+      <p>所有奖励已计入经典总分。保留当前生命和连立，继续冲击全球榜。</p>`,'继续冲榜');
+  }
+  function close(){
+    if(modal.classList.contains('hidden'))return;
+    const keyboard=button.matches(':focus-visible');
+    modal.classList.add('hidden');
+    s.notice&&course.accept();clearInput();
+    if(keyboard)main.focus({preventScroll:true});
+    render();
+  }
+  function ready(){
+    course.ready();render();
+    if(s.notice==='intro')intro();
+    if(s.notice==='final')finale();
+  }
+  function clear(){
+    modal.classList.add('hidden');
+    prize.classList.add('hidden');
+    $('resultStack').classList.remove('with-stage');
+    signature='';
+  }
+  function prizeBox(r){
+    if(!r?.clear)return;
+    prize.innerHTML=`<i class="grade-${r.score.grade}">${r.score.grade}</i>
+      <div><b>${r.v.name} · 通关　${r.score.value} / 100</b>
+      <span>保底 +${money(r.base)}　表现 +${money(r.performance)}</span>
+      ${r.unlock?'<span class="award-spin">新解锁　加旋 +'+r.unlock+' 圈</span>' : ''}</div>`;
+    prize.classList.remove('hidden');
+    $('resultStack').classList.add('with-stage');
+    sfx.haptic([25,38,45]);
+    render();
+  }
+  function fireworks(now){
+    if(modal.classList.contains('hidden')||modal.dataset.kind!=='final'||reducedMotion.matches)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
+    if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+      canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+    }
+    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+    drawCelebration(g,w,h,(now-startedAt)/1000,true);
+  }
+  main.onclick=details;button.onclick=close;
+  return {render,ready,clear,prizeBox,details,close,fireworks};
+}

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {randomBytes} from 'node:crypto';
-import createSoloCore from '../src/solo-core.js';
+import campaign from '../src/campaign.js';
 import {startLocal} from '../scripts/local-pages.mjs';
 
-const dayAt=createSoloCore().dayAt;
+const {dayAt}=campaign.flipControls;
 const today=dayAt(Date.now());
 const label=i=>i.toString(16).padStart(32,'0');
 const activity=(player,session,day,mode,changes={})=>({
@@ -116,12 +116,13 @@ test('client sends final revision after an in-flight first shot, can replay offl
     }
   })({dayAt,isHosted:true,saveRecords(){},records});
   const tasks=()=>new Promise(resolve=>setImmediate(resolve));
-  metrics.enter('classic',0);metrics.launch('classic',false,4);
-  metrics.tick(10);metrics.land({slow:true,success:true,braked:true});
+  metrics.enter();metrics.launch('classic',false,4,11);
+  metrics.tick(10);metrics.land({slow:true,success:true,braked:true,cleared:true});
   metrics.finish();unblock();await tasks();
   assert.equal(calls.length,2);assert.equal(calls[1].ends,1);
   assert.equal(calls[1].firstWin,1);assert.equal(calls[1].boostWins,1);
-  metrics.enter('rush',0);metrics.launch('rush',false,0);await tasks();
+  assert.deepEqual(calls[1].levels.slice(22),[1,1]);
+  metrics.enter();metrics.launch('classic',false,0);await tasks();
   assert.equal(calls.at(-1).again,1);
   online=false;metrics.land({success:false,braked:true,error:'late'});await tasks();
   assert.ok(Object.keys(localStorage).some(k=>k.startsWith('flip.batch.')));
@@ -132,4 +133,24 @@ test('client sends final revision after an in-flight first shot, can replay offl
   const n=calls.length;metrics.launch('classic',false,16);events.pagehide();await tasks();
   assert.equal(calls.length,n);assert.deepEqual(Object.keys(localStorage),[]);
   assert.equal(records.usageDisabled,true);
+});
+
+test('stage attempts and completed objectives are distinct from bottle landings and legacy counters',async t=>{
+  const {post,stats}=await session(t);
+  const levels=Array(24).fill(0);
+  levels[4]=3;levels[5]=1;
+  levels[22]=4;levels[23]=1;
+  const row=activity(1,9,today,'classic',{shots:8,results:8,wins:7,levels});
+  await post(row);await post(row);
+  await post({...row,rev:2,wins:1},400);
+  await post({...row,rev:3,levels:levels.concat(0,0)},400);
+  await post(activity(1,8,today,'practice',{levels}),400);
+  await post(activity(2,7,today,'classic',{wins:1}));
+  await post(activity(1,6,today,'trail',{levels:[1,0,...Array(10).fill(0)]}));
+  const d=await stats();
+  assert.equal(d.campaign.length,12);
+  assert.deepEqual(d.campaign[0],{name:'月面初航',shots:0,wins:0});
+  assert.deepEqual(d.campaign[2],{name:'十秒双响',shots:3,wins:1});
+  assert.deepEqual(d.campaign.at(-1),{name:'天穹之巅',shots:4,wins:1});
+  assert.equal(d.stages[0].shots,1);assert.equal(d.total.wins,8);
 });

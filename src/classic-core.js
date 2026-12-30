@@ -29,8 +29,8 @@ function classicVessels(){
 
   return VESSELS;
 }
-function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impactSound=()=>{},resolveAttempt,completeThrow=()=>{}}) {
-    const GRAVITY=1420,TAU=2*Math.PI;
+function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=>{},onTurn=()=>{},onImpact=()=>{},impactSound=()=>{},resolveAttempt,completeThrow=()=>{}}) {
+    const GRAVITY=1420,TAU=2*Math.PI,STEP=1/120,SUBSTEPS=4;
     const GREEN_ARC=40,GOLD_ARC=19,ASSIST_ARC=60;
     let carry=0;
     function getMassProps() {
@@ -111,17 +111,18 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
         }
         points=Math.round(base);
       }
-      return {points,clutch,perfect,flips,stuck,short,turns,tags,onPad};
+      return {points,clutch,perfect,flips,stuck,short,turns,tags,onPad,cap};
     }
     // Return the actual recovery. Only the highest tier applies to a landing.
-    function heartReward(points,hearts){
+    function heartReward(points,hearts,extra=0){
       const {HEART_THRESHOLD,REBIRTH_THRESHOLD,MAX_HEARTS,DOUBLE_HEARTS,TRIPLE_HEARTS,FULL_HEARTS}=CLASSIC_RULES;
       if(!Number.isFinite(points)||!Number.isInteger(hearts)||hearts<=0||hearts>=MAX_HEARTS)return null;
-      const rebirth=hearts===1,full=points>=FULL_HEARTS;
-      if(points<=(rebirth?REBIRTH_THRESHOLD:HEART_THRESHOLD))return null;
-      const tier=full?MAX_HEARTS:points>=TRIPLE_HEARTS?3:points>=DOUBLE_HEARTS?2:1;
-      const gain=Math.min(tier,MAX_HEARTS-hearts);
-      const title=rebirth?(full?'绝境重生 · 满心':'绝境重生'):full?'一投满心':'高分续命';
+      const rebirth=hearts===1,full=points>=FULL_HEARTS||extra>=MAX_HEARTS;
+      const tier=full?MAX_HEARTS:points>=TRIPLE_HEARTS?3:points>=DOUBLE_HEARTS?2:
+        points>(rebirth?REBIRTH_THRESHOLD:HEART_THRESHOLD)?1:0;
+      const gain=Math.min(tier+extra,MAX_HEARTS-hearts);
+      if(!gain)return null;
+      const title=rebirth?(full?'绝境重生 · 满心':'绝境重生'):full?'一投满心':extra?'通关补给':'高分续命';
       return {gain,rebirth,full,title};
     }
     function reset(){
@@ -138,6 +139,8 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
 
       bottle.x=world.launchX;
       bottle.y=world.tableY-getMassProps().comH;
+      bottle.ax=0;bottle.bounced=false;bottle.firstTurns=0;
+      bottle.slid=false;bottle.stopped=false;bottle.slideTime=0;
       bottle.anchored=false;
       bottle.gravity=GRAVITY;bottle.airTime=0;bottle.duration=0;
       carry=0;
@@ -145,6 +148,7 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
     function vector(power,aim,extra=0){
       // Decouple direction from power. Spin stretches time along the
       // same arc, so height, aim and release are independently trainable.
+      if(course&&!course.canBoost(extra))extra=0;
       const p=power/100;
       const speed=480+p*690;
       const normalTime=2*speed/GRAVITY;
@@ -152,13 +156,16 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
       const ratio=normalTime/duration;
       const omega=(7.7+19.5*p+(0.35-gear().fill)*3.0)*ratio+extra*TAU/duration;
       const vx=Math.max(-35,Math.min(370,140+73*p+1.62*aim))*world.horizScale*ratio;
-      return {vx,vyUp:speed*ratio,omega,gravity:GRAVITY*ratio*ratio,duration,estTurns:omega*duration/TAU,power,aim,extra};
+      const cfg={substep:STEP/SUBSTEPS,vx,vyUp:speed*ratio,omega,gravity:GRAVITY*ratio*ratio,duration,estTurns:omega*duration/TAU,power,aim,extra};
+      return course?course.adjust(cfg):cfg;
     }
     function launch(cfg){
+      if(course&&(!course.canBoost(cfg.extra)||!course.launch()))return false;
       reset();
       Object.assign(bottle,{state:'air',vx:cfg.vx,vy:-cfg.vyUp,omega:cfg.omega,
         surfaceVel:cfg.omega*.35,gravity:cfg.gravity,duration:cfg.duration});
-      bottle.y-=8;
+      bottle.ax=cfg.ax||0;bottle.y-=8;
+      return true;
     }
     function windowAt(angle=bottle.angle) {
       const n=angle/TAU;
@@ -172,7 +179,7 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
       bottle.braked=true;
       if(timing){
         bottle.angle=Math.round(bottle.angle/Math.PI)*Math.PI;
-        bottle.airSpin=bottle.angle;
+        bottle.airSpin=bottle.firstTurns*TAU+bottle.angle;
       }else if(raw>.5 && getOrientationErrors().upDeg<=ASSIST_ARC){
         const upright=Math.round(raw)*TAU;
         bottle.angle+=(upright-bottle.angle)*.5;
@@ -182,6 +189,32 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
       bottle.locked=timing;
       return {timing,raw};
     }
+    function settleSuccess(cap){
+      if(course?.stage()?.ice&&!bottle.slid){
+        bottle.state='sliding';bottle.slid=true;bottle.slideCap=cap;
+        bottle.angle=cap?Math.PI:0;
+        bottle.vx=144*course.scale();bottle.vy=bottle.omega=0;
+        onSlide();return;
+      }
+      resolveAttempt(true,'',cap);
+    }
+    function stopSlide(manual=true){
+      if(bottle.state!=='sliding')return false;
+      bottle.stopped=manual;bottle.vx=0;
+      settleSuccess(bottle.slideCap);
+      return true;
+    }
+    function slide(dt){
+      bottle.slideTime+=dt;
+      bottle.x+=bottle.vx*dt;
+      bottle.vx=Math.max(0,bottle.vx-114*course.scale()*dt);
+      const v=gear().v,com=getMassProps().comH;
+      bottle.y=world.tableY-(bottle.slideCap?v.H-com:com);
+      if(bottle.x+(bottle.slideCap?v.rCap:v.rBase)>world.deskRight){
+        resolveAttempt(false,'滑出冰面啦');return;
+      }
+      if(!bottle.vx)stopSlide(false);
+    }
     function settleLocked(dt){
       bottle.postImpactTimer+=dt;
       const t=Math.min(1,bottle.postImpactTimer/.20);
@@ -189,19 +222,21 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
       bottle.waterPos=cap?1:0;
       const com=getMassProps().comH;
       bottle.y=world.tableY-(cap?gear().v.H-com:com)-Math.sin(t*Math.PI)*4*(1-t);
-      if(t>=1)resolveAttempt(true,'',cap);
+      if(t>=1)settleSuccess(cap);
     }
     function step(dt){
       // Fixed 120 Hz updates keep throws repeatable across refresh rates.
       carry+=Math.min(.1,Math.max(0,dt));
-      while(carry>=1/120-1e-10){
-        carry-=1/120;
-        integrate(1/120);
+      while(carry>=STEP-1e-10){
+        carry-=STEP;
+        integrate(STEP);
       }
     }
     function integrate(dt) {
       const {v:currentVessel,fill:fillLevel}=gear();
       if (bottle.state === 'finished') return;
+      if(course)course.step(dt);
+      if(bottle.state==='sliding'){slide(dt);return}
       const waveTarget = Math.max(-0.45, Math.min(0.45, -bottle.omega * 0.03 - bottle.vx * 0.0008));
       bottle.surfaceVel += ((waveTarget - bottle.surfaceTilt) * 65 - bottle.surfaceVel * 5.5) * dt;
       bottle.surfaceTilt += bottle.surfaceVel * dt;
@@ -221,10 +256,9 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
 
       if(bottle.anchored){settleLocked(dt);return}
       const sweetSpot = Math.max(0, Math.sin(Math.pow(Math.min(1, fillLevel / 0.88), 0.75) * Math.PI));
-      const substeps = 4;
-      const h = dt / substeps;
+      const h = dt / SUBSTEPS;
 
-      for (let s = 0; s < substeps; s++) {
+      for (let s = 0; s < SUBSTEPS; s++) {
         const p0 = getMassProps();
         const L = p0.I * bottle.omega;
 
@@ -241,8 +275,11 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
         bottle.vy += bottle.gravity * h;
         if (bottle.vy > -30) bottle.passedApex = true;
 
+        const oldX=bottle.x,oldY=bottle.y;
+        if(!bottle.firstImpactDone)bottle.vx+=bottle.ax*h;
         bottle.x += bottle.vx * h;
         bottle.y += bottle.vy * h;
+        if(course&&!bottle.firstImpactDone)course.cross(oldX,oldY);
         bottle.angle += bottle.omega * h;
 
         if (!bottle.firstImpactDone) {
@@ -269,6 +306,7 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
             const { upDeg, capDeg } = getOrientationErrors();
 
             if (!bottle.firstImpactDone) {
+              if(course?.rebound(p.comH)){onBounce();return}
               // Count simulation time up to the first touch, without the settling interval.
               // Interpolate the last substep so a frame boundary cannot cost a last-second save.
               if (bottle.locked === 'upright') {
@@ -352,7 +390,7 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
         if ((upDeg < 4.5 || capDeg < 4.5) && angSpd < 0.32 && linSpd < 22) {
           bottle.stillTimer += dt;
           if (bottle.stillTimer >= 0.25) {
-            resolveAttempt(true, '', capDeg < 4.5);
+            settleSuccess(capDeg < 4.5);
             return;
           }
         } else {
@@ -370,14 +408,14 @@ function createClassicCore({bottle,world,gear,onTurn=()=>{},onImpact=()=>{},impa
         }
 
         if (bottle.postImpactTimer >= 2.5) {
-          if (upDeg < 9) resolveAttempt(true, '', false);
-          else if (capDeg < 8) resolveAttempt(true, '', true);
+          if (upDeg < 9) settleSuccess(false);
+          else if (capDeg < 8) settleSuccess(true);
           else resolveAttempt(false, '没站稳！');
         }
       }
     }
 
 
-    return {reset,launch,step,vector,brake,windowAt,getMassProps,getOrientationErrors,calcRotationBaseScore,scoreLanding,heartReward,GREEN_ARC,GOLD_ARC,ASSIST_ARC};
+    return {reset,launch,step,vector,brake,stopSlide,windowAt,getMassProps,getOrientationErrors,calcRotationBaseScore,scoreLanding,heartReward,GREEN_ARC,GOLD_ARC,ASSIST_ARC};
 }
 if(typeof module!=='undefined')module.exports={createClassicCore,classicVessels,CLASSIC_RULES};

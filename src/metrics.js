@@ -1,6 +1,6 @@
 // One anonymous snapshot per page, play mode and China date. The server
 // only accepts a newer revision, so retries never count as extra rounds.
-function createPlayMetrics({isHosted,records,saveRecords,dayAt}){
+function createPlayMetrics({isHosted,records,saveRecords,dayAt,stageCount=12}){
   const profileKey='flip.metrics.v1',prefix='flip.batch.';
   const enabled=()=>records.usageDisabled!==true;
   const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -9,7 +9,7 @@ function createPlayMetrics({isHosted,records,saveRecords,dayAt}){
   let user=read(profileKey),session=random();
   let boosted=false,carry=0;
   if(!/^[a-f0-9]{32}$/.test(user?.id||''))user=null;
-  let current=null,started=false,firstComplete=false,game='',stage=0,activeAt=0,since=0;
+  let current=null,started=false,firstComplete=false,stage=-1,activeAt=0,since=0;
   const dirty=new Map(),sending=new Set(),pending=new Set(),slices=new Map();
   const local=()=>!isHosted||!enabled();
   function slice(mode){
@@ -17,7 +17,7 @@ function createPlayMetrics({isHosted,records,saveRecords,dayAt}){
     if(!user?.id){user={id:random(),shots:0};store(profileKey,user)}
     if(!slices.has(id))slices.set(id,{id,player:user.id,day,mode,rev:0,starts:0,ends:0,shots:0,results:0,wins:0,
       firstWin:0,firstEnd:0,again:0,ms:0,boost:0,slow:0,brakes:0,early:0,late:0,miss:0,obstacle:0,shares:0,copies:0,
-      slowWins:0,boostWins:0,beforeN:0,beforeWins:0,afterN:0,afterWins:0,levels:Array(12).fill(0)});
+      slowWins:0,boostWins:0,beforeN:0,beforeWins:0,afterN:0,afterWins:0,levels:Array(mode==='classic'?2*stageCount:12).fill(0)});
     return slices.get(id);
   }
   function touch(row){
@@ -66,14 +66,15 @@ function createPlayMetrics({isHosted,records,saveRecords,dayAt}){
       store(profileKey,null);queueKeys().forEach(k=>store(k,null));
     }
   }
-  function enter(mode,level){
+  function enter(){
     if(started)flush();
-    current=null;started=false;game=mode;stage=level;
+    current=null;started=false;stage=-1;
   }
-  function launch(mode,training,extra){
+  function launch(mode,training,extra,index=-1){
     if(local())return;
     current=slice(training?'practice':mode);
-    if(!started){
+    const firstLaunch=!started;
+    if(firstLaunch){
       current.starts++;
       if(!training&&firstComplete&&!user.again){current.again=1;user.again=true}
     }
@@ -86,12 +87,13 @@ function createPlayMetrics({isHosted,records,saveRecords,dayAt}){
       user.after=0;
       delete user.history;
     }
-    if(mode==='trail'&&!training)current.levels[stage*2]++;
+    stage=mode==='classic'&&!training&&Number.isInteger(index)&&index>=0&&index<stageCount?index:-1;
+    if(stage>=0)current.levels[stage*2]++;
     started=true;
     activeAt=performance.now();
     user.shots++;
     store(profileKey,user);touch(current);
-    if(current.shots===1)flush();
+    if(firstLaunch)flush();
   }
   function tick(ms){
     if(local()||!current||!started||performance.now()-activeAt>20000)return;
@@ -120,7 +122,7 @@ function createPlayMetrics({isHosted,records,saveRecords,dayAt}){
       if(boosted)current.boostWins++;
       if(r.slow)current.slowWins++;
       if(user.shots<=5)current.firstWin=1;
-      if(game==='trail'&&!r.practice)current.levels[stage*2+1]++;
+      if(stage>=0&&r.cleared&&!r.practice)current.levels[stage*2+1]++;
     }else{
       if(r.error==='early'||r.error==='late')current[r.error]++;
       else if(r.error==='distance'||r.error==='obstacle')current.obstacle++;

@@ -1,6 +1,6 @@
 // One timing display and practice journal for every ruleset. Replaying a
 // shot restores the launch parameters, never the player's brake inputs.
-function createCoach({$,run,bottle,records,saveRecords,mode,gear,blocked,clearInput,
+function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,clearInput,
   practice,repeat,sfx,metrics,core}){
   const rules=createTrainingCore(),clock=rules.createClock(), c=clock.state;
   const data=records.trainingV1||={};
@@ -8,33 +8,31 @@ function createCoach({$,run,bottle,records,saveRecords,mode,gear,blocked,clearIn
   data.stats||={};data.last||={};data.drills||={};
   const show=(el,on)=>el.classList.toggle('hidden',!on);
   const set=(el,t)=>{if(el.textContent!==t)el.textContent=t};
-  const key=()=>mode()==='trail'?'trail'+run.level:mode()==='daily'?'daily':mode();
-  const today=()=>core.dayAt(Date.now());
+  const key=()=>mode();
   const validLast=()=>{
     const shot=data.last[key()];
-    return shot&&core.boosts.includes(shot.extra)&&shot.power>=7&&shot.power<=100&&Math.abs(shot.aim)<=100&&
-      shot.gear?.[0]>=0&&shot.gear[0]<=3&&shot.gear[1]>=10&&shot.gear[1]<=80&&
-      (mode()!=='daily'||shot.day===today())?shot:null;
+    return shot&&course.canBoost(shot.extra)&&shot.power>=7&&shot.power<=100&&Math.abs(shot.aim)<=100&&
+      shot.gear?.[0]>=0&&shot.gear[0]<=3&&shot.gear[1]>=10&&shot.gear[1]<=80?shot:null;
   };
   const slow=$('slowBtn'),spin=$('spinBtn'),study=$('practiceBtn'),again=$('repeatBtn');
   const status=$('slowStatus');
-  $('slowRule').textContent=rules.slowRule('classic');
+  $('slowRule').textContent=rules.slowRule();
   const rail=$('coachRail'),panel=$('studyPanel'),pointer=$('rhythmDot'),readout=$('rhythmNote');
   const state={extra:0,flight:false,hit:null,phase:0,caption:'',gain:'',lastMode:'',result:null};
   const canBrake=()=>bottle.state==='air'&&state.flight&&!state.hit&&!state.landed;
   const earlyGuide=()=>stats.sticks<2||stats.shots<4;
   function enter(){
-    if(state.lastMode!==mode())state.extra=0;
+    if(!course.canBoost(state.extra))state.extra=0;
     state.lastMode=mode();
     Object.assign(state,{hit:null,flight:false,caption:'',gain:'',result:null,landed:false,phase:0});
-    clock.reset(run.practice,mode());
+    clock.reset(run.practice);
     show(slow,run.practice);show(status,!run.practice);
     $('stageWrap').classList.toggle('training',run.practice);
     show(panel,false);show(rail,false);refresh();
   }
   function refresh(){
     const locked=blocked(),inAir=bottle.state==='air',free=bottle.state==='ready'||bottle.state==='celebrating'||bottle.state==='finished';
-    const signature=[mode(),locked,inAir,free,run.practice,run.over,c.bonus,c.active,c.armed,c.rate,c.used,canBrake(),state.extra,!!data.newSkin,!!validLast()].join('/');
+    const signature=[mode(),locked,inAir,free,run.practice,run.over,c.bonus,c.active,c.armed,c.rate,c.used,canBrake(),state.extra,course.unlocked(),data.boostSeen,!!data.newSkin,!!validLast()].join('/');
     if(signature===state.controls)return;
     state.controls=signature;
     slow.disabled=!run.practice||locked||run.over||c.active||(inAir&&(!canBrake()||c.used));
@@ -46,12 +44,17 @@ function createCoach({$,run,bottle,records,saveRecords,mode,gear,blocked,clearIn
       const pending=c.bonus&&state.flight&&!state.hit&&!state.landed&&!c.used;
       const [name,detail]=c.active?['慢镜中','轻点刹车']:
         c.armed?['下投慢镜','自动触发']:pending?['慢镜就绪','落地前触发']:
-        c.bonus?['奖励投','下投可再赚']:['慢镜奖励','单投 '+rules.slowTarget(mode())];
+        c.bonus?['奖励投','下投可再赚']:['慢镜奖励','单投 '+rules.slowTarget()];
       set($('slowName'),name);set($('slowGoal'),detail);
       status.classList.toggle('earned',c.armed||pending||c.active);
     }
     $('stageWrap').classList.toggle('in-focus',c.active);
+    const max=course.unlocked(),fresh=max>(data.boostSeen||0);
     set($('spinText'),state.extra?'加旋 +'+state.extra:'加旋');
+    spin.classList.toggle('unseen',fresh);
+    spin.classList.toggle('spin-locked',!max);
+    spin.title=!max?'首通第 1 关解锁加旋':fresh?'新解锁加旋 +'+max+' 圈':'选择加旋档位';
+    spin.setAttribute('aria-label',spin.title);
     spin.classList.toggle('boosted',state.extra>0);
     spin.disabled=locked||!free||run.over;
     study.disabled=(locked&&!run.over)||!free;
@@ -72,11 +75,11 @@ function createCoach({$,run,bottle,records,saveRecords,mode,gear,blocked,clearIn
     state.gain='';state.caption='';state.result=null;state.inZone=false;state.milestone=0;
     spins.classList.remove('milestone');
     state.aimCap=!!params.aimCap;
-    state.shot={...params,gear:gear().slice(0,2),day:today()};
+    state.shot={...params,gear:gear().slice(0,2)};
     const last=validLast();
     state.ghost=run.practice&&last&&['power','aim','extra','at','target'].every(k=>last[k]===params[k])&&
-      String(last.gear)===String(state.shot.gear)?last.brake:null;
-    metrics.launch(mode(),run.practice,params.extra);
+      String(last.gear)===String(state.shot.gear)&&JSON.stringify(last.course)===JSON.stringify(params.course)?last.brake:null;
+    metrics.launch(mode(),run.practice,params.extra,params.course?.stage);
     show(rail,true);
     refresh();
   }
@@ -218,16 +221,25 @@ function createCoach({$,run,bottle,records,saveRecords,mode,gear,blocked,clearIn
   }
   spin.onclick=()=>{
     if(spin.disabled||blocked())return;
-    modal('选择加旋档位',`<p>上划控制高度，斜划调整距离。加旋延长飞行、提高转速，落点不变。遇到风和移动台，按虚线预判。</p>
-      <div class="spin-choices">${core.boosts.map(n=>`<button class="btn" data-boost="${n}" aria-pressed="${n===state.extra}"><b>${n?'+'+n:'原速'}</b>${n?'圈':' '}</button>`).join('')}</div>
-      <p>建议先用原速练刹车，再试 +4 圈。提前刹车只计算已经转过的圈数。</p>
-      <p>生存计时会继续走。加旋更适合冲高分。</p>`);
+    const max=course.unlocked(),next=course.nextBoost(),required=core.requiredStage(next);
+    data.boostSeen=max;saveRecords();
+    const tiles=core.boosts.map(n=>{
+      const open=course.canBoost(n),played=n===state.extra;
+      const subtitle=played?'已选':open?'可用':'第 '+core.requiredStage(n)+' 关';
+      return '<button class="btn" data-boost="'+n+'" aria-pressed="'+played+'" '+(open?'':'disabled')+'>'+
+        '<b>'+(n?'+'+n:'原速')+'</b><span>'+subtitle+'</span></button>';
+    }).join('');
+    const progress=next?'首通第 '+required+' 关「'+course.stages[required-1].name+'」解锁 +'+next+' 圈':'全部加旋档位已解锁';
+    modal('加旋档位','<div class="boost-next">'+progress+'</div>'+
+      '<div class="spin-choices">'+tiles+'</div>'+
+      '<p>首次通关永久解锁，重开和练习都能用。解锁后可自由切换档位。</p>'+
+      '<p>加旋会延长滞空时间，提前刹车只算转过的圈数。限时关先看剩余时间，再选档位。</p>');
   };
   function practiceDialog(){
     if(run.practice){practice(false);return}
     if(!run.over&&blocked())return;
     const prev=validLast();
-    const message=run.started&&!run.over?'进入练习会结束当前局，已保存的成绩保留。':'练习不会扣心、耗时、改变正式纪录或解锁下一关。';
+    const message=run.started&&!run.over?'进入练习会结束当前局，已保存的成绩保留。':'练习不限时，不扣心，不计入正式纪录和闯关进度。';
     modal('把这一投练熟',`<p>${message}</p>
       <div class="practice-details"><b>免费慢镜 · 同一投重练</b>
       <p>上划试投，或点「同投」复现上次的力度、方向、加旋和场地。刹车时机由你重新掌握。空心标记是上次刹车的位置。</p><p>出手前点左下角，切换慢镜、半速、原速。用同一投在三档各精准刹车立住一次，解锁「晴空」。慢镜和半速要等减速后再刹。</p></div>
@@ -236,7 +248,7 @@ function createCoach({$,run,bottle,records,saveRecords,mode,gear,blocked,clearIn
   }
   function growth(){
     if(blocked()&&!run.over)return;
-    const labels={classic:'经典冲榜',trail:'物理挑战',rush:'极限生存',daily:'每日一瓶',practice:'自由练习'};
+    const labels={classic:'经典冲榜',practice:'自由练习'};
     const earned = rules.unlocked(stats);
     const pct=s=>s.shots?Math.round(100*s.sticks/s.shots)+'%':'—';
     const recent=stats.recent;
@@ -267,7 +279,7 @@ function createCoach({$,run,bottle,records,saveRecords,mode,gear,blocked,clearIn
   $('studyContent').addEventListener('click',e=>{
     const target=e.target.closest('button');if(!target||target.disabled)return;
     const {skin,boost,study}=target.dataset;
-    if(boost!==undefined&&core.boosts.includes(+boost)){state.extra=+boost;close()}
+    if(boost!==undefined&&course.canBoost(+boost)){state.extra=+boost;close()}
     if(skin!==undefined&&rules.unlocked(stats)[+skin]){data.skin=+skin;saveRecords();close()}
     if(study==='start'){close();practice(true,validLast())}
   });
@@ -281,9 +293,9 @@ function createCoach({$,run,bottle,records,saveRecords,mode,gear,blocked,clearIn
     }
     return paint;
   }
-  function restore(shot){if(shot)state.extra=shot.extra;refresh()}
+  function restore(shot){if(shot)state.extra=course.canBoost(shot.extra)?shot.extra:0;refresh()}
   return {enter,start,aimHint,result,contact,bounce,speed,live,brake,feedback,prompt,refresh,close,dress,applySlow,restore,
-    slowRule:()=>rules.slowRule(mode()),practiceDialog,extra:()=>state.extra,earlyGuide,last:validLast,
+    active:()=>c.active,practiceDialog,extra:()=>state.extra,earlyGuide,last:validLast,
     trainingGuide:()=>rules.progress(validLast()&&data.drills[key()]),
-    goal:()=>rules.goal(stats),gain,finish:clock.finish};
+    goal:()=>rules.goal(stats),gain};
 }

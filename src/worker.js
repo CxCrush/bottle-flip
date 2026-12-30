@@ -1,6 +1,6 @@
+import campaign from './campaign.js';
 import INDEX_HTML from "../index.html";
-import { archivedScores } from "./archived-scores.js";
-import { soloAPI } from "./solo-api.js";
+import { archivedScores, archivedSolo } from "./archived-scores.js";
 import analyticsPanel from "./analytics-panel.html" with {type:"text"};
 import {logActivity,analytics} from "./metrics-api.js";
 import trainingCSS from "./training.css" with {type:"text"};
@@ -9,11 +9,9 @@ import bottleArt from "./bottle-art.js" with {type:"text"};
 import trainingCore from "./training-core.js" with {type:"text"};
 import playMetrics from "./metrics.js" with {type:"text"};
 import trainingClient from "./training-client.js" with {type:"text"};
-import soloCSS from "./solo.css" with {type:"text"};
-import soloCore from "./solo-core.js" with {type:"text"};
-import soloArt from "./solo-art.js" with {type:"text"};
-import soloBoard from "./solo-board.js" with {type:"text"};
-import soloClient from "./solo-client.js" with {type:"text"};
+import campaignCSS from "./campaign.css" with {type:"text"};
+import campaignSource from "./campaign.js" with {type:"text"};
+import campaignClient from "./campaign-client.js" with {type:"text"};
 
 // Local file previews use ordinary script tags. Inline the same sources on
 // Pages so a slow connection never mixes the physics and UI of two releases.
@@ -24,11 +22,9 @@ const GAME_HTML = INDEX_HTML
   .replace('<script src="./src/training-core.js"></script>', () => '<script>'+trainingCore+'</script>')
   .replace('<script src="./src/metrics.js"></script>', () => '<script>'+playMetrics+'</script>')
   .replace('<script src="./src/training-client.js"></script>', () => '<script>'+trainingClient+'</script>')
-  .replace('<link rel="stylesheet" href="./src/solo.css">', () => `<style>${soloCSS}</style>`)
-  .replace('<script src="./src/solo-core.js"></script>', () => `<script>${soloCore}</script>`)
-  .replace('<script src="./src/solo-art.js"></script>', () => `<script>${soloArt}</script>`)
-  .replace('<script src="./src/solo-board.js"></script>', () => `<script>${soloBoard}</script>`)
-  .replace('<script src="./src/solo-client.js"></script>', () => `<script>${soloClient}</script>`);
+  .replace('<link rel="stylesheet" href="./src/campaign.css">', () => '<style>'+campaignCSS+'</style>')
+  .replace('<script src="./src/campaign.js"></script>', () => '<script>'+campaignSource+'</script>')
+  .replace('<script src="./src/campaign-client.js"></script>', () => '<script>'+campaignClient+'</script>');
 
 const MAX_BODY_BYTES = 4096;
 const PLAYER_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
@@ -169,9 +165,9 @@ async function verifyAdminKey(provided, expected) {
 
 // Existing Pages databases predate best_throws. Install and seed it atomically
 // on first use, without modifying the original leaderboard or its spin records.
-let throwBoardReady = false;
-async function ensureThrowBoard(db) {
-  if (throwBoardReady) return;
+let classicBoardsReady = false;
+async function ensureClassicBoards(db) {
+  if (classicBoardsReady) return;
   const exists = await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='best_throws'").first();
   if (!exists) {
     await db.batch([
@@ -189,7 +185,12 @@ async function ensureThrowBoard(db) {
         WHERE best_single_score > 0 AND best_single_flips > 0`)
     ]);
   }
-  throwBoardReady = true;
+  const progress = await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='classic_progress'").first();
+  if(!progress)await db.prepare(`CREATE TABLE IF NOT EXISTS classic_progress (
+    player_id TEXT PRIMARY KEY REFERENCES leaderboard(player_id) ON DELETE CASCADE,
+    cleared INTEGER NOT NULL CHECK (cleared > 0)
+  )`).run();
+  classicBoardsReady = true;
 }
 
 function readThrow(body, singleScore, singleFlips, singleNote) {
@@ -214,7 +215,7 @@ function throwRecord(row) {
 async function fetchLeaderboardPayload(db, playerId) {
   const stmts = [
     db.prepare(
-      "SELECT player_id, nickname, best_score, best_run_flips, best_streak, updated_at FROM leaderboard WHERE best_score > 0 ORDER BY best_score DESC, best_run_flips DESC, updated_at ASC LIMIT 30"
+      "SELECT l.player_id, nickname, best_score, best_run_flips, best_streak, updated_at, c.cleared FROM leaderboard l LEFT JOIN classic_progress c ON l.player_id=c.player_id WHERE best_score > 0 ORDER BY best_score DESC, best_run_flips DESC, updated_at ASC LIMIT 30"
     ),
     db.prepare(
       "SELECT player_id, nickname, best_single_flips, best_single_score, best_single_note, updated_at FROM leaderboard WHERE best_single_flips > 0 ORDER BY best_single_flips DESC, best_single_score DESC, updated_at ASC LIMIT 30"
@@ -238,7 +239,7 @@ async function fetchLeaderboardPayload(db, playerId) {
   if (validPlayer) {
     stmts.push(
       db.prepare(
-        `SELECT p.best_score, p.best_streak, p.best_single_flips, p.best_single_score, p.best_single_note,
+        `SELECT p.best_score, p.best_streak, (SELECT cleared FROM classic_progress c WHERE c.player_id=p.player_id) AS cleared, p.best_single_flips, p.best_single_score, p.best_single_note,
                 (SELECT COUNT(*) + 1 FROM leaderboard s
                  WHERE s.best_streak > p.best_streak
                     OR (s.best_streak = p.best_streak AND s.best_score > p.best_score)
@@ -265,6 +266,7 @@ async function fetchLeaderboardPayload(db, playerId) {
     score: r.best_score,
     maxFlips: r.best_run_flips,
     maxStreak: r.best_streak,
+    cleared: r.cleared || 0,
     updatedAt: r.updated_at
   }));
   const spinBoard = (batchRes[1]?.results || []).map((r) => ({
@@ -297,6 +299,7 @@ async function fetchLeaderboardPayload(db, playerId) {
     me: meRow
       ? {
           bestScore: meRow.best_score,
+          bestCleared: meRow.cleared || 0,
           bestStreak: meRow.best_streak,
           streakRank: meRow.best_streak ? meRow.streak_rank : null,
           bestSingleFlips: meRow.best_single_flips,
@@ -538,7 +541,12 @@ export default {
         return await analytics(env.DB);
       }
       if (url.pathname === "/api/solo" || url.pathname === "/api/solo/leaderboard") {
-        return await soloAPI(request, env.DB, sanitizeNickname);
+        if(request.method!=='GET'||url.pathname!=='/api/solo/leaderboard'){
+          return jsonResponse({ok:false,error:'旧玩法已下线，请刷新后进入经典冲榜'},410);
+        }
+        const mode=url.searchParams.get('mode');
+        if(!['trail','rush','daily'].includes(mode))return jsonResponse({ok:false,error:'未知的历史榜单'},400);
+        return jsonResponse(await archivedSolo(env.DB,mode,campaign.flipControls.dayAt(Date.now())));
       }
       if (url.pathname === "/api/race/leaderboard" && request.method === "GET") {
         return jsonResponse(await archivedScores(env.DB));
@@ -586,7 +594,7 @@ export default {
       }
 
       if (url.pathname === "/api/leaderboard" && request.method === "GET") {
-        await ensureThrowBoard(env.DB);
+        await ensureClassicBoards(env.DB);
         const playerId = url.searchParams.get("playerId") || "";
         if (playerId && PLAYER_ID_RE.test(playerId) && !playerId.startsWith("npc-")) {
           ctx.waitUntil(touchPlayerGeo(env.DB, playerId, meta));
@@ -622,7 +630,7 @@ export default {
 
         const nickname = sanitizeNickname(body?.nickname);
         const now = Date.now();
-        await ensureThrowBoard(env.DB);
+        await ensureClassicBoards(env.DB);
 
         if (body?.onlyRename === true) {
           await env.DB.prepare(
@@ -705,6 +713,13 @@ export default {
             );
 
           const writes = [savePlayer];
+          const cleared=campaign.clearedStages(body.progress,score);
+          if(cleared){
+            writes.push(env.DB.prepare(`INSERT INTO classic_progress (player_id,cleared)
+              SELECT player_id, ?2 FROM leaderboard WHERE player_id=?1 AND best_score>=?3
+              ON CONFLICT(player_id) DO UPDATE SET cleared=MAX(classic_progress.cleared,excluded.cleared)`
+            ).bind(playerId,cleared,body.progress.total));
+          }
           // A standalone streak can improve without a higher score or spin.
           // Keep the other boards' timestamps and game counter intact.
           if (body.throwOnly === true && streak > 0) {

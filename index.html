@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="疯狂立水瓶" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0b1120" />
-  <meta name="description" content="上滑转瓶，挑战经典四榜、六关物理挑战和极限生存。慢镜练刹车，挑战每日一瓶。" />
+  <meta name="description" content="上滑翻瓶，挑战经典十二关。每投立住都计分，通关再拿保底分和表现分，冲击全球四榜。" />
   <title>疯狂立水瓶 · 天台挑战</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍼</text></svg>" />
   <style>
@@ -559,11 +559,6 @@
     /* Mode controls and in-game feedback */
     :root { --mode:#0369a1; --mode-wash:#e0f2fe; --ice:#0369a1; --fire:#c2410c; }
     html.dark { --mode:#57ddff; --mode-wash:#103553; --ice:#6ee7ff; --fire:#ffac79; --bg:#080f20; --card:#111d34; --border:#263754; }
-    html[data-mode="trail"] { --mode:#8656d8; --mode-wash:#f4edff; }
-    html.dark[data-mode="trail"] { --mode:#ccb0ff; --mode-wash:#332859; }
-    html[data-mode="rush"] { --mode:#ab4804; --mode-wash:#ffefde; }
-    html.dark[data-mode="rush"] { --mode:#ffba7d; --mode-wash:#45293a; }
-    body { background:radial-gradient(ellipse at top, var(--mode-wash), transparent 78%),var(--bg); }
     button { font-family:inherit; touch-action:manipulation; }
     button:focus-visible { outline:2px solid var(--mode); outline-offset:2px; }
     .app-shell { max-width:1340px; padding: max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); gap:12px; }
@@ -579,16 +574,6 @@
     #bestFlipText { color:var(--fg); }
     .top-actions button { min-height:34px; }
     .main-area,.stage-col { gap:12px; }
-    .modes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); flex:none; gap:6px; }
-    .modes button {
-      display:flex; align-items:center; justify-content:center; position:relative;
-      gap:7px; border:1px solid var(--border); border-radius:12px; padding:11px 2px;
-      font-size:14px; font-weight:750; cursor:pointer; color:var(--muted); background:var(--card);
-      transition:background .15s, color .15s;
-    }
-    .modes button:hover { color:var(--fg); }
-    .modes button[aria-pressed="true"] { color:var(--mode); background:var(--mode-wash); border-color:var(--mode); }
-    .modes svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
     .canvas-card { isolation:isolate; border-color:var(--border); }
     .canvas-hud-top { display:block; top:14px; left:14px; right:14px; transition:opacity .18s; }
     .status-line { display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -599,20 +584,7 @@
     .live-pill { min-width:0; margin-right:auto; padding:7px 11px; font-weight:600; }
     .last-heart + .live-pill { color:var(--fire); font-weight:750; }
     .quick-reset-btn { padding:7px 11px; white-space:nowrap; }
-    .stage-track { display:flex; align-items:center; justify-content:center; gap:8px; margin:10px auto 0; }
-    .stage-track button {
-      width:46px; height:42px; color:var(--fg); background:var(--card-alpha); border-radius:10px;
-      border:1px solid var(--border); line-height:1.1; font:800 13px ui-monospace,monospace;
-      cursor:pointer; pointer-events:auto; padding:2px;
-    }
-    .stage-track button.active { background:var(--mode-wash); border-color:var(--mode); color:var(--mode); }
-    .stage-track button:disabled { color:var(--muted); opacity:.62; cursor:default; }
-    .stage-track small { display:block; color:#fcad25; margin-top:2px; font-size:10px; letter-spacing:.3px; }
-    #timeBar { margin-top:10px; height:5px; border-radius:4px; overflow:hidden; background:var(--border); }
-    #timeBar i { display:block; height:100%; background:linear-gradient(90deg,#fb7185,#ffcc63); transform-origin:left; }
-    .in-air .stage-track { opacity:0; }
     .in-air .live-pill { opacity:.8; }
-    .in-air .stage-track button { pointer-events:none; }
     .play-hint {
       position:absolute; bottom:3%; left:50%; transform:translateX(-50%); width:max-content; max-width:97%;
       font-size:13px; font-weight:650; line-height:1.5; letter-spacing:.02em; color:#dbeafe;
@@ -624,11 +596,11 @@
       background:#ffdf83; color:#492a00; padding:4px 12px; border-radius:12px;
       box-shadow:0 0 18px #ffb32154; text-shadow:none;
     }
-    :is(#brakeHelp,#soloHelp) .modal-box {
+    #brakeHelp .modal-box {
       display:flex; flex-direction:column; max-height:100%; gap:6px;
     }
-    :is(#brakeHelp,#soloHelp) :is(h2,button) { flex:none; }
-    #brakeRules,#soloRules { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+    #brakeHelp :is(h2,button) { flex:none; }
+    #brakeRules { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
     #heartTiers { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-block:7px; }
     #heartTiers span {
       padding:6px 2px; font-size:12px; font-weight:650; border-radius:10px;
@@ -860,14 +832,7 @@
     .rank-medal { font-size:15px; }
     .rank-left { gap:10px; }
     .panel-title { font-weight:850; font-size:16px; }
-    #challengePanel { display:grid; gap:14px; }
-    #challengePanel h3 { font-size:15px; margin:0 0 6px; }
-    #challengePanel p { color:var(--muted); font-size:13px; line-height:1.7; margin:0; }
-    .personal-best { display:flex; align-items:center; justify-content:space-between; padding:14px; font-size:13px; color:var(--mode); background:var(--mode-wash); border-radius:12px; }
     .personal-best b { font-size:20px; font-variant-numeric:tabular-nums; }
-    .record-line { display:flex; gap:10px; align-items:center; justify-content:space-between; font-size:13px; border-bottom:1px solid var(--border); padding:11px 2px; font-variant-numeric:tabular-nums; }
-    .record-line b { min-width:48px; text-align:right; }
-    .record-line .stars { letter-spacing:2px; color:#f6ae2d; }
     .overlay-modal { overflow:auto; }
     .modal-box { margin:auto; max-width:365px; }
     .stat-k { font-family:-apple-system,sans-serif; font-size:12px; }
@@ -876,12 +841,12 @@
     #modalRankMsg { white-space:pre-line; }
     .round-best { color:var(--mode); font-weight:800; }
     @media (max-width:900px) {
-      #brakeHelp,#soloHelp {
+      #brakeHelp {
         position:fixed;
         padding-top:max(10px,env(safe-area-inset-top));
         padding-bottom:max(10px,env(safe-area-inset-bottom));
       }
-      .canvas-card:has(:is(#brakeHelp,#soloHelp):not(.hidden)) { z-index:25; }
+      .canvas-card:has(#brakeHelp:not(.hidden)) { z-index:25; }
     }
     @media (max-height:670px) and (max-width:900px) {
       .overlay-modal { padding:7px; }
@@ -910,7 +875,6 @@
       #roundModal .btn { padding-block:6px !important; }
       #roundModal #roundStats { padding-block:5px; margin:4px 0; }
     }
-    #retryLevel { margin-top:8px; padding:9px; width:100%; }
     @media (min-width:901px) and (max-width:1070px) {
       .bottom-dock { flex-direction:column; gap:6px; }
       .vessel-grid,.slider-row { width:100%; }
@@ -928,9 +892,6 @@
       .score-label { font-size:10px; }
       .score-val { font-size:15px; }
       .streak-pill { display:none; }
-      .modes { gap:4px; }
-      .modes button { font-size:12px; gap:4px; border-radius:10px; padding:10px 1px; }
-      .modes svg { width:15px; height:15px; }
       .canvas-hud-top { top:9px; left:8px; right:8px; }
       .hearts-row,.live-pill,.quick-reset-btn { font-size:11px; padding:6px; }
       .status-line { gap:5px; }
@@ -943,7 +904,7 @@
       .turn-toast { font-size:14px; padding:10px; }
     }
     @media (max-width:370px) {
-      .modes svg,.mini-bottle { display:none; }
+      .mini-bottle { display:none; }
       .hearts-row { gap:2px; }
       .live-pill { padding-inline:4px; }
       .top-actions button { padding:5px 4px !important; }
@@ -957,7 +918,6 @@
       .overlay-modal { position:fixed; }
       .canvas-card { isolation:auto; }
       .app-shell,.stage-col { gap:4px; }
-      .modes button { padding:6px 2px; }
       .play-hint { font-size:10px; bottom:1%; }
       .canvas-hud-top { top:4px; }
       .stage-track { margin-top:4px; gap:3px; }
@@ -981,7 +941,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="./src/solo.css">
+  <link rel="stylesheet" href="./src/campaign.css">
   <link rel="stylesheet" href="./src/training.css">
 </head>
 <body>
@@ -1013,12 +973,12 @@
 
     <div class="main-area">
       <div class="stage-col">
-        <nav class="modes" aria-label="游戏模式">
-          <button data-mode="classic" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0ZM7 6H3q0 7 5 6m9-6h4q0 7-5 6m-4 3v5m-4 0h8"/></svg>经典冲榜</button>
-          <button data-mode="trail" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 3 6 6.6 1-4.8 4.7 1.2 6.6-6-3.1-6 3.1 1.2-6.6L2.4 9 9 8Z"/></svg>物理挑战</button>
-          <button data-mode="rush" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 14l3-4m-5-8h4m-2 0v3m7 2 2-2"/></svg>极限生存</button>
-          <button data-mode="daily" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5"/></svg>每日一瓶</button>
-        </nav>
+        <button id="routeBtn" type="button" aria-haspopup="dialog" aria-controls="routeDialog" title="查看闯关路线与评分 · 暂停 (P)">
+          <span id="routeIcon"></span><span id="routeName">经典闯关</span>
+          <span id="routeCount"></span><span id="routeTime" class="hidden"></span>
+          <svg viewBox="0 0 24 24" class="route-more" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+          <span id="routeTrack" aria-hidden="true"></span>
+        </button>
         <div id="stageWrap" class="canvas-card">
           <canvas id="gameCanvas" aria-label="向上滑动或按住空格再松开，空中轻点画面或再按空格可刹车一次"></canvas>
           <div class="canvas-hud-top" id="gameHud">
@@ -1026,12 +986,8 @@
               <div id="heartsDisplay" class="hearts-row"></div>
               <div id="liveRankPill" class="live-pill"></div>
               <button id="brakeHelpBtn" class="quick-reset-btn" aria-haspopup="dialog" aria-controls="brakeHelp">玩法</button>
-              <button id="pauseBtn" class="quick-reset-btn hidden" title="暂停生存挑战 (P)">暂停</button>
               <button id="newRunBtn" class="quick-reset-btn" title="重新开始">↻ 重开</button>
             </div>
-            <div id="stageTrack" class="stage-track hidden" aria-label="选择关卡"></div>
-            <div id="timeBar" class="hidden" aria-hidden="true"><i></i><i></i></div>
-            <div id="soloGoals"></div>
           </div>
           <div id="coachRail" class="hidden" aria-hidden="true">
             <strong id="airTurns"></strong>
@@ -1039,14 +995,13 @@
             <strong id="rhythmNote"></strong>
           </div>
           <div id="introGoal" class="hidden"></div>
-          <div id="dailyGoal" class="hidden"></div>
           <div id="playHint" class="play-hint"></div>
-          <div id="soloNotice" class="hidden" role="status"></div>
-          <div id="soloHelp" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="soloHelpTitle">
+          <div id="routeDialog" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="routeTitle">
+            <canvas id="routeFx" aria-hidden="true" width="1" height="1"></canvas>
             <div class="modal-box">
-              <h2 id="soloHelpTitle"></h2>
-              <div id="soloRules" tabindex="0"></div>
-              <button id="soloReturn" class="btn btn-primary">继续游戏</button>
+              <h2 id="routeTitle"></h2>
+              <div id="routeBody" tabindex="0"></div>
+              <button type="button" class="btn" id="routeContinue">开始挑战</button>
             </div>
           </div>
           <div id="resultStack" class="result-stack">
@@ -1089,6 +1044,7 @@
                 </div>
                 <div id="bestMetrics"></div>
               </div>
+              <div id="routePrize" class="hidden"></div>
               <div id="throwDetails"></div>
             </div>
           </div>
@@ -1102,7 +1058,7 @@
           </div>
           <div id="brakeHelp" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="brakeTitle">
             <div class="modal-box">
-              <h2 id="brakeTitle">经典冲榜 · 刹车与续命</h2>
+              <h2 id="brakeTitle">经典冲榜 · 翻瓶与闯关</h2>
               <div id="brakeRules" tabindex="0">
                 <p>上划出手，空中轻点刹车，每投限刹一次。<br>也可按住空格蓄力，松开出手，再按刹车。</p>
                 <div class="brake-guide">
@@ -1115,23 +1071,17 @@
                 <p><b>高分续命</b> · <span id="heartBase"></span></p>
                 <div id="heartTiers"></div>
                 <p><b>慢镜奖励</b> · <span id="slowRule"></span></p>
-                <p><b>加旋</b> · 最多 +16 圈。练习能调速，不上榜。</p>
+                <p><b>经典闯关</b> · 每投立住都得分，按本局总分解锁 12 关。过关另加保底分与表现分，单投榜只看翻瓶分。点顶部进度条可暂停并查看奖励。</p>
+                <p><b>加旋</b> · 首次通过第 1、3、6、9 关，依次解锁 +4、+8、+12、+16 圈。重开保留。</p>
               </div>
               <button id="closeBrakeHelp" class="btn btn-primary">继续游戏</button>
-            </div>
-          </div>
-          <div id="pauseModal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-            <div class="modal-box">
-              <h3 id="pauseTitle">生存挑战已暂停</h3>
-              <p id="pauseInfo" style="font-size:14px;color:var(--muted)"></p>
-              <button class="btn btn-primary" style="padding:10px 28px;" id="resumeRush">继续生存</button>
             </div>
           </div>
           <div id="switchModal" class="overlay-modal hidden" style="z-index:37" role="dialog" aria-modal="true" aria-labelledby="switchTitle">
             <div class="modal-box">
               <h3 id="switchTitle"></h3><p id="switchDescription" style="font-size:13px;color:var(--muted)"></p>
               <button class="btn" id="cancelSwitch">继续本局</button>
-              <button class="btn btn-primary" id="confirmSwitch">切换玩法</button>
+              <button class="btn btn-primary" id="confirmSwitch">重新开始</button>
             </div>
           </div>
           <!-- Round Over Summary Modal -->
@@ -1141,8 +1091,6 @@
               <h2 id="modalTitle" style="margin:6px 0 4px; font-size:18px;">本局挑战结束！</h2>
               <p id="modalRankMsg" style="margin:0; font-size:12px; color:var(--muted); line-height:1.4;"></p>
 
-              <div id="soloAchieved"></div>
-              <div id="soloEndFlag" role="status"></div>
               <div id="roundStats" class="stats-grid3"></div>
               <div id="roundNick" class="nick-box" style="margin-bottom:10px;">
                 <span class="nick-label">✏️ 大名:</span>
@@ -1157,7 +1105,6 @@
               <button id="playAgainBtn" class="btn btn-primary" style="width:100%; padding:11px; font-size:13px;">
                 再来一局
               </button>
-              <button id="retryLevel" class="btn hidden">重玩本关</button>
             </div>
           </div>
           <!-- Welcome / Username Setup Modal (Unlocks Audio + Custom/Random Nickname!) -->
@@ -1242,7 +1189,6 @@
           </div>
         </div>
 
-        <div id="challengePanel" class="hidden"></div>
         <div id="boardNick" class="nick-box">
           <span class="nick-label">昵称:</span>
           <input id="playerNameInput" class="nick-input" type="text" maxlength="12" value="挑战者" placeholder="输入上榜昵称" />
@@ -1270,6 +1216,7 @@
           <div>最后 0.2 秒绿区刹车并立住，再加 50%。</div>
           <div>金色杯垫 ×1.5 · 极限不倒 +40% · 秒稳 +30%</div>
           <div data-heart-rule></div>
+          <div>闯关保底分和表现分计入本局总分，单投成绩只算翻瓶分。点顶部进度条查看 12 关。</div>
         </div>
       </aside>
     </div>
@@ -1280,10 +1227,9 @@
   <script src="./src/training-core.js"></script>
   <script src="./src/metrics.js"></script>
   <script src="./src/training-client.js"></script>
-  <script src="./src/solo-core.js"></script>
-  <script src="./src/solo-art.js"></script>
-  <script src="./src/solo-board.js"></script>
-  <script src="./src/solo-client.js"></script>
+  <script src="./src/campaign.js"></script>
+  <script src="./src/campaign-client.js"></script>
+
   <script>
   (() => {
     // =========================================================================
@@ -1613,6 +1559,7 @@
     for (const key of ['bestTotalScore','bestRunFlips','bestStreak','bestSingleFlips','bestSingleScore']) {
       if (!Number.isFinite(records[key])) records[key] = 0;
     }
+    if(!Number.isInteger(records.bestCleared)||records.bestCleared<0||records.bestCleared>CLASSIC_STAGES.length)records.bestCleared=0;
     function rememberThrow(score, flips, note) {
       if (!Number.isFinite(score) || score <= 0 || !Number.isFinite(flips) || flips <= 0) return false;
       const prev = records.bestThrow;
@@ -1659,6 +1606,10 @@
       };
       const bestThrow = cloud.me?.bestThrow || cloud.singleBoard.find(row => row.playerId === records.playerId);
       records.bestTotalScore = Math.max(records.bestTotalScore, total?.score || 0, cloud.me?.bestScore || 0);
+      const confirmed=cloud.me?.bestCleared||total?.cleared||0;
+      records.bestCleared=Math.max(confirmed,records.bestCleared||0);
+      if(confirmed>=records.bestCleared)records.progressPending=null;
+      if(cloud.me?.bestScore>=records.bestTotalScore)records.totalPending=false;
       records.bestRunFlips = Math.max(records.bestRunFlips, total?.maxFlips || 0);
       records.bestStreak = Math.max(records.bestStreak, total?.maxStreak || 0, cloud.me?.bestStreak || 0);
       if (cloud.me?.bestStreak >= records.bestStreak) records.streakPending = false;
@@ -1674,15 +1625,12 @@
         records.throwPending = false;
       }
       saveRecords();
-      if (mode === 'classic') {
-        if(!run.practice)$('bestFlipText').textContent = records.bestSingleFlips + '圈';
-        renderLeaderboard();
-      }
+      if(!run.practice)$('bestFlipText').textContent = records.bestSingleFlips + '圈';
+      renderLeaderboard();
     }
 
     async function fetchCloudLeaderboard() {
-      if (isSolo()) return solo.board.refresh();
-      if (!isHosted || mode !== 'classic') return;
+      if (!isHosted) return;
       try {
         const res = await fetch(`/api/leaderboard?playerId=${encodeURIComponent(records.playerId)}`, {
           method: 'GET',
@@ -1692,7 +1640,7 @@
         applyLeaderboard(await res.json());
         // Retry a personal record that was set while offline on the next refresh.
         const missingStreak = cloud.me && records.bestStreak > cloud.me.bestStreak;
-        if ((records.throwPending || records.streakPending || missingStreak) && !cloud.submitting) {
+        if ((records.throwPending || records.streakPending || records.progressPending || records.totalPending || missingStreak) && !cloud.submitting) {
           const me = cloud.me;
           const updateAll = !me || records.bestTotalScore > me.bestScore ||
             records.bestSingleFlips > me.bestSingleFlips ||
@@ -1705,7 +1653,7 @@
     }
 
     async function syncScoreToCloud(onlyRename = false, throwOnly = false, improved = null) {
-      if (!isHosted || (mode !== 'classic' && !onlyRename)) return;
+      if (!isHosted) return;
       const session = run.session;
       cloud.submitting++;
       try {
@@ -1715,6 +1663,7 @@
           onlyRename,
           throwOnly,
           bestThrow: records.bestThrow,
+          progress:records.progressPending,
           score: Math.max(run.practice?0:run.score, records.bestTotalScore),
           runFlips: Math.max(run.practice?0:run.maxFlipsInRun, records.bestRunFlips),
           streak: Math.max(run.practice?0:run.maxStreak, records.bestStreak || 0),
@@ -1808,11 +1757,14 @@
     const stageWrap = document.getElementById('stageWrap');
     const view = { w: 400, h: 600, dpr: 1, scale: 1, ox: 0, oy: 0 };
 
-    // Each ruleset has its own record history.
+    // Classic play and practice share physics, with separate progress.
     const $ = id => document.getElementById(id);
-    const MODES = { classic:'经典冲榜', trail:'物理挑战', rush:'极限生存', daily:'每日一瓶' };
+    const mode='classic',core=flipControls;
+    const course=createCampaign({world,bottle,run,records});
     const physics = createClassicCore({
-      bottle,world,gear:()=>({v:currentVessel,fill:fillLevel}),completeThrow,resolveAttempt,
+      bottle,world,course,gear:()=>({v:currentVessel,fill:fillLevel}),completeThrow,resolveAttempt,
+      onBounce(){coach.bounce();sfx.playThrow(.88);sfx.haptic(20)},
+      onSlide(){sfx.haptic(15);updatePlayHint()},
       impactSound:(volume,stable)=>sfx.playImpact(volume,stable),
       onImpact(impactSpeed,stable){
         coach.contact();
@@ -1823,22 +1775,19 @@
       onTurn:fullTurns=>sfx.playSpinTick(fullTurns)
     });
     const {getMassProps}=physics;
-    const startingMode = new URLSearchParams(location.search).get('mode');
-    let mode = Object.hasOwn(MODES, startingMode) ? startingMode : 'classic';
-    const isSolo = () => mode !== 'classic';
-    const core = createSoloCore();
-    const unlockedLevel = () => solo.board.unlocked();
     const formatScore = score => score.toLocaleString();
-    function resetModeState(levelIndex,practice=false) {
+    function resetModeState(practice=false,sample=null) {
       Object.assign(run, {
         hearts: START_HEARTS, heartsEarned: 0, rebirths: 0, session: Symbol(), pendingBoards: [], newBests: new Set(),
         score: 0, streak: 0, maxStreak: 0, maxFlipsInRun: 0, bestThrowScore: 0,
-        over:false, started:false, practice, clutches:0, level:Math.min(levelIndex,unlockedLevel()), target:.55
+        over:false, started:false, practice, clutches:0, target:.55
       });
+      course.reset(practice,sample);
       pickTarget(true);
     }
 
     function positionTarget() {
+      if(course.stage()?.pad&&!course.s.result?.clear){course.position();return}
       // Same relative targets on the tall phone stage and wide desktop stage.
       run.coasterHalfW = world.isPortrait ? 44 : 54;
       run.coasterX = Math.round(world.coasterMin + (world.coasterMax - world.coasterMin) * run.target);
@@ -1854,7 +1803,7 @@
     }
 
     function clutchWindow() {
-      if (mode !== 'classic' || bottle.state !== 'air' || bottle.braked || bottle.vy <= 0) return false;
+      if (bottle.state !== 'air' || bottle.braked || bottle.vy <= 0) return false;
       const distance = world.tableY - bottle.y - getMassProps().comH;
       return distance >= 0 && distance <= bottle.vy * CLUTCH_SECONDS + .5 * bottle.gravity * CLUTCH_SECONDS ** 2;
     }
@@ -1886,8 +1835,7 @@
     }
 
     $('brakeHelpBtn').onclick = () => {
-      if (isSolo()) return solo.help();
-      if (blocked() || mode !== 'classic') return;
+      if (blocked()) return;
       clearInput();
       $('brakeHelp').classList.remove('hidden');
       $('brakeRules').scrollTop=0;
@@ -1899,13 +1847,9 @@
     };
 
     function lockGear(lock) {
-      lock = lock || mode === 'daily';
       $('waterSlider').disabled = lock;
       for (const btn of $('bottlePicker').children) btn.disabled = lock;
     }
-
-    $('pauseBtn').onclick = () => solo.pause();
-    $('resumeRush').onclick = () => solo.resume();
 
     function completeThrow() {
       if (run.over) {
@@ -1914,6 +1858,8 @@
       }
       $('turnToast').classList.add('hidden');
       placeBottleReady();
+      if(course.s.result?.clear)pickTarget();
+      journey.ready();
       updateHUD();
       renderLeaderboard();
     }
@@ -1938,9 +1884,9 @@
       toast.classList.remove('hidden');
     }
 
-    function awardClassicHeart(points) {
-      if (mode!=='classic'||run.over||run.practice) return null;
-      const reward = physics.heartReward(points,run.hearts);
+    function awardClassicHeart(points,extra=0) {
+      if (run.over||run.practice) return null;
+      const reward = physics.heartReward(points,run.hearts,extra);
       if (!reward) return null;
       // Commit first. Skipping the flight animation cannot lose any hearts.
       const first=run.hearts;
@@ -1979,7 +1925,7 @@
       $('resultStack').classList.add('with-best');
     }
     function celebrateFirst(improved, data, submitted = null) {
-      if (mode !== 'classic' || run.over) return;
+      if (run.over) return;
       // The server returns each board in its final order, including tie breaks.
       for (const key of Object.keys(BOARD_LABELS)) {
         const top = data[key + 'Board']?.[0];
@@ -2023,7 +1969,13 @@
       const previousLeader = cloud.online ? cloud.streakBoard[0] : getActiveStreakBoard()[0];
       const winsTie = best && previousLeader && previousLeader.playerId !== records.playerId &&
         previousLeader.streak === records.bestStreak && run.score >= previousLeader.score;
+      const further=course.s.cleared>(records.bestCleared||0);
+      if(further){
+        records.bestCleared=course.s.cleared;
+        records.progressPending=course.report();
+      }
       if (best) {
+        records.totalPending=true;
         records.bestTotalScore = run.score;
         records.bestRunFlips = Math.max(records.bestRunFlips, run.maxFlipsInRun);
       }
@@ -2039,7 +1991,7 @@
       const high = rememberThrow(points, turns, note);
       if (high) records.throwPending = true;
       saveRecords();
-      if (best || spin || high || newStreak) {
+      if (best || spin || high || newStreak || further) {
         const improved = { total:best, single:high, spin, streak:newStreak || winsTie };
         if (isHosted) syncScoreToCloud(false, !best && !spin, improved);
         else celebrateFirst(improved, {
@@ -2105,6 +2057,7 @@
         const ratio = world.horizScale / oldScale;
         bottle.x = world.launchX + (bottle.x-oldLaunch)*ratio;
         bottle.vx *= ratio;
+        bottle.ax *= ratio;
         bottle.y += world.tableY-oldTable;
         bottle.trail = [];
       }
@@ -2126,7 +2079,9 @@
     // =========================================================================
     function launchBottle(cfg) {
       if (run.over || blocked() || bottle.state !== 'ready') return;
-      coach.start({power:cfg.power,aim:cfg.aim,extra:cfg.extra,target:run.target});
+      if(course.s.notice||!course.canBoost(cfg.extra))return;
+      coach.start({power:cfg.power,aim:cfg.aim,extra:cfg.extra,target:run.target,
+        course:course.sample(),aimCap:course.capNeeded()});
       run.started = true;
       clearRewards(); lockGear(true);
       $('gameHud').classList.add('in-air');
@@ -2138,9 +2093,11 @@
       if (bottle.state === 'celebrating' || bottle.state === 'finished') return;
       bottle.state = 'celebrating';
       $('gameHud').classList.remove('in-air');
-      const {points,clutch,perfect,flips,stuck,short,turns,tags}=physics.scoreLanding({
+      const landing=physics.scoreLanding({
         success,cap:isCapStand,coasterX:run.coasterX,coasterHalfW:run.coasterHalfW,streak:run.streak
       });
+      const {points,clutch,perfect,flips,stuck,short,turns,tags}=landing;
+      const challenge=course.resolve(landing);
       if (short) failReason = '翻转不足，再用力一点';
       if (success) {
         bottle.angle = Math.round(bottle.angle / Math.PI) * Math.PI;
@@ -2152,31 +2109,35 @@
         if(clutch)run.clutches++;
         run.streak++;
         run.maxStreak=Math.max(run.streak,run.maxStreak);
-        run.score += points;
         run.maxFlipsInRun = Math.max(run.maxFlipsInRun, turns);
         sfx.playStickFanfare(flips, isCapStand);
         spawnConfetti(bottle.x, world.tableY - 60, clutch ? 56 : isCapStand || turns >= 3 ? 40 : 20);
         if (clutch) fx.clutchBurst = { x:bottle.x, y:world.tableY-55, age:0 };
-      } else if (!short || mode !== 'classic') {
+      } else if (!short) {
         run.streak = 0;
         sfx.playFail();
       }
 
       const out=bottle.x<world.deskLeft||bottle.x>world.deskRight||bottle.y>world.tableY+80;
-      coach.result({success:stuck,turns,cap:isCapStand,points,streak:run.streak,
+      coach.result({success:stuck,turns,cap:isCapStand,points,streak:run.streak,cleared:!!challenge?.clear,
         error:short?'short':out?'distance':'',hint:bottle.x>world.w/2?'落点太远 · 向左收一点':'向右多划一点，落稳桌面'});
       const x = Math.max(132, Math.min(world.w - 132, bottle.x));
       if (short) {
         addFloatText(world.w/2, world.tableY - 100, '翻转不足，不扣心 · 再用力一点', '#fbbf24', true);
       } else if (stuck) {
-        const life = awardClassicHeart(points);
+        const life = awardClassicHeart(points,challenge?.hearts);
         if (!life && run.hearts === MAX_HEARTS && points > HEART_THRESHOLD) tags.push('生命已满');
         const improvements = run.practice?[]:recordClassic(turns, points, isCapStand, clutch);
         const style = clutch ? '极限绝杀' : isCapStand ? '瓶盖倒立' : perfect ? '完美刹车'
           : bottle.braked ? '刹车立住' : '自然立住';
         const headline = `${style} · ${turns} 圈  +${formatScore(points)}`;
         showThrowResult(headline, tags.join(' · '), clutch, life, improvements);
-        if(!run.practice)pickTarget();
+        if(challenge?.clear){
+          journey.prizeBox(challenge);
+          fx.stage={age:0};
+          if(!reducedMotion.matches)spawnConfetti(bottle.x,world.tableY-60,55);
+        }
+        if(!run.practice&&!challenge?.clear)pickTarget();
       } else {
         if(!run.practice)run.hearts = Math.max(0, run.hearts - 1);
         if (bottle.braked) {
@@ -2191,7 +2152,7 @@
         }
       }
       if(!run.practice)showPendingFirst();
-      bottle.resetTimer = fx.life || fx.podium ? 2.3 : fx.personal && !fx.personal.repeat ? 1.95 :
+      bottle.resetTimer = challenge?.clear ? 2.8 : fx.life || fx.podium ? 2.3 : fx.personal && !fx.personal.repeat ? 1.95 :
         clutch ? 1.8 : stuck ? 1.45 : bottle.braked ? 1.1 : .82;
       updateHUD();
       renderLeaderboard();
@@ -2223,12 +2184,12 @@
     }
 
     function prepareInput() {
-      if (blocked() || (run.over && !isSolo())) return false;
+      if (blocked() || run.over) return false;
       sfx.init();
-      if (isSolo()) return solo.prepare();
+      if (bottle.state==='sliding') { physics.stopSlide();sfx.haptic(14);return false; }
       if (bottle.state === 'air') { brake(); return false; }
       if (bottle.state === 'celebrating') completeThrow();
-      return bottle.state === 'ready';
+      return !blocked() && bottle.state === 'ready';
     }
 
     canvas.addEventListener('pointerdown', (e) => {
@@ -2236,7 +2197,7 @@
       input.pointer = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
       input.canvasBox=canvas.getBoundingClientRect();input.latest=e.timeStamp;
-      const pt = isSolo() ? {x:e.clientX,y:e.clientY} : clientToWorld(e.clientX, e.clientY);
+      const pt = clientToWorld(e.clientX, e.clientY);
       input.dragging = true;
       input.startX = pt.x;
       input.startY = pt.y;
@@ -2249,7 +2210,7 @@
     function trackAim(e){
       if(!input.dragging||input.pointer!==e.pointerId||e.timeStamp<input.latest)return;
       input.latest=e.timeStamp;
-      const pt=isSolo()?{x:e.clientX,y:e.clientY}:clientToWorld(e.clientX,e.clientY);
+      const pt=clientToWorld(e.clientX,e.clientY);
       input.curX=pt.x;input.curY=pt.y;
     }
     window.addEventListener('pointerrawupdate',trackAim,{passive:true});
@@ -2263,11 +2224,6 @@
       if (bottle.state !== 'ready') return;
 
       // A short touch flick may be delivered with only down/up events.
-      if (isSolo()) {
-        input.canvasBox=null;
-        solo.flick(e.clientX - input.startX, input.startY - e.clientY);
-        return;
-      }
       const pt = clientToWorld(e.clientX,e.clientY);
       input.canvasBox=null;
       const cfg=computeUpSwipeLaunch(pt.x-input.startX,input.startY-pt.y);
@@ -2286,16 +2242,16 @@
         if(e.code==='KeyF' && run.practice){e.preventDefault();coach.applySlow();return}
         if(e.code==='KeyR' && run.practice){e.preventDefault();$('repeatBtn').click();return}
       }
-      if (e.code === 'KeyP' && !e.repeat && !e.target.matches?.('input') && mode === 'rush') {
-        if (!$('pauseModal').classList.contains('hidden')) solo.resume();
-        else solo.pause();
+      if (e.code === 'KeyP' && !e.repeat && !e.target.matches?.('input')) {
+        if ($('routeDialog').classList.contains('hidden'))journey.details();
+        else journey.close();
         return;
       }
       if (e.code === 'Escape') {
         if (!$('studyPanel').classList.contains('hidden')) coach.close();
         else if ($('leaderPanel').classList.contains('open')) toggleSheet(false);
         else if (!$('brakeHelp').classList.contains('hidden')) $('closeBrakeHelp').click();
-        else if (!$('soloHelp').classList.contains('hidden') || !$('pauseModal').classList.contains('hidden')) solo.resume();
+        else if (!$('routeDialog').classList.contains('hidden')) journey.close();
         else if (!$('switchModal').classList.contains('hidden')) $('switchModal').classList.add('hidden');
         else if (!$('qrModal').classList.contains('hidden')) $('qrModal').classList.add('hidden');
         else if (!$('welcomeModal').classList.contains('hidden')) $('welcomeModal').classList.add('hidden');
@@ -2323,7 +2279,6 @@
         e.preventDefault();
         input.spaceCharging = false;
         if (bottle.state === 'ready') {
-          if (isSolo()) { solo.keyboard(); return; }
           const cfg = keyboardLaunch();
           launchBottle(cfg);
         }
@@ -2390,7 +2345,7 @@
     }
 
     const {drawBottleAt,drawBrakeRing,drawPlatform,drawAim,paintSky,skyline}=createBottleArt({
-      ctx,view,world,run,bottle,physics,clutchWindow,skyline:document.createElement('canvas'),
+      ctx,view,world,run,bottle,physics,clutchWindow,course,skyline:document.createElement('canvas'),
       vessel:()=>coach.dress(currentVessel),fill:()=>fillLevel,light:()=>isLightTheme,now:()=>performance.now()
     });
 
@@ -2423,6 +2378,8 @@
       $('resultStack').classList.remove('with-podium');
     }
     function clearRewards() {
+      journey.clear();
+      fx.stage=null;
       fx.life = null;
       fx.personal = null;
       $('personalBest').classList.add('hidden');
@@ -2431,6 +2388,7 @@
       rewardCanvas.classList.add('hidden');
     }
     function updateRewards(dt) {
+      if(fx.stage&&(fx.stage.age+=dt)>1.8)fx.stage=null;
       if (fx.personal) {
         const best = fx.personal;
         if (!best.repeat && best.age < .36 && best.age + dt >= .36) sfx.playSpinTick(6);
@@ -2608,7 +2566,7 @@
     }
     function drawRewards() {
       const personal = fx.personal && fx.personal.age < 1.06;
-      if (reducedMotion.matches || (!fx.life && !fx.podium && !personal)) {
+      if (reducedMotion.matches || (!fx.life && !fx.podium && !personal && !fx.stage)) {
         if (!rewardCanvas.classList.contains('hidden')) rewardCanvas.classList.add('hidden');
         return;
       }
@@ -2619,6 +2577,7 @@
       rewardCanvas.classList.remove('hidden');
       glow.setTransform(dpr,0,0,dpr,0,0);
       glow.clearRect(0,0,view.w,view.h);
+      if(fx.stage)drawCelebration(glow,view.w,view.h,fx.stage.age);
       if (personal) drawPersonalBest(fx.personal);
       const podium = fx.podium;
       if (podium) {
@@ -2788,6 +2747,8 @@
         if (bottle.braked) text = bottle.locked ? '已锁转 · 等待落地' : '刹车已用 · 等待落地';
         else if (clutch) text = '绝杀时刻 · 绿区刹车立住再加 50%';
         else text = touchInput.matches ? '白点进绿区时轻点刹车 · 金区可倒立' : '白点进绿区时点击或按空格刹车 · 金区可倒立';
+      } else if (bottle.state === 'sliding') {
+        text=Math.abs(bottle.x-run.coasterX)<=run.coasterHalfW?'现在点停！':'再点一次止滑 · 停在金垫上';
       } else if (bottle.state === 'settling') text = '等待落稳…';
       else if (bottle.state === 'celebrating') text = run.over ? '' : (touchInput.matches ? '再次上滑可直接开始下一投' : '上滑或按空格可直接开始下一投');
       else if (input.spaceCharging) text = '← → 调整落点 · 松开空格出手';
@@ -2797,18 +2758,30 @@
         if(v){
           const x=world.launchX+v.vx*v.duration;
           const tip=x-currentVessel.rBase<world.deskLeft?'向右多划一点':x+currentVessel.rBase>world.deskRight?'向左收一点':Math.abs(x-run.coasterX)<run.coasterHalfW?'对准杯垫':'松开出手';
-          text=coach.aimHint(v.power,v.aim,tip);
+          text=coach.aimHint(v.power,v.aim,course.stage()?course.preview(v,getMassProps().comH).tip:tip);
         }
       }
       if(flying&&!bottle.braked)coach.live(bottle.angle/(2*Math.PI),brakeWindow());
       if(!input.dragging&&!input.spaceCharging&&!run.over&&(bottle.state!=='air'||!bottle.braked)){
         text=coach.prompt()||text;
       }
+      if(course.stage()&&!run.over){
+        if(bottle.state==='celebrating'&&course.s.result&&(course.s.result.stuck||course.s.expired))text=course.status();
+        if(bottle.state==='ready'&&!input.spaceCharging&&!input.dragging&&!run.practice){
+          text=course.s.expired?course.status():course.capNeeded()?'白点进金区时轻点倒立':course.stage().ice?'先刹车立住 · 落冰后再点止滑':
+            course.stage().spring?'先瞄准弹簧 · 弹起后再刹车':course.stage().wind?'逆风向左 · 往右斜划补偿':'上划出手 · 点顶部进度条可暂停';
+        }
+        if(flying&&!bottle.braked&&!coach.active()){
+          if(bottle.bounced)text='二次起飞 · 还能刹车一次';
+          else if(course.capNeeded())text='白点到金区时轻点倒立';
+        }
+      }
       const intro=$('introGoal');
-      const show=bottle.state==='ready'&&!input.dragging&&!input.spaceCharging&&mode==='classic'&&!run.over;
+      intro.classList.toggle('mission',!!course.stage());
+      const show=bottle.state==='ready'&&!input.dragging&&!input.spaceCharging&&!run.over;
       intro.classList.toggle('hidden',!show);
       if(show){
-        const goal=run.practice?coach.trainingGuide():coach.earlyGuide()?'白点进绿区时轻点 · '+coach.goal():'目标 · '+coach.goal();
+        const goal=course.stage()?course.objective():run.practice?coach.trainingGuide():coach.earlyGuide()?'白点进绿区时轻点 · '+coach.goal():'目标 · '+coach.goal();
         if(intro.textContent!==goal)intro.textContent=goal;
       }
       if(hint.textContent!==text)hint.textContent=text;
@@ -2819,7 +2792,6 @@
     function updateModeHUD() {
       const status = $('heartsDisplay'), label = $('liveRankPill');
       $('brakeHelpBtn').classList.remove('hidden');
-      for (const id of ['stageTrack','pauseBtn','timeBar']) $(id).classList.add('hidden');
       status.className = 'hearts-row';
       status.title = heartRule;
       status.setAttribute('role', 'img');
@@ -2849,7 +2821,7 @@
     }
 
     function updateHUD() {
-      updateModeHUD();
+      updateModeHUD();journey.render();
       $('streakBadge').classList.toggle('hidden', run.streak < 2);
       $('streakBadge').textContent = `🔥 ${run.streak} 连立`;
     }
@@ -2869,6 +2841,7 @@
       if (!score && cloud.online) return base;
       return withPlayerRow(base, {
         playerId:records.playerId, name:records.playerName, isPlayer:true, score,
+        cleared:records.bestCleared||0,
         maxFlips:score === records.bestTotalScore ? records.bestRunFlips : run.maxFlipsInRun
       }, (a,b) => b.score - a.score || (b.maxFlips || 0) - (a.maxFlips || 0));
     }
@@ -2943,15 +2916,7 @@
     }
 
     function renderLeaderboard() {
-      const classic = mode === 'classic';
-      for (const id of ['boardNick','boardTabs','refreshBoardBtn','leaderboardList','classicRules']) $(id).classList.toggle('hidden', !classic);
-      $('singleSummary').classList.toggle('hidden', !classic || !['streak','single'].includes(activeTab));
-      $('challengePanel').classList.toggle('hidden', classic);
-      if (isSolo()) {
-        $('refreshBoardBtn').classList.remove('hidden');
-        solo.board.render(mode,run.level);
-        return;
-      }
+      $('singleSummary').classList.toggle('hidden', !['streak','single'].includes(activeTab));
       $('boardTitle').textContent = '经典排行榜';
       const listEl = document.getElementById('leaderboardList');
       listEl.innerHTML = '';
@@ -2967,7 +2932,7 @@
       const myRank = computeCurrentRank(bestAny);
       document.getElementById('openRankBtn').textContent = bestAny > 0 ? `🏆 #${myRank}` : '🏆 榜单';
 
-      if (!run.practice && run.score > 0 && run.hearts > 1) {
+      if (!run.practice && !course.stage() && run.score > 0 && run.hearts > 1) {
         const current = getActiveTotalBoard(run.score);
         const runRank = current.findIndex(r => r.isPlayer) + 1;
         const nextRival = current[runRank - 2];
@@ -2987,12 +2952,13 @@
         if (idx === 0 && (spin ? r.flips : streak ? r.streak : r.score) > 0) row.classList.add('first-place');
         const name = `<span class="rank-name">${escapeHtml(r.name)}${r.isPlayer ? ' (你)' : ''}</span>`;
         const note = streak ? `最高总分 ${formatScore(r.score)}` : r.note && r.note !== '暂无记录' ? r.note : r.flips + '圈';
+        const badge=activeTab==='total'&&r.cleared?(r.cleared===course.stages.length?'🏆 全通关':'最高闯过 '+r.cleared+' 关'):'';
         const sub = spin ? r.note || '' : r.maxFlips > 0 ? r.maxFlips + '圈' : '-';
         const value = spin ? (r.flips > 0 ? Number(r.flips) + '圈' : '未上榜') : formatScore(Number(r.score || 0)) + '分';
         row.innerHTML = `
           <div class="rank-left">
             <span class="rank-medal">${medal}</span>
-            ${single || streak ? `<span class="rank-throw">${name}<span class="rank-sub">${escapeHtml(note)}</span></span>` : name}
+            ${single || streak || badge ? `<span class="rank-throw">${name}<span class="rank-sub">${escapeHtml(badge||note)}</span></span>` : name}
           </div>
           ${streak ? `<div class="rank-right rank-points">${r.streak}<small>连立</small></div>` : single
             ? `<div class="rank-right rank-points">${formatScore(Number(r.score))}<small>分</small></div>`
@@ -3002,36 +2968,19 @@
       });
     }
 
-    function startNewRun(nextMode = mode, levelIndex = run.level ?? 0, practice = nextMode===mode && !!run.practice) {
-      const changed = mode !== nextMode;
-      const enteringClassic = nextMode === 'classic' && changed;
-      if (isSolo()) solo.close();
+    function startNewRun(practice=false,sample=null) {
       $('introGoal').classList.add('hidden');
-      if(nextMode==='daily'&&!beforeDaily)beforeDaily=gear();
-      mode = nextMode;
-      if (enteringClassic) fetchCloudLeaderboard();
-      document.documentElement.dataset.mode = mode;
-      document.querySelectorAll('.modes button').forEach(btn => {
-        btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
-      });
       clearInput();
-      resetModeState(levelIndex,practice);
-      if(mode==='daily'){
-        const day=core.daily(core.dayAt(Date.now()));
-        setGear([day.vessel,day.fill]);
-      }else if(changed&&beforeDaily){setGear(beforeDaily);beforeDaily=null}
+      resetModeState(practice,sample);
       for (const name of ['roundModal','turnToast','switchModal','brakeHelp']) $(name).classList.add('hidden');
       $('gameHud').classList.remove('in-air');
       fx.floatTexts.length = fx.ripples.length = fx.confetti.length = 0;
       fx.camZoom = 1;
       fx.shake = 0;
       placeBottleReady();
-      metrics.enter(mode,run.level);
+      metrics.enter();
       coach.enter();
-      if (isSolo()) {
-        solo.enter();
-        if (changed) solo.board.refresh();
-      } else updateHUD();
+      updateHUD();
       coach.refresh();
       renderLeaderboard();
     }
@@ -3041,11 +2990,9 @@
       clearInput();
       bottle.state = 'finished';
       $('turnToast').classList.add('hidden');
-      $('pauseBtn').classList.add('hidden');
       $('roundModal').classList.remove('hidden');
       $('gameHud').classList.remove('in-air');
       $('playHint').textContent = '';
-      $('retryLevel').classList.add('hidden');
       $('roundNick').classList.remove('hidden');
       $('modalRankBtn').textContent = '看榜单';
       $('modalNameInput').value = records.playerName;
@@ -3055,6 +3002,10 @@
       const title = run.score ? `本局${cloud.online ? '全网' : '本地'}第 ${rank} 名` : '下次一定立住！';
       let msg = run.score ? `经典最高分 ${formatScore(records.bestTotalScore)} · 本局绝杀 ${run.clutches} 次\n本局最高一投 ${formatScore(run.bestThrowScore)} 分`
         : '试试 35% 水量，等白点转一圈进绿区再刹车。';
+      if (course.s.cleared) {
+        msg+='\n闯关 '+course.s.cleared+'/'+course.stages.length+' · 翻瓶 '+formatScore(run.score-course.s.bonus)+
+          ' 分\n保底 +'+formatScore(course.s.bonus-course.s.performance)+' · 表现 +'+formatScore(course.s.performance);
+      }
       if (run.heartsEarned) msg += `\n累计回复 ${run.heartsEarned} 颗心` + (run.rebirths ? ` · 绝境重生 ${run.rebirths} 次` : '');
       $('modalBadge').textContent = icon;
       $('modalTitle').textContent = title;
@@ -3075,41 +3026,17 @@
       $('playAgainBtn').focus({preventScroll:true});
     }
 
-    let pendingMode = null;
-    function requestMode(next) {
-      $('brakeHelp').classList.add('hidden');
-      $('soloHelp').classList.add('hidden');
-      coach.close();
-      if (!$('welcomeModal').classList.contains('hidden') || !$('qrModal').classList.contains('hidden') ||
-          !$('pauseModal').classList.contains('hidden')) return;
+    $('newRunBtn').onclick = () => {
+      if(blocked())return;
       clearInput();
-      const playing = run.score || run.hearts < START_HEARTS || bottle.state === 'air' || bottle.state === 'settling';
-      const inProgress = run.started && !run.over && !run.practice && (mode === 'daily' || mode === 'rush' || (mode === 'classic' && playing));
-      if (inProgress) {
-        pendingMode = next;
-        const reset = mode === next;
-        $('switchTitle').textContent = reset ? '重新开始本局？' : '切换到' + MODES[next] + '？';
-        $('switchDescription').textContent = '当前这一局会结束，已获得的纪录和星星都会保留。';
-        $('confirmSwitch').textContent = reset ? '重新开始' : '切换玩法';
-        $('switchModal').classList.remove('hidden');
-      } else startNewRun(next, next !== mode ? unlockedLevel() : run.level);
-    }
-
-    $('confirmSwitch').onclick = () => startNewRun(pendingMode, pendingMode === mode ? run.level : unlockedLevel());
+      if(!run.started||run.practice||run.over){startNewRun(run.practice);return}
+      $('switchTitle').textContent='重新开始本局？';
+      $('switchDescription').textContent='本局分数和关卡进度将重置，已获得的最高纪录会保留。';
+      $('switchModal').classList.remove('hidden');
+    };
+    $('confirmSwitch').onclick = () => startNewRun();
     $('cancelSwitch').onclick = () => $('switchModal').classList.add('hidden');
-    document.querySelector('.modes').addEventListener('click', e => {
-      const btn = e.target.closest('button');
-      if (btn && mode !== btn.dataset.mode) requestMode(btn.dataset.mode);
-    });
-    $('stageTrack').addEventListener('click', e => {
-      const btn = e.target.closest('button');
-      if (!btn || btn.disabled || blocked() || bottle.state !== 'ready') return;
-      startNewRun('trail', Number(btn.dataset.level));
-    });
-    $('retryLevel').onclick=()=>startNewRun();
-    $('newRunBtn').onclick = () => requestMode(mode);
-    $('playAgainBtn').onclick = () => startNewRun(mode, mode === 'trail' ? solo.nextLevel() : 0);
-
+    $('playAgainBtn').onclick = () => startNewRun();
 
     // Mobile Sheet Open / Close
     const leaderPanel = document.getElementById('leaderPanel');
@@ -3141,6 +3068,7 @@
       waterLabel.textContent = `${pct}% ${tag}`;
     }
     waterSlider.addEventListener('input', (e) => {
+      if(blocked()||bottle.state!=='ready'){waterSlider.value=Math.round(fillLevel*100);return}
       fillLevel = (+e.target.value) / 100;
       bottle.surfaceVel += (Math.random() > 0.5 ? 1 : -1) * 2.5;
       if (bottle.state === 'ready') bottle.y = world.tableY - getMassProps().comH;
@@ -3158,6 +3086,7 @@
         btn.innerHTML = `<svg viewBox="0 0 16 30" class="mini-bottle" aria-hidden="true"><path d="${outline}" fill="${v.labelColor}" stroke="${v.liquidTop}" stroke-width="1.4"/><path d="M4 15h8v5H4Z" fill="#fffd"/></svg>
           <div>${v.name}<span>${v.badge}</span></div>`;
         btn.addEventListener('click', () => {
+          if(blocked()||bottle.state!=='ready')return;
           sfx.init();
           currentVessel = v;
           if (bottle.state === 'ready') placeBottleReady();
@@ -3208,7 +3137,6 @@
       clearTimeout(renameTimer);
       const syncName = () => {
         if (records.bestTotalScore > 0) syncScoreToCloud(true);
-        solo.board.rename();
       };
       if (immediateSync) syncName();
       else renameTimer = setTimeout(syncName,450);
@@ -3284,30 +3212,23 @@
     function gameLink(board = '') {
       if (!isHosted) return '';
       const url = new URL(location.pathname,location.origin);
-      if (mode !== 'classic') url.searchParams.set('mode', mode);
-      if(mode==='daily'){
-        url.searchParams.set('day',String(core.dayAt(Date.now())));
-        const best=solo.board.personal('daily')?.value;
-        if(best)url.searchParams.set('target',best);
-      }
-      else if (board) url.searchParams.set('board', board);
+      if (board) url.searchParams.set('board', board);
       return url.href;
     }
 
     async function shareChallenge(event) {
-      const board = mode === 'classic' && event.currentTarget === $('inviteBtn') ? activeTab : '';
+      const board = event.currentTarget === $('inviteBtn') ? activeTab : '';
       const single = board === 'single';
       const shareUrl = gameLink(board);
-      const score = mode === 'classic' ? records.bestTotalScore : run.practice?0:run.score;
+      const score = records.bestTotalScore;
       let headline = score > 0 ? `我拿到了 ${formatScore(score)} 分！` : '来比一比谁能立住！';
       if (single) headline = records.bestThrow
         ? `我一投拿了 ${formatScore(records.bestThrow.score)} 分，来挑战我的单次最高分！`
         : '来比比谁一投拿的分更高！';
       if (board === 'streak') headline = records.bestStreak
         ? `我的最长纪录是 ${records.bestStreak} 连立，你能超过我吗？` : '比一比谁能连续立住更多次！';
-      if (mode === 'trail') headline = `我在物理挑战拿到 ${solo.board.stars()} / 18 颗星，来比比谁先满星！`;
-      if (mode === 'rush'||mode==='daily') headline = solo.share();
-      const title = '疯狂立水瓶 · ' + MODES[mode];
+      if ((!board||board==='total')&&records.bestCleared)headline='我在疯狂立水瓶最高闯过 '+records.bestCleared+' 关，最高分 '+formatScore(score)+'。你能超过我吗？';
+      const title = '疯狂立水瓶 · 经典闯关';
       const shareText = `${title}，${headline} ${shareUrl}`.trim();
       if (navigator.share) {
         try {
@@ -3370,7 +3291,6 @@
     });
     $('closeQrBtn').onclick = () => $('qrModal').classList.add('hidden');
 
-    let beforeDaily=null;
     const gear=()=>[VESSELS.indexOf(currentVessel),Math.round(fillLevel*100)];
     function setGear([index,fill]){
       currentVessel=VESSELS[index];
@@ -3378,27 +3298,25 @@
       updateWaterLabel();renderVesselPicker();lockGear(false);
     }
     function practice(enable,shot) {
-      startNewRun(mode,run.level,enable);
+      startNewRun(enable,enable?shot?.course:null);
       if(enable&&shot){
-        if(mode!=='daily')setGear(shot.gear);
+        setGear(shot.gear);
         coach.restore(shot);
-        if(mode==='classic'){run.target=shot.target;positionTarget();placeBottleReady()}
+        run.target=shot.target;positionTarget();placeBottleReady();
       }
     }
     function repeat(shot){
-      if(!run.practice||blocked()||bottle.state==='air'||bottle.state==='settling')return;
-      if(mode!=='daily')setGear(shot.gear);
+      if(!run.practice||blocked()||!['ready','celebrating'].includes(bottle.state))return;
+      setGear(shot.gear);
       coach.restore(shot);
-      if(isSolo()){solo.repeat(shot);return}
       if(bottle.state==='celebrating')completeThrow();
+      course.study(shot.course);
       run.target=shot.target;positionTarget();sfx.init();
       launchBottle(physics.vector(shot.power,shot.aim,shot.extra));
     }
-    const metrics=createPlayMetrics({isHosted,records,saveRecords,dayAt:core.dayAt});
-    const coach=createCoach({$,run,bottle,records,saveRecords,mode:()=>mode,gear,blocked,clearInput,practice,repeat,sfx,metrics,core});
-    const solo = createSoloGame({core,coach,metrics, $,canvas,ctx,view,bottle,run,input,sfx,records,saveRecords,isHosted,
-      reducedMotion,clearInput,blocked,lockGear,updateCharge,renderLeaderboard,escapeHtml,drawBottleAt,
-      active:()=>isSolo()?mode:null,gear,resetDay:()=>startNewRun('daily') });
+    const metrics=createPlayMetrics({isHosted,records,saveRecords,dayAt:core.dayAt,stageCount:course.stages.length});
+    const coach=createCoach({$,run,bottle,course,records,saveRecords,mode:()=>mode,gear,blocked,clearInput,practice,repeat,sfx,metrics,core});
+    const journey=createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMotion,sfx});
 
     // Bootstrap
     $('heartBase').textContent=heartBase;
@@ -3416,11 +3334,10 @@
     }
     updateWaterLabel();
     renderVesselPicker();
-    startNewRun(mode, unlockedLevel());
+    startNewRun();
     const requestedBoard = new URLSearchParams(location.search).get('board');
-    const classicBoard = mode === 'classic' && Object.hasOwn(BOARD_LABELS, requestedBoard);
-    const openBoard = classicBoard || (isSolo() && requestedBoard === mode);
-    if (classicBoard) selectBoard(requestedBoard);
+    const openBoard = Object.hasOwn(BOARD_LABELS, requestedBoard);
+    if (openBoard) selectBoard(requestedBoard);
     if (openBoard && matchMedia('(max-width:900px)').matches) toggleSheet(true);
     else fetchCloudLeaderboard();
 
@@ -3429,19 +3346,14 @@
       const rawDt = Math.max(0, Math.min(.08,(now-lastTime)/1000));
       lastTime = now;
       if (!blocked())metrics.tick(rawDt*1000);
-      if (isSolo()) {
-        solo.frame(now);
-        coach.refresh();
-        requestAnimationFrame(loop);
-        return;
-      }
+      journey.fireworks(now);
       if (!blocked() && bottle.state !== 'finished') {
         updateFX(rawDt);
-        const dt=coach.speed(rawDt*1000,(bottle.duration-bottle.airTime)*1000,bottle.state==='air'&&!bottle.braked);
+        const dt=coach.speed(rawDt*1000,course.timeToLand(),bottle.state==='air'&&!bottle.braked);
         physics.step(dt*.001);
         if (bottle.state !== 'finished') updatePlayHint();
       }
-      coach.refresh();
+      coach.refresh();journey.render();
       drawStage();
       requestAnimationFrame(loop);
     }

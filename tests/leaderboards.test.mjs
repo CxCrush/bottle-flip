@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {startLocal} from '../scripts/local-pages.mjs';
+import {readFileSync} from 'node:fs';
+import campaign from '../src/campaign.js';
+
+test('retired race has no playable service, and existing archived scores remain readable',async t=>{
+  const {url,worker,db}=await startLocal();t.after(()=>worker.dispose());
+  for(const path of ['api/race','api/race/join']){
+    const r=await worker.dispatchFetch(url+path,{method:'POST'});
+    assert.equal(r.status,410);
+  }
+  const page=await(await worker.dispatchFetch(url+'?mode=duel')).text();
+  assert.doesNotMatch(page,/data-mode="duel"|createRace|race-client|双人竞技|双人跑酷/);
+  const old=async()=>await(await worker.dispatchFetch(url+'api/race/leaderboard')).json();
+  assert.deepEqual((await old()).board,[]);
+  assert.equal(await db.prepare("SELECT count(*) n FROM sqlite_master WHERE name LIKE 'race_%'").first('n'),0);
+  await db.prepare('CREATE TABLE race_bests (player_key TEXT,nickname TEXT,time_ms INT,raw_ms INT,stars INT,fails INT,kind TEXT,achieved_at INT,course INT)').run();
+  await db.prepare("INSERT INTO race_bests VALUES ('abc','历史分',1020,1200,3,1,'cpu',3000,1)").run();
+  const history=(await old()).legacy[0];
+  assert.equal(history.name,'历史分');assert.equal(history.time,1020);
+  assert.ok(!('player_key' in history));
+});
+
+test('classic boards accept a 22-turn throw and keep legacy player, single and streak records',async t=>{
+  const {url,worker}=await startLocal();t.after(()=>worker.dispose());
+  async function score(n,points){
+    const resp=await worker.dispatchFetch(url+'api/leaderboard',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        playerId:'device_abcdefgh',nickname:'训练',score:points,streak:n/2,runFlips:n,singleFlips:n,singleScore:points,
+        bestThrow:{flips:n,score:points,note:'测试'}
+      })
+    });
+    assert.equal(resp.status,200);
+    return (await resp.json());
+  }
+  await score(8,33333);
+  await score(22,675000);
+  const final=await score(6,999);
+  assert.equal(final.spinBoard[0].flips,22);
+  assert.equal(final.singleBoard[0].score,675000);
+  assert.equal(final.streakBoard[0].streak,11);
+  assert.equal(final.totalBoard[0].score,675000);
+});
+
+test('retired solo modes open classic, never create old tables, and only serve historical public columns',async t=>{
+  const {url,worker,db}=await startLocal();t.after(()=>worker.dispose());
+  const old=async mode=>{
+    const r=await worker.dispatchFetch(url+'api/solo/leaderboard?mode='+mode);
+    assert.equal(r.status,200);return r.json();
+  };
+  for(const path of ['api/solo','api/solo/leaderboard']){
+    const r=await worker.dispatchFetch(url+path,{method:'POST'});assert.equal(r.status,410);
+  }
+  for(const mode of ['daily','rush','trail']){
+    const page=await (await worker.dispatchFetch(url+'?mode='+mode+'&board='+mode)).text();
+    assert.doesNotMatch(page,/createSolo|每日一瓶|物理挑战|极限生存|data-mode="(trail|rush|daily)"/);
+    assert.match(page,/id="routeBtn"/);
+    assert.deepEqual((await old(mode)).board,[]);
+  }
+  assert.equal((await worker.dispatchFetch(url+'api/solo/leaderboard?mode=classic')).status,400);
+  const tables=await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name IN ('solo_bests','daily_bests')").first('n');
+  assert.equal(tables,0);
+  const schema=readFileSync(new URL('./archived-solo.sql',import.meta.url),'utf8');
+  await db.batch(schema.split(';').map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)));
+  for(let i=0;i<33;i++){
+    await db.prepare("INSERT INTO solo_bests VALUES (1,'trail',?1,'旧玩家',9,?2,4,2,?2,'[13]')").bind('secret'+i,i).run();
+  }
+  await db.prepare("INSERT INTO solo_bests VALUES (1,'rush','secret','旧玩家',8,600,3,1,100,'[]')").run();
+  const today=campaign.flipControls.dayAt(Date.now());
+  await db.prepare("INSERT INTO daily_bests VALUES (?1,'secret','旧玩家',4,600,2,1,1)").bind(today).run();
+  const data=await old('trail');
+  assert.equal(data.board.length,30);assert.deepEqual(data.stages,[]);
+  assert.deepEqual(data.board[0],{name:'旧玩家',value:9,points:32,clears:4,chain:2,mine:0,place:1});
+  assert.doesNotMatch(JSON.stringify(data),/secret|player_key|\[13\]/);
+  assert.equal((await old('rush')).board[0].value,8);
+  assert.equal((await old('daily')).board[0].value,4);
+});
+
+test('classic migration keeps legacy ranks, saves maximum clear count separately and ignores invalid rewards',async t=>{
+  const {url,worker,db}=await startLocal();t.after(()=>worker.dispose());
+  const playerId='campaign_player_1',nickname='本地玩家';
+  await db.prepare('DROP TABLE classic_progress').run();
+  const post=async patch=>{
+    const r=await worker.dispatchFetch(url+'api/leaderboard',{method:'POST',
+      headers:{'content-type':'application/json'},body:JSON.stringify({playerId,nickname,
+        score:35100,streak:1,runFlips:5.5,singleFlips:5.5,singleScore:35100,...patch})});
+    assert.equal(r.status,200);
+    return r.json();
+  };
+  const old=await post({});
+  assert.equal(old.me.bestCleared,0);assert.equal(old.totalBoard[0].cleared,0);
+  const progress={total:55072,bottlePoints:53352,ratings:[72]};
+  const one=await post({score:progress.total,progress,streak:2});
+  assert.equal(one.totalBoard[0].score,55072);
+  assert.equal(one.singleBoard[0].score,35100);
+  assert.equal(one.spinBoard[0].flips,5.5);
+  assert.equal(one.streakBoard[0].streak,2);
+  assert.equal(one.me.bestCleared,1);
+  const record=await post({score:5000000,streak:10});
+  assert.equal(record.me.bestCleared,1);
+  const ratings=[72,97,85,100,91,70,100,84,81,79,83,77];
+  const total=campaign.CLASSIC_STAGES.reduce((sum,v,i)=>sum+v.bonus+Math.round(v.bonus*ratings[i]/100),1876750);
+  const full={bottlePoints:1876750,total,ratings};
+  for(const invalid of [
+    {...full,total:total+50},{...full,bottlePoints:0},{...full,ratings:[102,4]},
+    {...full,ratings:ratings.concat(70)}, {bottlePoints:1200,total:7200,ratings:[100,100]}
+  ]){
+    const result=await post({progress:invalid,throwOnly:true,score:5000000});
+    assert.equal(result.me.bestCleared,1);
+  }
+  const winner=await post({progress:full,score:5000000,throwOnly:true});
+  assert.equal(winner.me.bestCleared,12);
+  assert.equal(winner.totalBoard[0].cleared,12);
+  assert.equal(winner.totalBoard[0].updatedAt,record.totalBoard[0].updatedAt);
+  assert.equal(winner.stats.totalGames,record.stats.totalGames);
+  const stale=await post({progress,score:progress.total,throwOnly:true});
+  assert.equal(stale.me.bestCleared,12);assert.equal(stale.totalBoard[0].score,5000000);
+  assert.deepEqual(stale.singleBoard,record.singleBoard);
+  assert.equal(stale.streakBoard[0].streak,10);
+  assert.doesNotMatch(JSON.stringify(stale),/ratings|bottlePoints/);
+});

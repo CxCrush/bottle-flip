@@ -1,8 +1,11 @@
-import createSoloCore from "./solo-core.js";
+import campaign from "./campaign.js";
 
 // Aggregate-only snapshots for one day, page and mode. Do not associate the
 // anonymous identifier with the public rankings or with request metadata.
-const {dayAt,levels}=createSoloCore();
+const {dayAt}=campaign.flipControls;
+const levels=campaign.CLASSIC_STAGES;
+// Older clients used 6 pairs of counters only for the retired trail mode.
+const archived=['月球基地','暴风天台','冰雪世界','弹簧工厂','精密实验室','极限之巅'];
 const modes=['classic','trail','rush','daily','practice'];
 const counters=['starts','ends','shots','results','wins','firstWin','firstEnd','again','ms','boost','slow',
   'brakes','early','late','miss','obstacle','shares','copies','slowWins','boostWins','beforeN','beforeWins','afterN','afterWins'];
@@ -35,12 +38,15 @@ function valid(row,today){
       row.boostWins>Math.min(row.boost,wins)||row.early+row.late+row.miss+row.obstacle>results-wins||
       row.beforeWins>row.beforeN||row.afterWins>row.afterN||row.beforeN>5||row.afterN>Math.min(5,results)||
       (mode==='practice'?(row.ends||row.afterN||row.again):row.beforeN))return false;
-  if(!Array.isArray(stages)||stages.length!==levels.length*2||!stages.every(v=>integer(v)))return false;
+  if(!Array.isArray(stages)||!stages.every(v=>integer(v)))return false;
+  const campaignRow=mode==='classic'&&stages.length===levels.length*2;
+  if(!campaignRow&&stages.length!==archived.length*2)return false;
   let n=0,m=0;
   for(let i=0;i<stages.length;i+=2){
     if(stages[i+1]>stages[i])return false;
     n+=stages[i];m+=stages[i+1];
   }
+  if(campaignRow)return n<=shots&&m<=wins;
   return mode==='trail'?n===shots&&m===wins:n===0&&m===0;
 }
 
@@ -89,8 +95,8 @@ export async function analytics(db){
      FROM cohort c LEFT JOIN active next ON next.player=c.player AND next.day=d+1
        LEFT JOIN active week ON week.player=c.player AND week.day=d+7
      GROUP BY d ORDER BY d`).bind(today),
-    db.prepare(`SELECT CAST(j.key AS INTEGER) AS idx,SUM(j.value) AS n FROM activity a,json_each(a.levels) j
-                WHERE a.mode='trail' AND a.day BETWEEN ?1 AND ?2 GROUP BY j.key`).bind(since,today),
+    db.prepare(`SELECT a.mode,CAST(j.key AS INTEGER) AS idx,SUM(j.value) AS n FROM activity a,json_each(a.levels) j
+                WHERE a.mode IN ('classic','trail') AND a.day BETWEEN ?1 AND ?2 GROUP BY a.mode,j.key`).bind(since,today),
     db.prepare(`WITH learners AS (
        SELECT player,SUM(beforeN) n,SUM(beforeWins) w,SUM(afterN) m,SUM(afterWins) v FROM activity
        WHERE day BETWEEN ?1-29 AND ?1 GROUP BY player)
@@ -112,8 +118,10 @@ export async function analytics(db){
     for(const k of Object.keys(o))o[k]+=v[k];
     return o;
   },{users:0,won:0,ended:0,retried:0});
-  const perStage=Object.fromEntries(stages.results.map(r=>[r.idx,r.n]));
-  const stagesOut=levels.map(({name},i)=>({name,shots:perStage[i*2]||0,wins:perStage[i*2+1]||0}));
+  function stageStats(mode,names){
+    const perStage=Object.fromEntries(stages.results.filter(r=>r.mode===mode).map(r=>[r.idx,r.n]));
+    return names.map((name,i)=>({name,shots:perStage[i*2]||0,wins:perStage[i*2+1]||0}));
+  }
   return reply({today,since,total:row,byMode:byMode.results,trends,launch,d1:retention(1),d7:retention(7),
-    stages:stagesOut,paired:paired.results[0]});
+    stages:stageStats('trail',archived),campaign:stageStats('classic',levels.map(v=>v.name)),paired:paired.results[0]});
 }

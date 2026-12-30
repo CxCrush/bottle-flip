@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createClassicCore,classicVessels}=require('../src/classic-core.js');
 const rules=require('../src/training-core.js')();
-const solo=require('../src/solo-core.js')();
+const {flipControls}=require('../src/campaign.js');
 
 const arena={launchX:104,tableY:571,deskLeft:18,deskRight:412,horizScale:.56};
 function play({hz=60,power=100,aim=0,extra=0,fill=.35,index=0,at=1,lock,slow=false,world=arena}={}){
@@ -67,10 +67,9 @@ test('targeted bonus turns add time, not distance, and a 22-turn green brake sta
   assert.equal(out.score.success,false,'no automatic lock beyond the table');
 });
 
-test('ranked slow motion requires a successful single throw at the mode threshold',()=>{
-  for(const mode of ['classic','trail','rush','daily']){
-    const c=rules.createClock(),target=mode==='classic'?10000:2500;
-    c.reset(false,mode);
+test('ranked slow motion requires a successful single throw at the classic threshold',()=>{
+    const c=rules.createClock(),target=10000;
+    c.reset();
     for(const result of [{success:true,first:true,streak:2,points:target-1},
       {success:true,streak:4,points:target-1},{success:false,points:0},{success:false,points:target}]){
       assert.equal(c.state.armed,false);
@@ -105,25 +104,16 @@ test('ranked slow motion requires a successful single throw at the mode threshol
     assert.equal(c.state.used,false);
     assert.equal(c.reward({success:true,points:target}),false,'an early brake still consumes the bonus');
     assert.equal(c.state.armed,false);
-  }
 });
 
-test('only trail can carry an earned slow window to the next stage',()=>{
+test('an earned slow window is spent at launch or discarded on a full restart',()=>{
   const c=rules.createClock();
-  const earn=()=>{c.start();assert.ok(c.reward({success:true,points:15000}))};
-  for(const mode of ['classic','rush','daily']){
-    c.reset(false,mode);earn();
-    c.reset(false,mode);
-    assert.equal(c.state.armed,false);
-    c.start();assert.equal(c.reward({success:true,points:300000,final:true}),false);
-  }
-  c.reset(false,'trail');earn();
-  c.reset(false,'daily');assert.equal(c.state.armed,false);
-  c.reset(true,'trail');c.start();assert.ok(c.use());
-  assert.equal(c.reward({success:true,points:50000}),false);
-  c.reset(false,'trail');assert.ok(c.state.armed);
-  c.start();assert.ok(c.advance(10,300)<10);
-  c.reset(false,'trail');assert.equal(c.state.armed,false);
+  c.start();assert.ok(c.reward({success:true,points:15000}));
+  c.reset(false);assert.equal(c.state.armed,false);
+  c.start();assert.ok(c.reward({success:true,points:15000}));
+  c.start();assert.equal(c.state.bonus,true);
+  c.reset(true);assert.ok(c.state.armed);assert.equal(c.state.bonus,false);
+  c.reset(false);assert.equal(c.state.armed,false);
 });
 
 test('practice retains three speeds and unlimited manual slow windows without ranked rewards',()=>{
@@ -155,48 +145,22 @@ test('signed feedback and progress count bad taps separately from hard landings'
 });
 
 test('gestures are normalized to viewport size and ignore thumb jitter',()=>{
-  assert.deepEqual(solo.gesture(2,85,334),[50,0]);
-  assert.deepEqual(solo.gesture(-1,107.5,650),[50,0]);
-  assert.equal(solo.gesture(50,6,430),null);
-  assert.deepEqual(solo.gesture(300,300,450),[100,100]);
+  assert.deepEqual(flipControls.gesture(2,85,334),[50,0]);
+  assert.deepEqual(flipControls.gesture(-1,107.5,650),[50,0]);
+  assert.equal(flipControls.gesture(50,6,430),null);
+  assert.deepEqual(flipControls.gesture(300,300,450),[100,100]);
 });
-
-test('old 8-field and optional boosted replays share the same landing geometry',()=>{
-  for(const level of [0,1,2,3,4,5,-1]){
-    const base=solo.command(0,level===3?40:74,0,0,35);
-    const plain=solo.launch(level,base);
-    for(const boost of solo.boosts){
-      const row=solo.command(...base.slice(0,5),boost),s=solo.launch(level,row);
-      assert.equal(row.length,boost?9:8);
-      assert.equal(s.last,plain.last);
-      const n=solo.rotation(s,s.land,row).angle;
-      assert.ok(Math.abs(n-solo.rotation(plain,plain.land,base).angle-boost)<1e-6);
-    }
-    assert.equal(solo.validRow([...base,15]),false);
-    assert.equal(solo.validRow([...base,16,16]),false);
-  }
-});
-
-test('a boosted survival shot must wait for landing and can replay after an earned extension',()=>{
-  const row=solo.command(0,80,0,0,35,16);
-  const s=solo.launch(-1,row);
-  row[5]=Math.round(19*100/s.rate);
-  assert.equal(solo.replay([row]).clears,1);
-  assert.equal(solo.replay([row,solo.command(s.land-1,72,0,0,35)]),null);
-  assert.ok(solo.replay([row,solo.command(s.land,72,0,0,35)]));
-});
-
 
 test('the three-speed medal requires precise brakes on an identical throw',()=>{
-  const book={},shot={power:62,aim:3,gear:[0,35],extra:4,at:98};
+  const book={},shot={power:62,aim:3,gear:[0,35],extra:4,course:{stage:6,phase:1}};
   const slow={used:true,rate:rules.SPEED};
   const half={used:true,rate:.5};
   const normal={used:false,rate:rules.SPEED};
-  const attempt=(clock,ok=true,params=shot)=>rules.drill(book,'trail0',params,clock,ok);
+  const attempt=(clock,ok=true,params=shot)=>rules.drill(book,'classic',params,clock,ok);
   assert.equal(attempt(slow).mask,1);
   assert.equal(attempt(half,false).mask,1);
   assert.equal(attempt(half).mask,3);
-  assert.equal(attempt(normal,true,{...shot,at:100}).mask,4);
+  assert.equal(attempt(normal,true,{...shot,course:{stage:6,phase:2}}).mask,4);
   assert.equal(attempt(half).mask,2);
   assert.equal(attempt(normal).mask,6);
   assert.equal(attempt(slow).mastered,true);

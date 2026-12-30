@@ -16,3 +16,20 @@ export async function archivedScores(db) {
   ).all()).results;
   return data;
 }
+
+// Read the historical public fields without initializing old tables or
+// exposing private player keys and stored trajectories.
+export async function archivedSolo(db,mode,day) {
+  const version=1;
+  const daily=mode==='daily',table=daily?'daily_bests':'solo_bests';
+  const data={ok:true,version,mode,day:daily?day:undefined,board:[],me:null,stages:[],improved:false};
+  const exists=await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1").bind(table).first();
+  if(!exists)return data;
+  const query=db.prepare(
+    `SELECT nickname AS name,value,points,clears,chain,0 AS mine,
+       ROW_NUMBER() OVER (ORDER BY value DESC, points DESC, achieved_at, rowid) AS place
+     FROM ${table} WHERE ${daily?'day=?1':'version=?1 AND mode=?2'} ORDER BY place LIMIT 30`
+  );
+  data.board=(await (daily?query.bind(day):query.bind(version,mode)).all()).results;
+  return data;
+}

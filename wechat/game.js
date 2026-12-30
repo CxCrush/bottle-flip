@@ -1,11 +1,10 @@
 // WeChat mini game. The first canvas is the visible screen. Independent
 // offscreen caches keep the world transform out of the touch controls.
-const {createPlay,core,rules,vessels,labels,MAX_HEARTS}=require('./play.js');
+const {createPlay,core,rules,vessels,MAX_HEARTS}=require('./play.js');
 const createArt=require('../src/bottle-art.js');
-const createSoloArt=require('../src/solo-art.js');
 const STORE='bottle.flip.practice.v1';
 const screen=wx.createCanvas(),scene=wx.createCanvas();
-const layer=wx.createCanvas(),background=wx.createCanvas();
+const layer=wx.createCanvas();
 let saved,storageError=false;
 try{saved=wx.getStorageSync(STORE)||{}}catch{storageError=true}
 function save(data){
@@ -13,12 +12,13 @@ function save(data){
 }
 function buzz(type){if(wx.vibrateShort)wx.vibrateShort({type,fail(){}})}
 const game=createPlay({saved,save,buzz});
-const {world,state,run,physics,bottle,data,focus}=game;
+const {world,state,run,physics,bottle,data,focus,course}=game;
+const {s,stages}=course;
 const view={},rect={};
 let W,H,dpr,header,top,bottom,safeBottom,compact;
 let now=0,last=null,hidden=false,drag=null,pressed=null,panel='',pending=null;
-let buttons=[],theme='',goal=0,challengeDay=0;
-const colors={classic:'#67e6ff',trail:'#d6baff',rush:'#ffbf74',daily:'#74f5cd'};
+let buttons=[],goal=0,finalStart=0;
+const theme='#67e6ff';
 const fill='#111f38',line='#293d5b',pale='#e9f4ff',soft='#a6bbd8',gold='#ffda77',mint='#69f6ce';
 const format=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 function resize(){
@@ -36,7 +36,7 @@ function resize(){
   const old=world.tableY;
   world.h=core.clamp(Math.round(world.w*view.h/view.w),540,840);
   world.tableY=world.h-122;
-  if(game.classic())bottle.y+=world.tableY-old;
+  bottle.y+=world.tableY-old;
   view.scale=Math.min(view.w/world.w,view.h/world.h);
   view.ox=(view.w-world.w*view.scale)/2;
   view.oy=(view.h-world.h*view.scale)/2;
@@ -47,15 +47,13 @@ function resize(){
 }
 resize();
 const g=screen.getContext('2d'),ctx=scene.getContext('2d');
-const art=createArt({ctx,view,world,run,bottle,physics,clutchWindow:game.clutchWindow,skyline:layer,
+const art=createArt({ctx,view,world,run,bottle,physics,course,clutchWindow:game.clutchWindow,skyline:layer,
   fill:()=>state.fill/100,now:()=>now,vessel(){
     const v=vessels[state.gear],skin=rules.skins[data.skin];
     if(!data.skin||!skin)return v;
     return {...v,labelText:skin.label,liquidColor:skin.color+'b8',liquidTop:skin.color,capColor:skin.color,labelColor:skin.color};
   }
 });
-const stages=createSoloArt({ctx,view,bottle,drawBottleAt:art.drawBottleAt,core,
-  reducedMotion:{matches:false},sky:background});
 function round(x,y,w,h,r=10){
   r=Math.min(h/2,w/2,r);
   g.beginPath();g.moveTo(x+r,y);
@@ -89,35 +87,24 @@ function strip(items,y,h,x=7,w=W-14,gap=5,size=13){
   const bw=(w-gap*(items.length-1))/items.length;
   items.forEach(([s,cmd,style],i)=>button(s,x+i*(bw+gap),y,bw,h,cmd,style,size));
 }
-const enter=(m,practice=false,level=state.stage)=>{
-  panel='';drag=null;pressed=null;
-  game.enter(m,practice,level);
-};
-function switchTo(m,practice=false,level){
-  const start=()=>enter(m,practice,level??(m===state.mode?state.stage:game.unlocked()));
-  if(run.started&&!run.over&&!state.practice&&!game.trail()){
-    pending=start;panel='confirm';
-  }else start();
+function enter(practice=false){
+  panel='';drag=null;pressed=null;pending=null;
+  game.enter(practice);
 }
-function startPractice(){
-  if(state.practice)enter(state.mode,false);
-  else switchTo(state.mode,true);
+function switchTo(practice=false){
+  if(run.started&&!run.over&&!state.practice){
+    pending=()=>enter(practice);panel='confirm';
+  }else enter(practice);
 }
-function replay(){
-  if(game.trail()&&run.over&&state.stage<5)enter('trail',false,state.stage+1);
-  else enter(state.mode,false,game.trail()&&run.over?0:state.stage);
-}
+function startPractice(){switchTo(!state.practice)}
 function gift(){
-  const dailyBest=data.day===game.today()?data.daily?.value||0:0;
-  return {title:dailyBest?'我在每日一瓶拿了 '+format(dailyBest)+' 分，三投你能超过我吗？':'一起试试今天的三投挑战！',
-    query:'mode=daily&day='+game.today()+'&target='+dailyBest};
+  const best=data.classic;
+  return {title:best?'我在疯狂立水瓶拿了 '+format(best)+' 分，你能超过我吗？':'十二关翻瓶挑战，你能闯过几关？',
+    query:'mode=classic&target='+best};
 }
 function incoming(query){
-  if(query?.mode!=='daily')return;
-  challengeDay=Number(query.day);
-  const n=Number(query.target);
-  goal=Number(query.day)===game.today()&&Number.isSafeInteger(n)&&n>0&&n<=4800000?n:0;
-  enter('daily');
+  const n=Number(query?.target);
+  if(query?.mode==='classic'&&Number.isSafeInteger(n)&&n>0)goal=n;
 }
 function gesture(){
   if(!drag)return null;
@@ -144,11 +131,7 @@ function renderClassic(values){
   ctx.restore();
 }
 function renderArena(values){
-  if(game.classic())renderClassic(values);
-  else{
-    state.p.preview=game.preview(values);
-    stages.draw(state.p,[state.gear,state.fill],now);
-  }
+  renderClassic(values);
   g.save();round(rect.x,rect.y,rect.w,rect.h,15);g.clip();
   g.drawImage(scene,rect.x,rect.y,rect.w,rect.h);g.restore();
   if(focus.active){
@@ -156,17 +139,17 @@ function renderArena(values){
   }
 }
 function timing(){
-  const cap=state.p.level===core.CAP||run.hit?.cap;
+  const cap=course.capNeeded()||run.hit?.cap;
   const color=cap?gold:mint;
   const {angle,hot,braked}=game.pose();
   const hotNow=cap?hot==='cap':hot==='upright';
   const n=angle-(cap?.5:0),fraction=n-Math.round(n)+.5;
   const x=72,y=bottom-29,w=W-174;
-  const target=w*(cap?2*core.GOLD:2*core.GREEN);
+  const target=w*(cap?physics.GOLD_ARC:physics.GREEN_ARC)/180;
   box(16,y-16,W-32,32,'#06142bef',hotNow?color:line);
   text((Math.floor(angle*2)/2)+' 圈',43,y,12,pale,'center',49);
   box(x,y-4,w,8,'#516582');box(x+(w-target)/2,y-6,target,12,color);
-  if(run.ghost&&run.ghost.bounce===!!state.p.bounce){
+  if(run.ghost&&run.ghost.bounce===!!bottle.bounced){
     const h=run.ghost.raw-(cap?.5:0);
     g.beginPath();g.arc(x+w*(.5+h-Math.round(h)),y,9,0,core.TAU);g.strokeStyle=pale;g.lineWidth=1.4;g.stroke();
   }
@@ -177,73 +160,72 @@ function timing(){
   text(label,W-57,y,12,hotNow?color:pale,'center',72);
 }
 function topBar(){
-  const y=header-20;
-  text('疯狂立水瓶',12,y,17,pale,'left',W*.28);
+  const y=header-20,v=course.stage(),next=stages[s.cleared];
+  text('经典冲榜',12,y,17,pale,'left',W*.28);
   text(format(run.score)+' 分',W*.32,y,16,theme,'left',W*.34);
-  strip(Object.keys(labels).map(m=>[labels[m],()=>{if(m!==state.mode)switchTo(m)},state.mode===m?'on':'']),
-    header,compact?32:38,7,W-14,5,W<360?11:13);
+  const name=state.practice?'自由练习':!next?'全部通关':course.number(s.cleared)+' / '+stages.length+'　'+next.name;
+  const status=state.practice?'不计榜':!next?'继续冲榜':s.result?.clear?'奖励已到账':
+    !v?'还差 '+format(Math.max(0,next.at-run.score))+' 分':v.seconds?s.progress+'/'+v.need+' · '+(s.remaining>0?(Math.ceil(s.remaining*10)/10).toFixed(1)+' 秒':'压哨'):'挑战中';
+  button(name+'　　 '+status+'　›',7,header,W-14,compact?32:38,()=>{panel='map'},!next||s.result?.clear?'gold':'on',W<360?11:13);
 }
 function status(values){
-  const p=state.p,air=bottle.state==='air',waiting=bottle.state==='ready';
-  const tag=game.classic()?'♥ '.repeat(run.hearts)+'♡ '.repeat(MAX_HEARTS-run.hearts):
-    game.rush()?(Math.max(0,p.state.deadline-p.tick)/100).toFixed(1)+' 秒  ·  '+run.streak+' 连':
-    game.daily()?'第 '+Math.min(3,p.rows.length+1)+' / 3 投  ·  '+core.levels[p.level].name:
-    '0'+(p.level+1)+'  '+core.levels[p.level].name;
+  const v=course.stage(),r=s.result,air=bottle.state==='air',waiting=bottle.state==='ready';
+  const tag='♥ '.repeat(run.hearts)+'♡ '.repeat(MAX_HEARTS-run.hearts);
   box(15,top+9,Math.min(154,W-149),31,'#0a1934e8',line);
   text(state.practice?'练习中 · 不计榜':tag,15+Math.min(154,W-149)/2,top+25,13,
-    game.classic()&&!state.practice?'#ff8593':theme,'center',Math.min(148,W-156));
+    state.practice?theme:'#ff8593','center',Math.min(148,W-156));
   button('玩法',W-133,top+9,55,31,()=>{panel='help'},'',12);
-  button('重开',W-72,top+9,57,31,()=>switchTo(state.mode,state.practice),'',12);
-  if(game.rush()&&!state.practice){
-    const time=core.clamp((p.state.deadline-p.tick)/core.INITIAL,0,1);
-    if(time>0)box(18,top+47,(W-36)*time,5,time<.33?'#ff8e83':gold);
-  }
+  button('重开',W-72,top+9,57,31,()=>switchTo(state.practice),'',12);
   if(waiting&&!values){
-    if(game.trail()){
-      if(state.practice)text(game.progress(),W/2,top+99,11,mint);
-      strip(core.levels.map((_,i)=>[(i+1)+(i<=game.unlocked()?' · '+core.count(data.stages[i]?.mask||0)+'★':''),
-        i<=game.unlocked()?()=>enter('trail',state.practice,i):null,i===state.stage?'on':'']),top+48,32,16,W-32,4,11);
-    }else{
-      const tip=state.practice?game.progress():game.daily()?(goal?'好友目标 '+format(goal)+' 分':'三投取最高 · 同瓶同场'):
-        game.rush()?'连立 3 次进入狂热':'目标 · '+rules.goal(data.stats);
-      const pos=top+(game.rush()?74:62);
-      box(W*.14,pos-13,W*.72,26,'#0d1c39d9',line);
-      text(tip,W*.5,pos,12,theme,'center',W*.69);
-    }
+    const tip=v?course.objective():state.practice?game.progress():goal?'好友目标 '+format(goal)+' 分':'目标 · '+rules.goal(data.stats);
+    box(18,top+49,W-36,26,'#0d1c39d9',line);
+    text(tip,W*.5,top+62,12,v?gold:theme,'center',W-45);
   }
-  if(air&&!game.slide()){timing();return}
-  let tip=game.classic()?'向上划出手，白点进绿区时轻点':game.rush()?'上划出手 · 立住加时':core.levels[p.level].hint;
-  if(run.detail)tip=run.detail;
-  if(values)tip='力度 '+values[0]+'%  ·  '+(values[1]?(values[1]<0?'左偏 ':'右偏 ')+Math.abs(values[1])+'%':'直上')+'  ·  松手出瓶';
-  if(game.slide())tip='轻点止滑，停在金垫上';
+  if(air){timing();return}
+  let tip=run.detail||'向上划出手，白点进绿区时轻点';
+  if(v)tip=course.status();
+  if(values){
+    const note=v?course.preview(game.preview(values),physics.getMassProps().comH).tip:'松手出瓶';
+    tip='力度 '+values[0]+'%  ·  '+(values[1]?(values[1]<0?'左偏 ':'右偏 ')+Math.abs(values[1])+'%':'直上')+'  ·  '+note;
+  }
+  if(bottle.state==='sliding')tip='轻点止滑，停在金垫上';
   if(bottle.state==='settling')tip='等待落稳…';
-  if(!state.practice&&waiting&&focus.armed&&!run.detail&&!values)tip='这一投落地前自动放慢';
-  if(state.practice&&waiting&&game.last()&&!run.detail)tip='点「同投」复现上一投的轨迹';
+  if(!state.practice&&waiting&&focus.armed&&!values)tip='这一投落地前自动放慢';
+  if(state.practice&&waiting&&game.last()&&!values)tip='点「同投」复现上一投的轨迹';
   box(15,bottom-40,W-30,29,'#071731db');
   text(tip,W/2,bottom-25,12,pale,'center',W-42);
   if(run.message&&bottle.state==='celebrating'){
-    box(28,top+rect.h*.36,W-56,50,'#081631ed',theme,14);
-    text(run.message,W/2,top+rect.h*.36+25,17,theme,'center',W-66);
+    const y=top+rect.h*.33;
+    if(r?.clear){
+      createArt.drawCelebration(g,W,H,2.8-bottle.resetTimer);
+      box(22,y,W-44,r.unlock?120:97,'#081631f6',gold,14);
+      text(r.v.name+' · '+r.score.grade+' 级　'+r.score.value+' / 100',W/2,y+21,17,gold);
+      text('保底 +'+format(r.base)+'　表现 +'+format(r.performance),W/2,y+48,14,pale);
+      text(run.message,W/2,y+75,13,theme,'center',W-65);
+      if(r.unlock)text('新解锁　加旋 +'+r.unlock+' 圈',W/2,y+99,14,mint);
+    }else{
+      box(28,y,W-56,50,'#081631ed',theme,14);
+      text(run.message,W/2,y+25,17,theme,'center',W-66);
+    }
   }
 }
-
 
 function controls(){
   const free=bottle.state==='ready',available=free||bottle.state==='celebrating';
   const auto=focus.armed,active=focus.active;
-  const pending=focus.bonus&&!focus.used&&!run.hit&&bottle.state==='air'&&!game.slide();
+  const pending=focus.bonus&&!focus.used&&!run.hit&&bottle.state==='air';
   const speed=state.practice?(auto&&focus.rate===.5?'半速':auto||active?'慢镜':'原速')+' ∞':
-    active?'慢镜中':auto?'下投慢镜':pending?'慢镜就绪':focus.bonus?'奖励投':rules.slowTarget(state.mode)+'得慢镜';
-  const canSlow=state.practice&&!active&&(available||bottle.state==='air'&&!game.slide()&&!game.pose().braked&&!focus.used);
+    active?'慢镜中':auto?'下投慢镜':pending?'慢镜就绪':focus.bonus?'奖励投':rules.slowTarget()+'得慢镜';
+  const canSlow=state.practice&&!active&&(available||bottle.state==='air'&&!game.pose().braked&&!focus.used);
   const h=compact?36:41;
   strip([
     [speed,canSlow?game.slow:null,state.practice?(auto||active?'solid':''):'status'],
-    [state.extra?'加旋 +'+state.extra:'加旋',available?()=>{panel='spin'}:null,state.extra?'on':''],
+    [state.extra?'加旋 +'+state.extra:course.unlocked()?'加旋':'加旋 · 待解锁',available?()=>{panel='spin'}:null,state.extra?'on':''],
     [state.practice?'回正式':'练习',available?startPractice:null,state.practice?'on':''],
     [state.practice?'同投':'成长',available?(state.practice?(game.last()?game.repeat:null):()=>{panel='growth'}):null,state.practice?'solid':'']
   ],bottom+7,h,7,W-14,5,W<360?11:12);
   const y=bottom+14+h;
-  const enabled=free&&!game.daily();
+  const enabled=free;
   const width=Math.floor(W*.61)-10;
   strip(vessels.map((v,i)=>[v.name,enabled?()=>game.configure(i,state.fill):null,state.gear===i?'on':'']),
     y,h,7,width,3,W<360?10:11);
@@ -254,12 +236,17 @@ function controls(){
   text('水 '+state.fill+'%',x+w/2,y+h/2,12,theme,'center',w-64);
 }
 function dialog(){
-  const p=state.p,end=bottle.state==='finished'&&!panel;
-  if(!panel&&!end)return;
+  const kind=panel||s.notice,end=bottle.state==='finished'&&!kind;
+  if(!kind&&!end)return;
   buttons=[];
   g.fillStyle='#020c20bd';g.fillRect(0,0,W,H);
   const w=Math.min(W-30,380),x=(W-w)/2;
-  const h=panel==='growth'?435:panel==='help'?364:panel==='spin'?238:panel==='confirm'?200:panel==='pause'?183:320;
+  const h=kind==='map'?443:kind==='intro'?397:kind==='growth'?435:kind==='help'?401:
+    kind==='spin'?275:kind==='confirm'?200:kind==='pause'?183:338;
+  if(kind==='final'){
+    if(!finalStart)finalStart=now;
+    createArt.drawCelebration(g,W,H,(now-finalStart)/1000,true);
+  }
   const y=Math.min(H-safeBottom-h-5,Math.max(header+6,(H-h)/2+7));
   box(x,y,w,h,'#10203a',line,19);
   const title=msg=>text(msg,W/2,y+33,19,theme,'center',w-25);
@@ -267,7 +254,44 @@ function dialog(){
   const items=(list,dy,sz=14)=>strip(list,y+dy,40,x+14,w-28,6,sz);
   const resume=()=>{panel='';pending=null};
   const back=(str='继续游戏')=>items([[str,resume,'solid']],h-56);
-  if(panel==='pause'){
+  const accept=()=>{course.accept();resume();finalStart=0};
+  if(kind==='intro'){
+    const v=course.stage();
+    const [a,b,c,d]=course.weights(v);
+    title(course.number(s.index)+' / '+stages.length+'　'+v.name);
+    info(format(v.at)+' 分解锁',soft);
+    const wrap=(msg,row,color)=>{
+      const width=Math.floor((w-35)/13);
+      for(let i=0;i<msg.length;i+=width)info(msg.slice(i,i+width),color,row+i/width*.85);
+    };
+    wrap(v.goal,1.15,pale);wrap(v.tip,3.2,soft);
+    info('保底 +'+format(v.bonus)+'　表现最高 +'+format(v.bonus)+course.hearts(v),gold,6.35);
+    info('圈数 '+a+'　立姿 '+b+'　落点 '+c+(d?'　余时 '+d:''),theme,7.4);
+    info('每投立住照常得分，过关加保底和表现分。',pale,8.5);
+    if(v.boost)info(course.spinReward(v),mint,5.35);
+    if(v.seconds)info('出手计时，达标加 1 秒，超时可重试。',mint,9.4);
+    items([['开始挑战',accept,'solid']],h-56);
+  }else if(kind==='map'){
+    title('经典闯关　'+s.cleared+' / '+stages.length);
+    info('翻瓶 '+format(run.score-s.bonus)+'　保底 '+format(s.bonus-s.performance)+'　表现 '+format(s.performance),mint);
+    stages.forEach((v,i)=>{
+      const r=s.history[i];
+      const status=r?r.score.grade+' 级 '+r.score.value+' 分　+'+format(r.bonus):i===s.index?'挑战中':format(v.at)+' 分解锁';
+      const tone=r?gold:i===s.index?theme:soft;
+      text(course.number(i)+'  '+v.name,x+24,y+98+i*23,13,tone,'left',w*.4);
+      text(status,x+w-24,y+98+i*23,12,tone,'right',w*.48);
+    });
+    back();
+  }else if(kind==='final'){
+    title('天穹征服者　12 / 12');
+    info(s.history.map(r=>r.score.grade).join('　'),gold);
+    text(format(run.score)+' 分',W/2,y+113,25,gold);
+    info('翻瓶得分　'+format(run.score-s.bonus),pale,3.4);
+    info('过关保底　+'+format(s.bonus-s.performance),pale,4.5);
+    info('表现加分　+'+format(s.performance),pale,5.6);
+    info('六心补满，连立保留。',mint,7);
+    items([['继续冲榜',accept,'solid']],h-56);
+  }else if(panel==='pause'){
     title('已暂停');info('回到刚才的出手，计时也一起恢复。');back();
   }else if(panel==='confirm'){
     title('结束这一局？');info('本机最佳成绩和已解锁的外观会保留。');
@@ -275,15 +299,17 @@ function dialog(){
     items([['继续原局',resume],['确定',pending,'solid']],h-56);
   }else if(panel==='spin'){
     title('加旋档位');info('上划管高度，斜划管距离，加旋增加圈数。');
-    items(core.boosts.map(n=>[n?'+'+n:'原速',()=>{state.extra=n;resume()},state.extra===n?'on':'']),94);
-    info('提前刹车只计算已转完的圈数。',soft,3.25);back();
+    items(core.boosts.map(n=>[n?'+'+n:'原速',course.canBoost(n)?()=>{game.selectBoost(n);resume()}:null,state.extra===n?'on':'']),94);
+    const next=course.nextBoost();
+    info(next?'首通第 '+core.requiredStage(next)+' 关解锁加旋 +'+next+' 圈':'全部加旋档位已解锁',mint,3.35);
+    info('首通第 1、3、6、9 关依次解锁，重开保留。',soft,4.35);back();
   }else if(panel==='growth'){
     title('我的成长 · 本机');
     const s=data.stats,open=rules.unlocked(s);
     info('已立住 '+s.sticks+' / '+s.shots+' 投   ·   '+(s.shots?Math.round(100*s.sticks/s.shots)+'%':'—'),mint);
     info('最高 '+s.maxTurns+' 圈　最长 '+s.maxChain+' 连　偏早 '+s.early+'　偏晚 '+s.late,soft,1);
-    info('经典 '+format(data.classic)+' 分　挑战 '+core.tally(data.stages).value+' / 18 ★',pale,2);
-    info('生存 '+((data.rush?.value||0)/100).toFixed(1)+' 秒　每日 '+format(data.daily?.value||0)+' 分',pale,3);
+    info('最高分 '+format(data.classic)+'　最高闯过 '+data.bestCleared+' / '+stages.length+' 关',pale,2);
+    info('单投最高 '+format(data.classicSingle)+'　最长连立 '+data.classicStreak,pale,3);
     info(rules.goal(s),gold,4.3);
     rules.skins.forEach((skin,i)=>{
       const bw=(w-40)/3,xx=x+14+(i%3)*(bw+6),yy=y+201+Math.floor(i/3)*51;
@@ -293,35 +319,29 @@ function dialog(){
     info(storageError?'无法写入本机存档':'同投三档精准立住可解锁晴空',soft,11.1);
     back();
   }else if(panel==='help'){
-    title(labels[state.mode]+' · 玩法');
-    const detail=game.classic()?['超 3 万分 +1 心，剩 1 心时超 2 万可重生。','达 10 万 +2 心，20 万 +3 心，30 万补满 6 心。']:
-      game.rush()?['开局 15 秒，立住加时。','连立 3 次进入狂热，得分翻倍。']:
-      [core.levels[p.level].hint,game.daily()?'每天北京时间零点换场，三投比最高分。':core.levels[p.level].goals.join('  ·  ')];
+    title('经典冲榜 · 玩法');
     ['直上划飞高，往右斜划飞得更远。','等白点到绿区点一下，金区可以倒立。',
-      '单投达 '+rules.slowTarget(state.mode)+'，下投落地前自动慢镜。','提前刹车也消耗，奖励投不能再赚慢镜。',
-      ...detail,'练习中点「同投」重放，重新选刹车时机。','点左下角切换慢镜、半速、原速。','本机试玩版 · 成绩仅保存在本机。']
-      .forEach((s,i)=>info(s,i===4||i===5?theme:pale,i));
+      '单投达 '+rules.slowTarget()+'，下投落地前自动慢镜。','提前刹车也消耗，奖励投不能再赚慢镜。',
+      '超 3 万分 +1 心，剩 1 心时超 2 万可重生。','达 10 万 +2 心，20 万 +3 心，30 万补满 6 心。',
+      '翻瓶分、过关保底和表现奖励都计入总分。','表现每得 1 分，多拿保底的 1%。',
+      '练习中点「同投」重放，重新选刹车时机。','左下角切换练习速度。成绩仅保存在本机。']
+      .forEach((line,i)=>info(line,i===4||i===5?theme:pale,i));
     back();
   }else{
-    const stars=game.trail()?core.count(data.stages[p.level]?.mask||0):0;
-    title(game.trail()?core.levels[p.level].name+' · 过关':game.daily()?'三投完成':game.rush()?'生存挑战结束':'本局结束');
-    info(game.daily()?'单投最高':game.trail()?'本关得分':'本局得分',pale);
+    title('本局结束 · 闯过 '+s.cleared+' 关');
+    info(run.high?'刷新本机最佳！':'本机最佳 '+format(data.classic),mint);
     text(format(run.score),W/2,y+111,29,theme);
-    const record=game.trail()?stars+' / 3 星　共 '+core.tally(data.stages).value+' / 18 星':
-      game.rush()?'生存 '+(p.state.deadline/100).toFixed(1)+' 秒  ·  '+p.state.sticks+' 次立住':
-      game.daily()?(goal?(run.score>goal?'超过好友目标！':'好友目标 '+format(goal)):'今日最佳 '+format(data.daily?.value||0)):'本机最佳 '+format(data.classic);
-    info(record,mint,3.1);
-    info(run.high?'刷新本机最佳！'+(game.trail()&&focus.armed?' · 下投自动慢镜':''):run.detail,gold,4.2);
-    const row=[['练习这一投',()=>enter(state.mode,true)]];
-    if(game.daily()&&wx.shareAppMessage)row.push(['分享给朋友',()=>wx.shareAppMessage(gift())]);
+    info('翻瓶得分 '+format(run.score-s.bonus),pale,3.2);
+    info('保底 +'+format(s.bonus-s.performance)+'　表现 +'+format(s.performance),gold,4.3);
+    const row=[['练习这一投',()=>enter(true)]];
+    if(wx.shareAppMessage)row.push(['分享给朋友',()=>wx.shareAppMessage(gift())]);
     else row.push(['我的成长',()=>{panel='growth'}]);
     items(row,h-104);
-    items([[game.trail()&&state.stage<5?'下一关':'再来一局',replay,'solid']],h-56);
+    items([['再来一局',()=>enter(),'solid']],h-56);
   }
 }
 function paint(){
-  if(challengeDay!==game.today())goal=0;
-  buttons=[];theme=colors[state.mode];
+  buttons=[];
   g.save();g.scale(dpr,dpr);
   g.fillStyle='#081326';g.fillRect(0,0,W,H);
   const values=gesture();
@@ -340,10 +360,10 @@ wx.onTouchStart(e=>{
   const {clientX:x,clientY:y,identifier:id}=t;
   const target=buttons.find(b=>inside(x,y,b));
   if(target){pressed={id,target};return}
-  if(panel||run.over||!inside(x,y,rect))return;
-  if(bottle.state==='air'){game.brake();return}
+  if(panel||s.notice||run.over||!inside(x,y,rect))return;
+  if(bottle.state==='air'||bottle.state==='sliding'){game.brake();return}
   if(bottle.state==='celebrating')game.ready();
-  if(bottle.state==='ready')drag={id,x,y,sx:x,sy:y};
+  if(bottle.state==='ready'&&!s.notice)drag={id,x,y,sx:x,sy:y};
 });
 wx.onTouchMove(e=>{
   if(!drag)return;
@@ -366,9 +386,9 @@ wx.onTouchEnd(e=>{
 wx.onTouchCancel(()=>{drag=pressed=null});
 wx.onHide(()=>{hidden=true;drag=pressed=null;last=null});
 wx.onShow(options=>{
-  if(hidden&&!panel&&run.started&&!run.over)panel='pause';
+  if(hidden&&!panel&&!s.notice&&run.started&&!run.over)panel='pause';
   hidden=false;last=null;
-  if(options?.query?.mode==='daily'&&(!game.daily()||!run.started))incoming(options.query);
+  incoming(options?.query);
 });
 wx.onWindowResize?.(resize);
 wx.onShareAppMessage?.(gift);
