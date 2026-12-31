@@ -1,0 +1,4 @@
+interface:
+  display_name: "微信小游戏开发与发布"
+  short_description: "从移植、标签和真机预览到微信小游戏上传、审核、发布与回退验证"
+  default_prompt: "使用 $wechat-minigame-release 把当前游戏移植到微信小游戏，核对版本，验证预览并按授权完成上传、提审和发布。"

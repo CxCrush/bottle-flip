@@ -154,6 +154,22 @@ WX_API_ORIGIN='' npm run build:wechat
 WX_APP_ID="${WX_APP_ID:?}" WX_API_ORIGIN="${WX_API_ORIGIN:?}" npm run build:wechat
 ```
 
+### 微信小游戏注册与发布
+
+1. 打开[微信公众平台注册入口](https://mp.weixin.qq.com/cgi-bin/registermidpage?action=index&weblogo=1&lang=zh_CN)，选择「小程序」。使用未占用的邮箱完成验证，在「选择小程序类目」时选择「小游戏」，再按实际情况填写主体和管理员信息。详见[腾讯注册图文说明](https://kf.qq.com/faq/170109iQBJ3Q170109JbQfiu.html)。
+2. 在新账号首页进入「小程序类目 → 去补充 → 添加类目」，由管理员扫码验证。疯狂立水瓶建议核对「游戏 → 休闲」。一级类目选错需要重新注册，二级类目在发布后不能修改，参见[微信类目说明](https://developers.weixin.qq.com/minigame/introduction/guide/type.html)。
+3. 确认小游戏 AppID 及成员权限。将 AppID 留在本机配置，上传密钥和任何登录凭据均保存在工程外。用[微信小游戏发布 skill](skills/wechat-minigame-release/SKILL.md)完成构建、真机预览、上传和发布核对。页面试玩与微信正式发布相互独立。
+
+已安装 skill 的 Codex 用户可输入 `$wechat-minigame-release` 并说明目标版本与发布阶段。新环境可以让 Codex 从 `CxCrush/bottle-flip` 的 `skills/wechat-minigame-release` 目录安装。脚本也可直接从仓库根目录运行。
+
+```sh
+# 查看可用的构建和检查命令。两条命令均不上传。
+python3 skills/wechat-minigame-release/scripts/bottle_build.py --help
+python3 skills/wechat-minigame-release/scripts/release.py --help
+```
+
+[按标签或提交构建](skills/wechat-minigame-release/references/bottle-flip.md) · [开发者工具与上传](skills/wechat-minigame-release/references/delivery.md) · [资质、备案和提审](skills/wechat-minigame-release/references/review.md)
+
 ## 源码与数据
 
 - `index.html` 组织界面和输入。`src/classic-core.js` 使用固定步长模拟水和瓶体，`src/bottle-art.js` 绘制瓶身与天台。
