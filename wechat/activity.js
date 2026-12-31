@@ -3,10 +3,16 @@ const {flipControls,CLASSIC_STAGES}=require('../src/campaign.js');
 
 // Separate, optional anonymous telemetry. Neither the leaderboard ID nor the
 // nickname is part of an activity snapshot. Never reuse consent across hosts.
-function createActivity({wx,request,origin,data,save}){
+function createActivity({wx,request,origin,data,save,canSync=()=>true}){
   if(!request||!origin)return null;
   const root='bottle.metrics.'+origin+'.';
-  const consent={usageDisabled:data.metricsOrigin!==origin};
+  const consent={
+    get usageDisabled(){return !canSync()||data.metricsOrigin!==origin},
+    set usageDisabled(off){
+      if(off)delete data.metricsOrigin;
+      else if(canSync())data.metricsOrigin=origin;
+    }
+  };
   const read=k=>{try{return wx.getStorageSync(root+k)||null}catch{return null}};
   const store=(key,value)=>{
     try{
@@ -21,11 +27,7 @@ function createActivity({wx,request,origin,data,save}){
       success:res=>resolve({ok:res.statusCode===200,status:res.statusCode})});
   });
   const random=()=>Array.from({length:4},()=>Math.floor(Math.random()*4294967296).toString(16).padStart(8,'0')).join('');
-  function saveRecords(){
-    if(consent.usageDisabled)delete data.metricsOrigin;
-    else data.metricsOrigin=origin;
-    save(data);
-  }
+  const saveRecords=()=>save(data);
   return controller({isHosted:true,records:consent,dayAt:flipControls.dayAt,stageCount:CLASSIC_STAGES.length,saveRecords},
     {read,store,keys,random,send,now:Date.now});
 }

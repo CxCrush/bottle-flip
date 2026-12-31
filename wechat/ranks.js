@@ -13,10 +13,10 @@ const safeName=s=>Array.from(String(s||'').replace(/[\u0000-\u001f\u007f<>]/g,''
 const newId=()=>'wx_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,12);
 const newName=()=>['追风','晴空','青柠','星海','飞跃','月光'][Math.floor(Math.random()*6)]+
   ['小瓶','玩家','冰茶','汽水','选手'][Math.floor(Math.random()*5)]+Math.floor(10+Math.random()*90);
-function createRanks({data,run,course,bottle,save,request,origin='',notify=()=>{}}){
+function createRanks({data,run,course,bottle,save,request,origin='',notify=()=>{},canSync=()=>true}){
   const state={online:false,busy:false,error:'',payload:null};
   const available=!!(origin&&request);
-  const enabled=()=>available&&data.boardOrigin===origin&&!!data.playerId;
+  const enabled=()=>available&&canSync()&&data.boardOrigin===origin&&!!data.playerId;
   let revision=0,active=null,queued=null;
   data.playerName=safeName(data.playerName||newName());
   data.bestRuns=data.bestRuns||{};

@@ -5,8 +5,14 @@ const createArt=require('../src/bottle-art.js');
 const {createEffects,createFoley}=require('./effects.js');
 const {newName}=require('./ranks.js');
 const createActivity=require('./activity.js');
+const createPrivacy=require('./privacy.js');
 const origin=typeof __WX_API_ORIGIN__==='string'?__WX_API_ORIGIN__:'';
-const request=typeof wx.request==='function'?opts=>wx.request(opts):null;
+const network=!!origin&&typeof wx.request==='function';
+const privacy=createPrivacy(wx,network);
+const request=network?opts=>{
+  if(privacy.allowed())return wx.request(opts);
+  opts.fail?.({errMsg:'privacy authorization pending'});
+}:null;
 const STORE='bottle.flip.practice.v1';
 const screen=wx.createCanvas(),scene=wx.createCanvas();
 const layer=wx.createCanvas();
@@ -26,8 +32,8 @@ function notify(type,keys){
     enter(false,course.resumeIndex());
   }
 }
-const game=createPlay({saved,save,buzz,request,origin,notify,effect:sound.play,
-  makeMetrics:data=>createActivity({wx,request,origin,data,save})});
+const game=createPlay({saved,save,buzz,request,origin,notify,canSync:privacy.allowed,effect:sound.play,
+  makeMetrics:data=>createActivity({wx,request,origin,data,save,canSync:privacy.allowed})});
 const {world,state,run,physics,bottle,data,focus,course,ranks,metrics}=game;
 const {s,stages}=course;
 const view={},rect={};
@@ -441,12 +447,14 @@ function controls(){
 function shareNow(){
   if(wx.shareAppMessage){wx.shareAppMessage(gift());metrics?.share('share',state.practice?'practice':'classic')}
 }
+const wantsBoards=()=>!!origin&&data.boardOrigin===origin;
+const wantsStats=()=>!!origin&&data.metricsOrigin===origin;
 function changeName(){
   wx.showModal({title:'修改上榜昵称',editable:true,content:data.playerName,placeholderText:'输入昵称，最多 12 字',
     success:res=>{if(res.confirm&&res.content?.trim())ranks.rename(res.content)}});
 }
 function drawBoards({x,y,w,h,title,info,items,resume}){
-  const online=ranks.state.online,connected=ranks.enabled(),b=ranks.boards[boardTab];
+  const online=ranks.state.online&&ranks.enabled(),connected=wantsBoards(),b=ranks.boards[boardTab];
   const value=data[b.field]||0,formatRow=n=>format(n)+(b.unit||' 分');
   const rows=online?ranks.rows(b.key):ranks.history(b),size=5,pages=Math.max(1,Math.ceil(rows.length/size));
   boardPage=Math.min(boardPage,pages-1);
@@ -482,9 +490,9 @@ function drawBoards({x,y,w,h,title,info,items,resume}){
     connected?'离线 · 记录保留在本机':'仅显示自己的历史新高');
   text(status,W/2,y+350,11,soft,'center',w-26);
   const actions=[['随机昵称',()=>ranks.rename(newName())]];
-  if(wx.showModal)actions.unshift(['改名',changeName]);
+  if(wx.showModal&&ranks.enabled())actions.unshift(['改名',changeName]);
   if(wx.shareAppMessage)actions.push(['分享',shareNow]);
-  if(connected)actions.push(['刷新',ranks.state.busy?null:ranks.refresh]);
+  if(connected)actions.push(['刷新',ranks.state.busy?null:restoreNetwork]);
   items(actions,h-103,12);
   const bottom=[['返回游戏',resume,'solid']];
   if(ranks.available)bottom.unshift([connected?'联网设置':'连接全球榜',()=>{panel='network'}]);
@@ -492,17 +500,19 @@ function drawBoards({x,y,w,h,title,info,items,resume}){
 }
 function drawNetwork({title,info,items,h}){
   title('全球榜设置');
-  const connected=ranks.enabled();
-  info(connected?'已允许同步成绩':'连接后可参与五个全球榜单',mint);
+  const connected=wantsBoards();
+  info(connected?(ranks.enabled()?'已允许同步成绩':'正在离线使用 · 可关闭同步'):'连接后可参与五个全球榜单',mint);
   const lines=['会发送随机玩家标识、昵称、最高成绩和通关记录。',
     '昵称和成绩会在榜单上公开。','服务端会记录访问 IP、地区和设备类型。',
-    '进度、慢镜和瓶身仍保存在本机。','关闭后停止同步，已上榜的成绩仍会保留。',
+    '续关存档、慢镜和瓶身保留在本机。','关闭后停止同步，已上榜的成绩仍会保留。',
     '使用本机纪录也能游玩全部关卡。'];
   lines.forEach((t,i)=>info(t,i===1?pale:soft,i+1.12));
   info(origin,theme,7.3);
-  items([['返回',()=>{panel='boards'}],[connected?'关闭同步':'同意并连接',()=>{
-    ranks.link(!connected);panel='boards';boardPage=0;
-  },connected?'':'solid']],h-58,13);
+  items([['返回',()=>{panel='boards'}],['隐私指引',privacy.open],[connected?'关闭同步':'同意并连接',()=>{
+    const apply=()=>{ranks.link(!connected);panel='boards';boardPage=0};
+    if(connected)apply();
+    else privacy.ask('全球排行榜',apply);
+  },connected?'':'solid']],h-58,12);
 }
 function wrapText(str,limit,size=13){
   const chunks=[];
@@ -533,13 +543,13 @@ function stageDetails({x,y,w,h,title,info,items,resume}){
   items([['闯关路线',()=>{panel='map'}],['继续游戏',resume,'solid']],h-56,13);
 }
 function dialog(){
-  const kind=panel||s.notice,end=bottle.state==='finished'&&!kind;
+  const kind=privacy.state.visible?'privacy':panel||s.notice,end=bottle.state==='finished'&&!kind;
   if(!kind&&!end)return;
   buttons=[];
   g.fillStyle='#020c20bd';g.fillRect(0,0,W,H);
   const w=Math.min(W-30,380),x=(W-w)/2;
   const heights={choose:course.progress()?445:232,map:463,growth:452,help:443,spin:275,confirm:200,restart:200,
-    pause:183,boards:466,network:353,details:403,usage:325};
+    privacy:310,pause:183,boards:466,network:353,details:403,usage:325};
   const h=heights[kind]||(end?399:338);
   if(kind==='final'){
     if(!finalStart)finalStart=now;
@@ -557,7 +567,16 @@ function dialog(){
   const back=(str='继续游戏')=>items([[str,resume,'solid']],h-56);
   const accept=()=>{course.accept();resume();finalStart=0};
   const ui={x,y,w,h,title,info,items,resume};
-  if(kind==='boards')drawBoards(ui);
+  if(kind==='privacy'){
+    title('用户隐私保护指引');
+    info('你正在开启「'+privacy.state.feature+'」',mint);
+    info('请先阅读本游戏的隐私保护指引。',pale,1.05);
+    info('全球榜和玩法统计分别由你选择。',pale,2.03);
+    info('不同意也能离线玩全部关卡。',soft,3.01);
+    items([['查看隐私保护指引',privacy.open,'on']],h-108,13);
+    items([['暂不同意',()=>privacy.decide(false)],['阅读并同意',()=>privacy.decide(true),'solid']],h-56,13);
+    privacy.shown();
+  }else if(kind==='boards')drawBoards(ui);
   else if(kind==='network')drawNetwork(ui);
   else if(kind==='details')stageDetails(ui);
   else if(kind==='restart'){
@@ -644,18 +663,21 @@ function dialog(){
       box(xx+9,yy+37,bw-18,2,open[i]?skin.color:'#344660');
     });
     if(storageError)info('无法写入本机存档，请检查可用空间',gold,11.48);
-    else if(metrics)button('匿名玩法统计 · '+(metrics.enabled()?'已开启':'已关闭'),x+14,y+355,w-28,32,()=>{panel='usage'},'',11);
+    else if(metrics)button('匿名玩法统计 · '+(wantsStats()?'已开启':'已关闭'),x+14,y+355,w-28,32,()=>{panel='usage'},'',11);
     else info('本机试玩 · 存档和统计保存在这里',soft,11.55);
     back();
   }else if(panel==='usage'){
     title('匿名玩法统计');
-    info(metrics.enabled()?'当前已开启':'默认关闭，自愿参与',mint);
+    info(wantsStats()?(metrics.enabled()?'当前已开启':'已暂停 · 可关闭统计'):'默认关闭，自愿参与',mint);
     ['帮助改进新手操作和关卡难度。','按天统计出手、立住、过关、时长、道具和分享。','使用独立随机标识统计次日回访。','不发送昵称、上榜标识或触控轨迹。','关闭后停止统计并清除本机待发数据。']
       .forEach((v,i)=>info(v,i===3?pale:soft,1.2+i*1.05));
     info(origin,theme,6.6);
-    items([['返回',()=>{panel='growth'}],[metrics.enabled()?'关闭统计':'同意并开启',()=>{
-      metrics.setEnabled(!metrics.enabled());panel='growth';
-    },metrics.enabled()?'':'solid']],h-58,13);
+    items([['返回',()=>{panel='growth'}],['隐私指引',privacy.open],[wantsStats()?'关闭统计':'同意并开启',()=>{
+      const active=wantsStats();
+      const apply=()=>{metrics.setEnabled(!active);panel='growth'};
+      if(active)apply();
+      else privacy.ask('玩法统计',apply);
+    },wantsStats()?'':'solid']],h-58,12);
   }else if(panel==='help'){
     title('经典 20 关 · 擦边版');
     ['直上划飞高，往右斜划飞得更远。','等白点到绿区点一下，金区可以倒立。',
@@ -748,17 +770,29 @@ wx.onTouchEnd(e=>{
 });
 wx.onTouchCancel(()=>{drag=pressed=slider=null});
 wx.onHide(()=>{hidden=true;drag=pressed=slider=null;last=null;metrics?.flush(true)});
+function restoreNetwork(){
+  if(!network)return;
+  const boards=wantsBoards(),usage=wantsStats();
+  privacy.restore(boards||usage,()=>{
+    if(boards)ranks.refresh();
+    if(usage)metrics?.retry();
+  },()=>{
+    if(boards)ranks.link(false);
+    if(usage)metrics?.setEnabled(false);
+  });
+}
 wx.onShow(options=>{
   if(hidden&&!panel&&!s.notice&&run.started&&!run.over)panel='pause';
+  const returning=hidden;
   hidden=false;last=null;
   incoming(options?.query);
-  if(ranks.enabled()&&!ranks.state.online)ranks.refresh();
+  if(returning)restoreNetwork();
 });
 wx.onWindowResize?.(resize);
 wx.onShareAppMessage?.(gift);
 incoming(wx.getLaunchOptionsSync?.()?.query);
-ranks.refresh();
-wx.onNetworkStatusChange?.(event=>{if(event.isConnected){metrics?.retry();if(ranks.enabled())ranks.refresh()}});
+restoreNetwork();
+wx.onNetworkStatusChange?.(event=>{if(event.isConnected)restoreNetwork()});
 function frame(timestamp){
   now=Number.isFinite(timestamp)?timestamp:Date.now();
   const dt=last===null?0:core.clamp(now-last,0,80);last=now;

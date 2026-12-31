@@ -142,6 +142,8 @@ npm run build:wechat
 - 默认使用游客配置。重建时保留当前项目配置中的 AppID，显式设置 `WX_APP_ID=''` 可切回游客。构建不会上传到微信。
 - 默认不联网。游客包可在「榜单 → 连接全球榜」中选择连接现有测试服务。总分、单投、圈数、连立和历史通关共用网页的榜单接口，登顶由服务端确认。联网失败保留本机纪录，恢复后重试。匿名玩法统计在「成长」中单独开关。
 - 正式 AppID 默认不配置网络。需在微信后台配置[合法请求域名](https://developers.weixin.qq.com/minigame/dev/guide/base-ability/network.html)，再将 `WX_API_ORIGIN` 设为指向同一游戏服务的 HTTPS 源地址。保留域名校验。游客包里的 Pages 地址不能代替微信后台的配置。每次联网构建都需提供源地址。
+- 微信隐私授权与游戏内的两个开关分开处理。首次开启功能会调用 [wx.requirePrivacyAuthorize](https://developers.weixin.qq.com/minigame/dev/api/open-api/privacy/wx.requirePrivacyAuthorize.html)。冷启动、重新联网或回到前台时先检查已保存选择对应的授权。指引更新后暂停两个开关，拒绝或查询失败不妨碍离线闯关。昵称编辑仅在开启同步且授权有效时显示。
+- 在微信后台依据实际服务填写[用户隐私保护指引](https://developers.weixin.qq.com/minigame/introduction/guide/privacy.html)，包括自定义昵称、榜单标识、分数、通关记录、网络和设备信息及可选的玩法统计。核实请求域名和数据处理者。授权回调无法替代后台声明、审核或备案。
 - 尚未接入微信登录或广告。微信分享、声音、振动和网络权限需要用相应 AppID 真机验证。参阅[小游戏入门](https://developers.weixin.qq.com/minigame/dev/guide/develop/start.html)和[项目配置](https://developers.weixin.qq.com/minigame/dev/devtools/projectconfig.html)。
 
 ```sh

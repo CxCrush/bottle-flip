@@ -7,7 +7,7 @@ const {createRanks}=require('./ranks.js');
 const vessels=classicVessels();
 const {START_HEARTS,MAX_HEARTS,CLUTCH_SECONDS}=CLASSIC_RULES;
 
-function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,origin,notify,makeMetrics}={}){
+function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,origin,notify,canSync,makeMetrics}={}){
   const world={w:430,h:702,tableY:580,deskLeft:18,deskRight:412,launchX:104,horizScale:.56};
   const bottle={},run={};
   const data=Object.assign({classic:0,classicTurn:0,classicSingle:0,classicStreak:0,bestCleared:0,
@@ -18,7 +18,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
   const state={gear:0,fill:35,extra:0,practice:false};
   const gear=()=>({v:vessels[state.gear],fill:state.fill/100});
   const course=createCampaign({world,bottle,run,records:data});
-  const ranks=createRanks({data,run,course,bottle,save,request,origin,notify});
+  const ranks=createRanks({data,run,course,bottle,save,request,origin,notify,canSync});
   let session=0;
   const physics=createClassicCore({world,bottle,gear,course,
     onTurn:n=>effect('turn',n),onImpact(){clock.stop();effect('impact')},
