@@ -123,6 +123,16 @@
 #routeDialog[data-kind=map] #routeTitle { font-size:19px; }
 #routeDialog[data-kind=map] #routeBody { text-align:left; }
 .route-selected { padding:12px; border-radius:12px; background:#203756; font-size:13px; }
+.stage-stars { font-style:normal; letter-spacing:.05em; color:#ffd46d; white-space:nowrap; }
+.stage-skills {
+  margin:9px 0; padding:8px 10px; border-radius:10px;
+  background:#09162d99; font-size:12px; line-height:1.75;
+}
+.stage-skills b { color:#fff0c5; }
+.stage-skills div { display:grid; grid-template-columns:45px 1fr; color:#cbd9eb; }
+.stage-skills span { color:#7a90b0; letter-spacing:.05em; }
+.stage-skills .earned span { color:#ffd46d; }
+.stage-skills .earned { color:#88f4dc; }
 .route-stages { font-size:13px; }
 .route-stages details { padding:0 6px; border-bottom:1px solid #ffffff1f; }
 .route-stages details[open] { padding-bottom:6px; }
@@ -135,6 +145,8 @@
   border-radius:7px; width:25px; height:24px; background:#1c3352;
 }
 .route-stages summary b { margin-left:auto; font-size:12px; }
+.route-stages summary small { display:block; color:#b9cce4; font-size:11px; margin:2px 0; }
+.route-stages .stage-stars { font-size:12px; }
 .route-stages .current summary { color:#61e8ff; }
 .route-stages .done summary,.final-grades i { color:#9effdf; }
 .route-stages .done i,.final-grades .grade-S { background:#ffcb64; color:#4e3108; }
@@ -143,6 +155,7 @@
   padding-bottom:7px; border-bottom:1px solid #ffc36866; color:#ffde88; font-size:15px; line-height:1.35;
 }
 #routePrize span { display:block; font-size:12px; color:#edf9ff; margin-top:3px; font-weight:650; }
+#routePrize .stage-gain { color:#ffe4a6; }
 #routePrize i {
   display:grid; place-items:center; font:1000 italic 24px system-ui; width:38px; height:38px; flex:none;
   background:linear-gradient(145deg,#cefff7,#4fdaff); color:#174276; clip-path:polygon(50% 0,98% 20%,88% 76%,50% 100%,12% 76%,2% 20%);
@@ -297,6 +310,7 @@
 .run-choice::after { content:"›"; margin-left:auto; color:var(--tint); font-size:23px; }
 #replayHeading { margin:18px 0 9px; font-weight:750; }
 #replayHeading span { margin-left:5px; font-weight:500; }
+#replayHeading b { float:right; color:var(--mode); font-variant-numeric:tabular-nums; }
 #replayList { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
 #replayList p { grid-column:1/-1; }
 #replayList button,#mapChoose {
@@ -305,8 +319,10 @@
   text-align:left; font-size:13px;
 }
 #replayList b { margin-right:9px; color:var(--mode); }
+#replayList small { display:block; color:var(--muted); font-size:12px; line-height:1.4; margin-top:3px; }
+#replayList .stage-stars { color:var(--fire); margin-right:5px; }
 #mapChoose { width:100%; background:#193452; border-color:#426589; color:#c4d7ef; margin-bottom:9px; }
-#mapChoose b { color:var(--hue); }
+#mapChoose b { color:var(--hue); white-space:nowrap; }
 #cancelSwitch { min-height:42px; flex:none; width:100%; justify-content:center; font-size:14px; }
 #replayList button:active,.run-choice:active,#mapChoose:active { border-color:var(--mode); }
 .round-actions { display:flex; gap:7px; }
@@ -326,6 +342,8 @@
   .run-choice b { font-size:14px; }
   .run-choice small { font-size:11px; }
   #replayList button { font-size:12px; padding:6px; }
+  #replayList small { font-size:11px; }
+  #mapChoose { font-size:12px; padding-inline:8px; }
   #replayList b { margin-right:5px; }
 }
 @media(max-width:319px){

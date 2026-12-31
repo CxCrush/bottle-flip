@@ -31,6 +31,16 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
     $('quickRank').setAttribute('aria-pressed',String(s.ranked&&!s.resuming));
     if(!selector.classList.contains('hidden'))populate();
   }
+  const starTotal=()=>'★ '+course.starCount()+'/'+stages.length*3;
+  const stars=n=>'<em class="stage-stars" aria-label="'+n+' 星">'+'★'.repeat(n)+'☆'.repeat(3-n)+'</em>';
+  const personal=m=>m.best?course.grade(m.best)+' · '+m.best+' 分':'';
+  function skillList(i){
+    const m=course.mastery(i);
+    return `<div class="stage-skills">
+      <b>集星目标${m.best?'　·　最佳表现 '+personal(m):''}</b>
+      ${m.goals.map((goal,n)=>`<div class="${n<m.stars?'earned':''}"><span>${'★'.repeat(n+1)}</span>${goal}</div>`).join('')}
+    </div>`;
+  }
   function populate(){
     const n=course.progress(),next=course.resumeIndex();
     text('pocketCount','慢镜 ×'+(records.slowStock||0)+' / 3');
@@ -46,9 +56,14 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
     }
     $('confirmSwitch').firstElementChild.innerHTML=icon('crown');
     $('replayHeading').classList.toggle('hidden',!n);
-    $('replayList').innerHTML=n?stages.slice(0,n).map((item,i)=>
-      '<button type="button" data-replay="'+i+'" aria-label="重玩第 '+(i+1)+' 关 '+item.name+'"><b>'+number(i)+'</b>'+item.name+'</button>'
-    ).join(''):'<p>通过第 1 关即可续关，也能随时重玩。</p>';
+    $('replayHeading').innerHTML=`重玩集星 <span>保留最佳表现，不上榜</span><b>${starTotal()}</b>`;
+    $('replayList').innerHTML=n?stages.slice(0,n).map((item,i)=>{
+      const m=course.mastery(i),goal=m.goals[m.stars];
+      return `<button type="button" data-replay="${i}" aria-label="重玩第 ${i+1} 关 ${item.name}，${m.stars} 星 ${personal(m)} ${goal||''}">
+        <b>${number(i)}</b>${item.name}
+        <small>${stars(m.stars)} ${personal(m)}</small>
+        ${goal?'<small>'+goal+'</small>':''}</button>`;
+    }).join(''):'<p>通过第 1 关即可续关，也能随时重玩。</p>';
   }
   function choose(){
     if(blocked())return;
@@ -99,14 +114,17 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
       text('routeName',s.practice?'自由练习'+(v?' · '+v.name:''):r?.clear?'第 '+number(s.index)+' 关通过':
         !next?(s.ranked?'全线通关 · 继续冲榜':'全线通关'):v?number(s.index)+' / '+stages.length+'　'+v.name:'普通重力 · 冲分');
       const amount=next?Math.max(0,next.at-run.score):0;
-      const info=s.practice?'练习不上榜':r?.clear?r.score.grade+' 级 · 闯关 +'+money(r.bonus):
+      const info=s.practice?'练习不上榜':r?.clear?'★'.repeat(r.stars)+' · 闯关 +'+money(r.bonus):
         !next?'查看战绩':running?course.scoreLine():'还差 '+money(amount)+' 分';
       text('routeCount',info);
       const action=s.practice?(v?course.objective():'自由翻瓶 · 练习不消耗道具'):
         r?.clear?'翻瓶 +'+money(r.points)+' · 保底 +'+money(r.base)+' · 表现 +'+money(r.performance):
         !next?(s.ranked?'全部 '+stages.length+' 关已完成，继续挑战总分':'本局不上榜，点「选关」可从头冲榜'):v?v.goal:'累计 '+money(next.at)+' 分开启第 '+number(s.cleared)+' 关 · '+next.name;
       const counts=running?course.requirements(v,true):[];
-      const detail=v?.opening&&running&&!course.progress()?'首通送慢镜 ×1':counts.join('  ');
+      const medal=running&&s.replay?course.mastery(s.index):null;
+      const nextSkill=medal&&medal.goals[medal.stars];
+      const detail=v?.opening&&running&&!course.progress()?'首通送慢镜 ×1':counts.join('  ')||
+        (nextSkill?'★'.repeat(medal.stars+1)+' '+nextSkill:'');
       text('routeAction',action);
       text('routeGoals',detail);
       main.classList.toggle('many-goals',counts.length===3);
@@ -160,20 +178,23 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
       <div>表现分<b>${money(s.performance)}</b></div></div>`;
     const progress=v&&!s.practice&&v.need?['本关 '+money(s.tally.points)+' 分',...course.requirements(v,true)].join(' · '):'';
     const selected=v&&!r?.clear?`<div class="route-selected"><b>${v.name} · ${v.goal}</b><p class="rating-note">${course.goalLine(v)}</p>${progress?'<p>'+progress+'</p>':''}<p>${v.tip}</p>
-      <strong>${course.reward(v)}</strong>${explain(v,s.index)}</div>`:'';
+      <strong>${course.reward(v)}</strong>${skillList(s.index)}${explain(v,s.index)}</div>`:'';
     present('map',run.practice?'练习与闯关':s.resuming?'续关 · 已通过 '+s.cleared+' 关':s.ranked?'冲榜 · 本局通过 '+s.cleared+' 关':'重玩 · 已通过 '+course.progress()+' / '+stages.length+' 关',`
-      <button type="button" id="mapChoose">闯关进度 ${course.progress()} / ${stages.length} 关 <b>选关与重开 ›</b></button>
+      <button type="button" id="mapChoose">${course.progress()}/${stages.length} 关　${starTotal()} <b>选关与重开 ›</b></button>
       ${summary}${selected}
       <p class="rating-note">${s.practice?'练习不限次数，不消耗或补充慢镜。':s.ranked?'从头冲榜和续关都计入全球五榜。通关榜保留历史最远进度。续关接着上次过关的总分，未过关的分数不带入重试。':'选关重玩不计榜，不替换续关进度和分数。'}</p>
-      <p>每投立住都加总分。进关后完成指定动作的翻瓶分才计入本关目标。单投关要一次拿够分，累计关可以继续投。表现每得 1 分，多拿保底的 1%。</p>
+      <p>通关得一星，同次通关完成额外目标可得两星或三星。只看达标投，垫心指杯垫中间一半。重玩已过关卡能补星、刷新最佳表现，不累加存档总分。</p>
+      <p>每投立住都加总分。关卡进度停滞时，立住却偏离动作目标从第 3 次起只加基础分。完成动作的投掷仍得全分。单投纪录和连立照算。只有达标投计入关卡目标，表现每得 1 分，多拿保底的 1%。</p>
       <p>连立关失手会清空本关分数和连立，已得总分保留。倒立可分开完成，连续倒立须连续命中。限时关首投出手计时，有效投可加时，超时重试本关。</p>
       <p>首次通过第 1 关或单投翻瓶达 1 万分可得慢镜，每投最多 1 个，跨局最多存 3 个。点慢镜预选近地减速，或等飞到空中再点立即减速。</p>
       <div class="route-stages">${stages.map((item,i)=>{
-        const score=course.stageResult(i);
-        return `<details class="${score?'done':i===s.cleared?'current':''}">
-          <summary><i>${score?score.score.grade:number(i)}</i><span>${item.name}</span>
+        const score=course.stageResult(i),m=course.mastery(i);
+        return `<details class="${i===s.index&&!r?.clear?'current':m.stars?'done':''}">
+          <summary><i>${number(i)}</i><span>${item.name} ${stars(m.stars)}
+            ${m.best?'<small>最佳 '+personal(m)+'</small>':''}</span>
           <b>${score?'+'+money(score.bonus):i===s.index?'挑战中':s.ranked&&!s.resuming?money(item.at)+' 分':i<course.progress()?'已通过':'待解锁'}</b></summary>
           <p>${item.goal}</p><p class="rating-note">${course.goalLine(item)}</p><p>${item.tip}</p>
+          ${skillList(i)}
           <strong>${score?'保底 +'+money(item.bonus)+' · 表现 '+score.score.value+' 分 +'+money(score.performance):course.reward(item)}</strong>
           ${score?.score.parts?`<p>圈数 ${score.score.parts[0]} · 立姿 ${score.score.parts[1]} · 落点 ${score.score.parts[2]}${item.seconds?' · 余时 '+score.score.parts[3]:''}</p>`:explain(item,i)}
         </details>`;
@@ -183,7 +204,7 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
   function finale(){
     sfx.playStickFanfare(10,true);sfx.haptic([50,40,80,50,110]);
     present('final','星海征服者',`<div class="route-seal">${icon('crown')}</div>
-      <div class="route-kicker">${stages.length} / ${stages.length}　全部通关</div>
+      <div class="route-kicker">${stages.length} / ${stages.length}　全部通关　${starTotal()}</div>
       <div class="final-grades">${stages.map((_,i)=>{
         const grade=course.stageResult(i)?.score.grade;
         return grade?'<i class="grade-'+grade+'">'+grade+'</i>':'<i aria-label="已通过">✓</i>';
@@ -215,7 +236,8 @@ function createJourney({$,course,run,bottle,records,clearInput,blocked,reducedMo
   function prizeBox(r,earned){
     if(!r?.clear)return;
     prize.innerHTML=`<i class="grade-${r.score.grade}">${r.score.grade}</i>
-      <div><b>${r.v.name} · 通关　${r.score.value} / 100</b>
+      <div><b>${r.v.name} ${stars(r.stars)}　${r.score.value} / 100</b>
+      ${r.bestStars?`<span class="stage-gain">${r.newStars?'新获 '+r.newStars+' 星':'历史 '+r.bestStars+' 星'} · ${r.newBest?'刷新最佳':'最佳表现'} ${r.best} 分</span>`:''}
       <span>保底 +${money(r.base)}　表现 +${money(r.performance)}</span>
       ${r.unlock?'<span class="award-spin">新解锁　加旋 +'+r.unlock+' 圈</span>':r.slow&&earned?'<span class="award-spin">慢镜 +1 · 已入背包</span>':''}</div>`;
     prize.classList.remove('hidden');

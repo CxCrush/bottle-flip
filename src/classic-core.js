@@ -108,6 +108,11 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
       const clutch=perfect&&bottle.firstImpactDone&&bottle.brakeAge<=CLASSIC_RULES.CLUTCH_SECONDS+1e-9;
       const onPad=stuck&&footprint(bottle.x,landing,cap).onPad;
       const flips=Math.max(1,Math.ceil(turns)),tags=[];
+      const basePoints=stuck?Math.round(calcRotationBaseScore(flips)*v.mult):0;
+      const precise=stuck&&bottle.locked===(cap?'cap':'upright');
+      const chased=!!bottle.chased;
+      const chaseWin=precise&&chased&&bottle.chaseHit;
+      const pickup=stuck?bottle.pickup:'';
       let points=0;
       if(stuck){
         let base=calcRotationBaseScore(flips)*v.mult;
@@ -124,9 +129,16 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
           base*=Math.min(3.5,1+streak*.3);
           tags.push((streak+1)+' 连立');
         }
-        points=Math.round(base);
+        if(chaseWin){
+          const bonus=[0,20,40,65][bottle.chaseTier];
+          base*=1+bonus/100;tags.push('追旋+'+bonus+'%');
+        }
+        if(bottle.fire){base*=1.25;tags.push('火焰+25%')}
+        if(pickup==='star'){base*=1.2;tags.push('星星+20%')}
+        if(pickup==='diamond'){base+=3000;tags.push('钻石+3000')}
+        points=Math.min(4800000,Math.round(base));
       }
-      return {points,clutch,perfect,flips,stuck,short,turns,tags,onPad,cap};
+      return {points,basePoints,precise,firstLock:bottle.firstLock,chased,chaseWin,pickup,clutch,perfect,flips,stuck,short,turns,tags,onPad,cap};
     }
     // Return the actual recovery. Only the highest tier applies to a landing.
     function heartReward(points,hearts,extra=0){
@@ -157,6 +169,8 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
       bottle.ax=0;bottle.bounced=false;bottle.firstTurns=0;
       bottle.slid=false;bottle.stopped=false;bottle.slideTime=0;
       bottle.anchored=false;
+      Object.assign(bottle,{movieTick:0,firstLock:'',chased:false,chaseHit:false,chaseTier:0,chaseGoal:0,
+        pickupTarget:null,pickup:'',fire:false});
       bottle.gravity=GRAVITY;bottle.airTime=0;bottle.duration=0;
       carry=0;
     }
@@ -183,9 +197,27 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
       bottle.ax=cfg.ax||0;bottle.y-=cfg.lift;
       return true;
     }
+    // Only release an upright lock while there is enough time for another
+    // deliberate brake. A late swipe leaves the existing lock intact.
+    function maxChase(){
+      if(bottle.state!=='air'||!bottle.braked||bottle.locked!=='upright'||bottle.chased||
+          bottle.firstImpactDone||(course?.stage()?.spring&&!bottle.bounced))return 0;
+      const d=world.tableY-bottle.y-gear().v.H*.75;
+      const v=bottle.vy,g=bottle.gravity;
+      const time=(Math.sqrt(Math.max(0,v*v+2*g*d))-v)/g;
+      return time>=.79?3:time>=.62?2:time>=.46?1:0;
+    }
+    function chase(tier){
+      if(!Number.isInteger(tier)||tier<1||tier>3||tier>maxChase())return false;
+      bottle.chased=true;bottle.chaseTier=tier;
+      bottle.chaseGoal=bottle.angle/TAU+tier*.5;
+      bottle.omega=tier*.5*TAU/[0,.33,.47,.60][tier];
+      bottle.braked=false;bottle.locked='';bottle.lateLock=false;bottle.brakeAge=0;
+      return true;
+    }
     function windowAt(angle=bottle.angle) {
       const n=angle/TAU;
-      if(n<.38)return '';
+      if(n<.38||(bottle.chased&&n<bottle.chaseGoal-bottle.chaseTier*.5+.38))return '';
       const d=Math.abs(n-Math.round(n))*360;
       return d<=GREEN_ARC?'upright':180-d<=GOLD_ARC?'cap':'';
     }
@@ -196,7 +228,8 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
       if(timing){
         bottle.angle=Math.round(bottle.angle/Math.PI)*Math.PI;
         bottle.airSpin=bottle.firstTurns*TAU+bottle.angle;
-      }else if(raw>.5 && getOrientationErrors().upDeg<=ASSIST_ARC){
+        if(bottle.chased)bottle.chaseHit=Math.abs(bottle.angle/TAU-bottle.chaseGoal)<.001;
+      }else if(!bottle.chased && raw>.5 && getOrientationErrors().upDeg<=ASSIST_ARC){
         const upright=Math.round(raw)*TAU;
         bottle.angle+=(upright-bottle.angle)*.5;
       }
@@ -251,6 +284,7 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
     function integrate(dt) {
       const {v:currentVessel,fill:fillLevel}=gear();
       if (bottle.state === 'finished') return;
+      if(bottle.state==='air'||bottle.state==='settling'||bottle.state==='sliding')bottle.movieTick++;
       if(course)course.step(dt);
       if(bottle.state==='sliding'){slide(dt);return}
       const waveTarget = Math.max(-0.45, Math.min(0.45, -bottle.omega * 0.03 - bottle.vx * 0.0008));
@@ -286,7 +320,7 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
         if (bottle.waterPos > 1) { bottle.waterPos = 1; bottle.waterVel *= -0.12; }
 
         const p = getMassProps();
-        if (!bottle.firstImpactDone) bottle.omega = L / p.I;
+        if (!bottle.firstImpactDone&&!bottle.chased) bottle.omega = L / p.I;
 
         bottle.vy += bottle.gravity * h;
         if (bottle.vy > -30) bottle.passedApex = true;
@@ -296,6 +330,9 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
         bottle.x += bottle.vx * h;
         bottle.y += bottle.vy * h;
         if(course&&!bottle.firstImpactDone)course.cross(oldX,oldY);
+        const item=bottle.pickupTarget;
+        if(item&&!bottle.firstImpactDone&&!bottle.pickup&&
+            Math.hypot(bottle.x-item.x,bottle.y-item.y)<=item.r)bottle.pickup=item.kind;
         bottle.angle += bottle.omega * h;
 
         if (!bottle.firstImpactDone) {
@@ -322,7 +359,8 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
             const { upDeg, capDeg } = getOrientationErrors();
 
             if (!bottle.firstImpactDone) {
-              if(course?.rebound(p.comH)){onBounce();return}
+              const lock=bottle.locked;
+              if(course?.rebound(p.comH)){bottle.firstLock=lock;onBounce();return}
               // Count simulation time up to the first touch, without the settling interval.
               // Interpolate the last substep so a frame boundary cannot cost a last-second save.
               if (bottle.locked === 'upright') {
@@ -432,6 +470,6 @@ function createClassicCore({bottle,world,gear,course,onBounce=()=>{},onSlide=()=
     }
 
 
-    return {reset,launch,step,vector,brake,stopSlide,windowAt,getMassProps,getOrientationErrors,calcRotationBaseScore,scoreLanding,slidingOnPad,heartReward,GREEN_ARC,GOLD_ARC,ASSIST_ARC};
+    return {reset,launch,step,vector,brake,maxChase,chase,stopSlide,windowAt,getMassProps,getOrientationErrors,calcRotationBaseScore,scoreLanding,slidingOnPad,heartReward,GREEN_ARC,GOLD_ARC,ASSIST_ARC};
 }
 if(typeof module!=='undefined')module.exports={createClassicCore,classicVessels,CLASSIC_RULES};

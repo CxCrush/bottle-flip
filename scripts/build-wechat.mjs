@@ -33,7 +33,7 @@ await writeFile(join(out,'game.js'),game);
 const save=(name,data)=>writeFile(join(out,name),JSON.stringify(data,null,2)+'\n');
 await save('game.json',{deviceOrientation:'portrait',showStatusBar:false});
 await save('project.config.json',{
-  appid,projectname:'bottle-flip',description:'疯狂立水瓶 · 经典 20 关 · 擦边版',compileType:'game',
+  appid,projectname:'bottle-flip',description:'疯狂立水瓶 · 经典 20 关 · 极限追旋',compileType:'game',
   setting:{es6:true,minified:false,urlCheck:true},packOptions:{ignore:[],include:[]}
 });
 console.log('微信小游戏本地工程已构建于 '+out);

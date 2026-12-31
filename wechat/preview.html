@@ -20,7 +20,7 @@ aside b{display:block;font-size:21px;color:#eef6ff}aside em{color:#67e6ff;font-s
 </head>
 <body>
 <main id="phone" aria-label="疯狂立水瓶。向上划出手，白点进绿区时轻点刹车。"></main>
-<aside><em>微信小游戏 · 本机预览</em><b>疯狂立水瓶</b><p>向上滑动或拖动鼠标出手。白点进绿区时，轻点画面刹车。金区可以倒立。</p>使用小游戏原包绘制，成绩保存在这个浏览器。联网和分享请在微信中测试。</aside>
+<aside><em>微信小游戏 · 本机预览</em><b>疯狂立水瓶</b><p>向上滑动或拖动鼠标出手。白点进绿区时，轻点画面刹车。金区可以倒立。</p>使用小游戏原包绘制，成绩保存在这个浏览器。可以用链接邀请好友同场挑战。微信转发和联网须用真机测试。</aside>
 <script>
 (function(){
 const pane=document.getElementById('phone');
@@ -40,6 +40,17 @@ function input(e,which){
 }
 const wx={
   getWindowInfo:sys,
+  getLaunchOptionsSync:()=>({query:Object.fromEntries(new URLSearchParams(location.search))}),
+  async shareAppMessage({title,query}){
+    const base=location.protocol==='file:'?'https://crazy-bottle-flip.pages.dev/wechat':location.href;
+    const link=new URL(base);
+    link.search=query;link.hash='';
+    if(navigator.share){
+      try{await navigator.share({title:'疯狂立水瓶',text:title,url:link.href});return}
+      catch(e){if(e.name==='AbortError')return}
+    }
+    prompt('复制链接发给好友',link.href);
+  },
   createCanvas(){
     const c=document.createElement('canvas');
     if(!primary){

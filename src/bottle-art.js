@@ -54,6 +54,10 @@ function createBottleArt({ctx,view,world,run,bottle,physics,clutchWindow,course,
     ctx.rotate(angle);
 
     buildBottleContourPath(ctx, v, comH, 0);
+    if (drawWater && run.streak>=10) {
+      ctx.strokeStyle='#ffdb64';ctx.lineWidth=5;ctx.stroke();
+      ctx.fillStyle='rgba(249,186,47,.28)';ctx.fill();
+    }
     if (v.isFlask) ctx.fillStyle = isLightTheme ? '#e2e8f0' : '#334155';
     else if (v.isCan) ctx.fillStyle = isLightTheme ? '#fee2e2' : '#451a1a';
     else ctx.fillStyle = isLightTheme ? 'rgba(224, 242, 254, 0.75)' : 'rgba(148, 163, 184, 0.24)';

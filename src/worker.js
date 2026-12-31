@@ -4,6 +4,8 @@ import { archivedScores, archivedSolo } from "./archived-scores.js";
 import analyticsPanel from "./analytics-panel.html" with {type:"text"};
 import {logActivity,analytics} from "./metrics-api.js";
 import trainingCSS from "./training.css" with {type:"text"};
+import arcade from "./arcade.js" with {type:"text"};
+import highlights from "./highlights.js" with {type:"text"};
 import classicCore from "./classic-core.js" with {type:"text"};
 import bottleArt from "./bottle-art.js" with {type:"text"};
 import trainingCore from "./training-core.js" with {type:"text"};
@@ -16,6 +18,8 @@ import campaignClient from "./campaign-client.js" with {type:"text"};
 // Local file previews use ordinary script tags. Inline the same sources on
 // Pages so a slow connection never mixes the physics and UI of two releases.
 const GAME_HTML = INDEX_HTML
+  .replace('<script src="./src/arcade.js"></script>', () => '<script>'+arcade+'</script>')
+  .replace('<script src="./src/highlights.js"></script>', () => '<script>'+highlights+'</script>')
   .replace('<script src="./src/bottle-art.js"></script>', () => '<script>'+bottleArt+'</script>')
   .replace('<link rel="stylesheet" href="./src/training.css">', () => '<style>'+trainingCSS+'</style>')
   .replace('<script src="./src/classic-core.js"></script>', () => '<script>'+classicCore+'</script>')

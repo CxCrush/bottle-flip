@@ -2,6 +2,7 @@
 // timers, scoring, unlocks and practice rules.
 const {createClassicCore,classicVessels,CLASSIC_RULES}=require('../src/classic-core.js');
 const {flipControls:core,createCampaign,upgradeRoute}=require('../src/campaign.js');
+const createArcade=require('../src/arcade.js');
 const rules=require('../src/training-core.js')();
 const {createRanks}=require('./ranks.js');
 const vessels=classicVessels();
@@ -14,6 +15,7 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
     stats:rules.createStats(),skin:0,last:{},modes:{},drills:{}},saved);
   upgradeRoute(data);
   const metrics=makeMetrics?.(data);
+  const learning=rules.createLearningLog(data);
   const clock=rules.createClock(data,save),focus=clock.state;
   const state={gear:0,fill:35,extra:0,practice:false};
   const gear=()=>({v:vessels[state.gear],fill:state.fill/100});
@@ -24,6 +26,8 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
     onTurn:n=>effect('turn',n),onImpact(){clock.stop();effect('impact')},
     onBounce(){run.hit=null;delete run.shot.brake;buzz('light');effect('bounce')},
     onSlide(){buzz('light')},resolveAttempt:classicResult,completeThrow:ready});
+  const arcade=createArcade({world,bottle,run,physics,course});
+  let highlights;
   const last=()=>course.canBoost(data.last.classic?.extra)?data.last.classic:null;
   function selectBoost(n){
     if(!course.canBoost(n)||!['ready','celebrating'].includes(bottle.state)||course.s.notice||run.over)return false;
@@ -35,12 +39,12 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
     physics.reset();
   }
   function enter(practice=false,from=null){
-    metrics?.enter();
+    highlights?.reset();metrics?.enter();
     state.practice=practice;
-    Object.assign(run,{started:false,over:false,hearts:START_HEARTS,streak:0,score:0,attempts:0,
+    Object.assign(run,{fire:false,started:false,over:false,hearts:START_HEARTS,streak:0,score:0,attempts:0,
       session:++session,maxFlipsInRun:0,maxStreak:0,bestThrowScore:0,heartsEarned:0,clutches:0,
       newBests:[],crowns:[],result:null,lastStuck:false,message:'',detail:'',high:false,coasterX:289,coasterHalfW:44,shot:null,ghost:null,hit:null});
-    clock.reset(practice);
+    clock.reset(practice);learning.pause();
     course.reset(practice,practice?last()?.course:null,from);
     if(practice&&last())restore(last());
     ready();
@@ -75,11 +79,13 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
     if(!shot||!physics.launch(shot))return false;
     const prior=state.practice&&last();
     run.shot={power:values[0],aim:values[1],gear:state.gear,fill:state.fill,course:course.sample(),
-      extra:state.extra,target:run.coasterX};
+      extra:state.extra,target:run.coasterX,...arcade.start()};
+    highlights?.begin(run.shot);
     run.ghost=prior&&['power','aim','gear','fill','extra','target'].every(k=>prior[k]===run.shot[k])&&
       JSON.stringify(prior.course)===JSON.stringify(run.shot.course)?prior.brake:null;
     run.attempts++;run.started=true;run.detail='';run.hit=null;
     metrics?.launch('classic',state.practice,state.extra,course.s.index);
+    if(!state.practice)learning.launch();
     clock.start();effect('throw');
     return true;
   }
@@ -96,14 +102,20 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
     if(bottle.state!=='air')return null;
     return {angle:bottle.angle/core.TAU,hot:physics.windowAt(),braked:bottle.braked};
   }
+  function chase(tier){
+    if(!physics.chase(tier))return false;
+    highlights?.action(tier);run.hit=null;delete run.shot.brake;
+    buzz('light');effect('throw');return true;
+  }
   function brake(){
-    if(bottle.state==='sliding'){physics.stopSlide();return}
+    if(bottle.state==='sliding'){highlights?.action();physics.stopSlide();return}
     const current=pose();
     if(!current||current.braked)return;
     const late=clutchWindow();
     const timing=physics.brake();if(!timing)return;
+    highlights?.action();
     bottle.lateLock=late&&timing.timing==='upright';
-    run.hit=rules.timing(current.angle,course.aimCap(current.hot),current.hot);
+    run.hit=rules.timing(current.angle,bottle.chased?!!(bottle.chaseTier%2):course.aimCap(current.hot),current.hot);
     run.shot.brake={raw:current.angle,bounce:!!bottle.bounced};
     clock.stop();buzz(current.hot?'medium':'light');effect(current.hot?'lock':'miss');
   }
@@ -121,8 +133,9 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
     const stats=data.stats,prior=rules.unlocked(stats);
     const drill=state.practice?rules.drill(data.drills,'classic',run.shot,focus,r.success&&run.hit?.good):null;
     const outcome={...r,mastered:drill?.mastered,streak:run.streak,lock:!!run.hit?.good,error:r.error||run.hit?.error,
-      aimCap:run.shot.course.cap};
-    const charged=clock.reward(r);
+      aimCap:run.shot.course.cap,extra:run.shot.extra};
+    const charged=clock.reward(r)||(r.pickup==='ice'&&clock.grant());
+    if(!state.practice)learning.land(r.success);
     rules.count(stats,outcome);
     const label=state.practice?'practice':course.s.resuming||course.s.replay?'journey':'classic';
     if(!data.modes[label])data.modes[label]=rules.createStats();
@@ -150,7 +163,9 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
   function classicResult(success,why,cap=false){
     const landing=physics.scoreLanding({success,cap,...run});
     const {stuck,short,turns,points,clutch}=landing;
+    landing.slowUsed=focus.used;
     const stage=course.resolve(landing);
+    const extraHeart=arcade.settle(landing,stage);
     bottle.state='celebrating';
     run.lastStuck=stuck;
     run.streak=stuck?run.streak+1:short?run.streak:0;
@@ -166,16 +181,21 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
       run.maxStreak=Math.max(run.maxStreak,run.streak);
       run.maxFlipsInRun=Math.max(run.maxFlipsInRun,turns);
       run.bestThrowScore=Math.max(run.bestThrowScore,points);
-      const heart=!state.practice&&physics.heartReward(points,run.hearts,stage?.hearts);
-      result.style=clutch?'极限绝杀':cap?'瓶盖倒立':landing.perfect?'完美刹车':bottle.braked?'刹车立住':'自然立住';
+      const heart=!state.practice&&!stage?.farming&&physics.heartReward(points,run.hearts,(stage?.hearts||0)+extraHeart);
+      if(heart&&extraHeart&&!stage?.hearts&&!heart.rebirth)heart.title='空中红心';
+      result.title=arcade.title(run.streak);
+      if(!state.practice)result.title||=rules.milestone(data.stats,{success:true,cap,turns,streak:run.streak});
+      if(result.title){effect('clear');buzz('medium')}
+      result.style=landing.chaseWin?'追旋成功':clutch?'极限绝杀':cap?'瓶盖倒立':landing.perfect?'完美刹车':bottle.braked?'刹车立住':'自然立住';
       const badge=heart?heart.title+' +'+heart.gain:result.style;
       if(heart){
         result.life={...heart,from:run.hearts};
         run.hearts+=heart.gain;
         run.heartsEarned+=heart.gain;
       }else if(!state.practice&&run.hearts===MAX_HEARTS&&points>CLASSIC_RULES.HEART_THRESHOLD)result.tags.push('生命已满');
-      run.message=badge+' · '+turns+' 圈 +'+points;
-      result.improved=ranks.record(landing);
+      run.message=badge+' · '+turns+' 圈 +'+(stage?.credited??points);
+      const card=highlights?.finish({...landing,rebirth:!!result.life?.rebirth,first:points>data.classicSingle,ranked:course.s.ranked});
+      result.improved=ranks.record(landing,card);
       result.repeat=result.improved.every(b=>run.newBests.includes(b.key));
       for(const b of result.improved)if(!run.newBests.includes(b.key))run.newBests.push(b.key);
       run.high=run.newBests.includes('total');
@@ -189,18 +209,20 @@ function createPlay({saved={},save=()=>{},buzz=()=>{},effect=()=>{},request,orig
       clutch?1.8:stuck?1.45:bottle.braked?1.1:.82;
     effect(stuck?result.life?'life':stage?.clear?'clear':'stand':'fail');
     const out=bottle.x<world.deskLeft||bottle.x>world.deskRight||bottle.y>world.tableY+80;
-    growth({success:stuck,cap,turns,points,slow:stage?.slow,error:short?'short':out?'distance':'',
+    if(!stuck&&!state.practice)highlights?.finish({...landing});
+    growth({success:stuck,cap,turns,points,farming:stage?.farming,pickup:landing.pickup,slow:stage?.slow,error:short?'short':out?'distance':'',
       hint:bottle.x<world.deskLeft?'再向右划一点':'向左收一点'});
   }
   function tick(dt){
     if(bottle.state==='finished'||course.s.notice)return;
     if(run.result)run.result.elapsed+=dt/1000;
+    if(!state.practice&&!run.over)learning.tick(dt);
     metrics?.tick(dt);
     const ms=clock.advance(dt,course.timeToLand(),bottle.state==='air'&&!bottle.braked);
     physics.step(ms/1000);
   }
   enter(false,course.resumeIndex());
-  return {ranks,metrics,progress:()=>rules.progress(last()&&data.drills.classic),state,bottle,world,run,clock,focus,data,physics,gear,
+  return {ranks,metrics,learning,arcade,chase,bindHighlights(h){highlights=h},progress:()=>rules.progress(last()&&data.drills.classic),state,bottle,world,run,clock,focus,data,physics,gear,
     last,course,enter,configure,selectBoost,launch,preview,repeat,ready,clutchWindow,brake,pose,slow,canSlow,tick};
 }
 module.exports={createPlay,core,rules,vessels,MAX_HEARTS};

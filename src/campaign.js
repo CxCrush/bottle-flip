@@ -7,7 +7,7 @@ const ROUTE_VERSION=2;
 const CONTINUED_REPORT=3;
 const CLASSIC_STAGES=[
   {at:0,name:'普通重力',icon:'bottle',bonus:500,opening:true,slow:1,need:1,target:1000,
-    goal:'正立或倒立，累计翻瓶得分',tip:'直直上划半屏，转几圈后点绿区。可以分几投凑够 1,000 分。'},
+    goal:'正立或倒立，累计翻瓶得分',tip:'短划到 50% 力度，白点进绿区时轻点。可以分几投凑够 1,000 分。'},
   {at:1000,name:'月面初航',boost:4,icon:'moon',bonus:1000,moon:true,min:2,target:1500,
     goal:'低重力转满 2 圈立住',tip:'试试转 3 至 4 圈再刹车，瞄准金垫可多拿 50% 翻瓶分。'},
   {at:5000,name:'逆风着陆',icon:'wind',bonus:2000,wind:-42,pad:254,width:52,target:4000,
@@ -83,6 +83,31 @@ function upgradeRoute(data){
 function meetsGoal(v,p){
   return p.points>=v.target&&p.count>=(v.need||1)&&p.caps>=(v.caps||0)&&p.capChain>=(v.capChain||0);
 }
+
+// One star for the clear. Each pair below describes two and three stars
+// respectively. Both predicates must pass for the third star.
+const STAGE_SKILLS=[
+  ['精准刹车 1 次',m=>m.locks>=1,'精准刹车并落垫',m=>m.lockOnPad],
+  ['转满 3 圈精准刹车',m=>m.lock&&m.turns>=3,'3 至 4.5 圈精准落垫',m=>m.turns<=4.5&&m.lockOnPad],
+  ['逆风落在垫心',m=>m.center,'精准倒立在垫心',m=>m.lock&&m.cap],
+  ['限时精准刹车 2 次',m=>m.locks>=2,'两投精准通关且余 3 秒',(m,s)=>s.tally.count===2&&s.remaining>=3],
+  ['滑行点停在垫心',m=>m.center,'不用慢镜，精准倒立停垫心',m=>!m.slow&&m.lock&&m.cap],
+  ['穿环精准刹车 2 次',m=>m.locks>=2,'同圈数连续精准穿环 2 次',m=>m.repeat],
+  ['同一投两段精准刹车',m=>m.doubles>=1,'两段精准且倒立落垫',m=>m.doubleOnCapPad],
+  ['移动垫命中垫心 2 次',m=>m.centers>=2,'移动垫命中垫心 3 次',m=>m.centers>=3],
+  ['正立、倒立各 1 次',m=>m.mixed,'正倒交替连立 3 次',m=>m.alternated],
+  ['穿环倒立停垫心 1 次',m=>m.centerCaps>=1,'穿环倒立停垫心 2 次',m=>m.centerCaps>=2],
+  ['逆风双段精准 2 次',m=>m.doubles>=2,'逆风双段精准 3 次',m=>m.doubles>=3],
+  ['精准倒立 2 次',m=>m.lockCaps>=2,'连续精准倒立且 1 次中垫心',m=>m.lockPairCenter],
+  ['末 3 投精准倒立',m=>m.lockCapChain>=3,'末 3 投精准倒立且余 3 秒',(m,s)=>s.remaining>=3],
+  ['穿环精准倒立 2 次',m=>m.lockCaps>=2,'正倒两姿都精准落垫心',m=>m.centerLockCap&&m.centerLockUp],
+  ['双段精准停垫心 1 次',m=>m.centerDoubles>=1,'双段精准停垫心 2 次',m=>m.centerDoubles>=2],
+  ['两种风向各倒立 1 次',m=>m.windCaps===3,'两种风向都倒立在垫心',m=>m.windCenters===3],
+  ['最后一投倒立停垫心',m=>m.center&&m.cap,'不用慢镜，末两投倒立停垫心',m=>!m.slow&&m.centerCapChain>=2],
+  ['双段精准倒立 3 次',m=>m.doubleCaps>=3,'双段精准倒立 4 次',m=>m.doubleCaps>=4],
+  ['交替风精准倒立 4 次',m=>m.lockCaps>=4,'不用慢镜，连续精准倒立 4 次',m=>!m.slow&&m.lockCapChain>=4],
+  ['穿环精准倒立 5 次',m=>m.lockCaps>=5,'末 3 投精准倒立在垫心',m=>m.centerLockChain>=3]
+];
 
 const flipControls={
   TAU:2*Math.PI,
@@ -163,6 +188,28 @@ function createCampaign({world,bottle,run,records={}}){
   if(!savedCount)delete records.checkpoint;
   if(savedCount>records.bestCleared&&records.playerId)records.progressPending=records.checkpoint;
   records.bestCleared=records.journeyCleared=progress();
+  // Local medals are independent of the best scoring run. Old saves prove
+  // clears and sometimes ratings, but contain no evidence of technique.
+  const medals=[];
+  const validMedal=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max?n:0;
+  function mergeMastery(other){
+    for(let i=0;i<progress();i++){
+      const entry=other?.[i],prev=medals[i];
+      medals[i]={
+        stars:Math.max(1,prev?.stars||0,validMedal(entry?.stars,3)),
+        best:Math.max(prev?.best||0,validMedal(entry?.best,100),savedRating(records.checkpoint,i)||0)
+      };
+    }
+    records.stageMastery=medals;
+  }
+  mergeMastery(records.stageMastery);
+  const starsAt=i=>medals[i]?.stars||(i<progress()?1:0);
+  function mastery(i){
+    if(!stages[i])return null;
+    const [two,,three]=STAGE_SKILLS[i];
+    return {stars:starsAt(i),best:medals[i]?.best||0,goals:['通过本关',two,three]};
+  }
+  const starCount=()=>stages.reduce((sum,_,i)=>sum+starsAt(i),0);
   function resumeIndex(){
     const n=progress();
     return n>0&&n<stages.length?n:null;
@@ -236,6 +283,58 @@ function createCampaign({world,bottle,run,records={}}){
   function clearTally(){
     s.tally={points:0,count:0,caps:0,capChain:0};
     s.marks=[0,0,0];
+    s.skill={locks:0,centers:0,doubles:0,centerCaps:0,centerDoubles:0,doubleCaps:0,lockCaps:0,
+      lockCapChain:0,centerCapChain:0,centerLockChain:0,windCaps:0,windCenters:0};
+  }
+  // Only qualifying landings belong to an attempt. Keep these counters out
+  // of the ranking proof and reset them together with the stage tally.
+  function markSkill(r){
+    const m=s.skill,lock=!!(r.precise??r.perfect),cap=!!r.cap;
+    const center=r.onPad&&Math.abs(bottle.x-run.coasterX)<=run.coasterHalfW/2;
+    const double=lock&&!!r.firstLock;
+    const changed=m.cap!==undefined&&m.cap!==cap;
+    m.alternated||=changed&&m.changed;
+    m.mixed||=changed;
+    m.repeat||=lock&&m.lock&&r.turns===m.turns;
+    m.slow||=!!r.slowUsed;
+    if(lock)m.locks++;
+    if(lock&&r.onPad)m.lockOnPad=true;
+    if(center){
+      m.centers++;
+      if(cap)m.centerCaps++;
+      if(lock&&cap)m.centerLockCap=true;
+      if(lock&&!cap)m.centerLockUp=true;
+    }
+    if(double){
+      m.doubles++;
+      if(center)m.centerDoubles++;
+      if(cap)m.doubleCaps++;
+      if(cap&&r.onPad)m.doubleOnCapPad=true;
+    }
+    if(cap){
+      // Alternating wind changes after each accepted throw.
+      const side=s.tally.count%2?1:2;
+      m.windCaps|=side;
+      if(center)m.windCenters|=side;
+      if(lock)m.lockCaps++;
+    }
+    m.lockCapChain=lock&&cap?m.lockCapChain+1:0;
+    m.centerCapChain=center&&cap?m.centerCapChain+1:0;
+    m.centerLockChain=center&&lock&&cap?m.centerLockChain+1:0;
+    if(m.lockCapChain>=2&&(center||m.center))m.lockPairCenter=true;
+    Object.assign(m,{lock,cap,center,changed,turns:r.turns});
+  }
+  function awardStars(result){
+    const i=result.index,[,two,,three]=STAGE_SKILLS[i];
+    const stars=two(s.skill,s)?(three(s.skill,s)?3:2):1;
+    const previous=mastery(i);
+    // A replay can keep going beyond the last unlocked stage for practice,
+    // but cannot unlock that stage or manufacture a checkpoint.
+    const eligible=s.ranked||i<progress();
+    const bestStars=eligible?Math.max(previous.stars,stars):previous.stars;
+    const best=eligible?Math.max(previous.best,result.score.value):previous.best;
+    if(eligible)medals[i]={stars:bestStars,best};
+    Object.assign(result,{stars,bestStars,newStars:bestStars-previous.stars,best,newBest:best>previous.best});
   }
   // null starts a fresh run. The first uncleared stage continues a run.
   // Selecting an already completed stage (including 0) is a replay.
@@ -248,7 +347,7 @@ function createCampaign({world,bottle,run,records={}}){
     const carry=prefix?.total||0;
     if(resuming)run.score=carry;
     Object.assign(s,{practice,ranked,resuming,startIndex,replay:!practice&&!ranked,prefix,carry,
-      cleared:startIndex,bonus:0,performance:0,history:[],index:-1,notice:'',intro:0,result:null,phase:0,
+      cleared:startIndex,bonus:0,performance:0,history:[],index:-1,notice:'',intro:0,result:null,phase:0,offTarget:0,
       aimCap:false,reverse:false,startPhase:0,remaining:0,extensions:0,started:false,expired:false,gateHit:null,flying:false});
     clearTally();
     if(practice&&sample)study(sample);
@@ -284,7 +383,7 @@ function createCampaign({world,bottle,run,records={}}){
     // Journeys open the next objective directly. No artificial points or
     // skipped-stage rewards are added to the new run.
     if(s.ranked&&!s.resuming&&run.score<next.at)return;
-    s.index=s.cleared;s.phase=0;s.remaining=next.seconds||0;
+    s.index=s.cleared;s.phase=0;s.remaining=next.seconds||0;s.offTarget=0;
     // The announcement is visual only. This same swipe can already launch.
     s.intro=next.opening?3.5:next.need?5:4;
     position();
@@ -326,7 +425,6 @@ function createCampaign({world,bottle,run,records={}}){
     if(v.min&&r.turns<v.min)return '还差圈数 · 至少 '+v.min+' 圈';
     if(v.pad&&!r.onPad)return v.ice?'在金垫上点停':v.travel?'瞄准金垫预报点':'瞄准金色杯垫';
     if(v.cap&&!r.cap)return '这投要点金区倒立';
-    if(!v.need&&r.points<v.target)return '单投差 '+money(v.target-r.points)+' 分 · 试试多转一圈';
     return '';
   }
   // Each valid landing contributes once. A chain breaking or timing out
@@ -340,12 +438,15 @@ function createCampaign({world,bottle,run,records={}}){
     return [Math.min(1,r.turns/maxTurns(s.index)),style,accuracy];
   }
   const grade=value=>value>=90?'S':value>=75?'A':value>=60?'B':'C';
+  function savedRating(prefix,index){
+    const legacy=oldRoute(prefix);
+    const offset=prefix?.version===CONTINUED_REPORT?prefix.offset:0;
+    return legacy&&index<=legacy.ratings.length?legacy.ratings[index-1]:prefix?.ratings[index-offset];
+  }
   // Older continuations may have a total rating but no per-component scores.
   function stageResult(index){
     if(index>=s.startIndex)return s.history[index-s.startIndex];
-    const legacy=oldRoute(s.prefix);
-    const offset=s.prefix?.version===CONTINUED_REPORT?s.prefix.offset:0;
-    const value=legacy&&index<=legacy.ratings.length?legacy.ratings[index-1]:s.prefix?.ratings[index-offset];
+    const value=savedRating(s.prefix,index);
     if(value===undefined)return null;
     const base=stages[index].bonus,performance=Math.round(base*value/100);
     return {score:{value,grade:grade(value)},bonus:base+performance,performance};
@@ -365,10 +466,29 @@ function createCampaign({world,bottle,run,records={}}){
     const v=stage();
     if(!s.flying)return null;
     s.flying=false;
-    if(r.stuck)run.score+=r.points;
-    if(!v)return null;
-    const hint=verdict(r);
-    const result=s.result={index:s.index,v,stuck:r.stuck,points:r.points,hit:!hint,hint,clear:false,bonus:0,hearts:0};
+    if(!v){
+      if(r.stuck)run.score+=r.points;
+      return null;
+    }
+    const action=verdict(r);
+    const hint=action||(!v.need&&r.points<v.target?'单投差 '+money(v.target-r.points)+' 分 · 试试多转一圈':'');
+    // Only advancing this stage resets the counter. Short swipes, falls
+    // and low scores cannot be interleaved to repeatedly claim the grace
+    // throws. A correct action always earns full points, even if too low.
+    if(!s.practice&&r.stuck){
+      if(action)s.offTarget++;
+      else if(!hint)s.offTarget=0;
+    }
+    const misses=r.stuck&&!s.practice&&action?s.offTarget:0;
+    const farming=misses>=3;
+    let credited=r.stuck?r.points:0;
+    if(farming){
+      const base=r.basePoints??Math.round(r.points/Math.min(3.5,1+(run.streak||0)*.3));
+      credited=Math.min(r.points,base);
+    }
+    run.score+=credited;
+    const result=s.result={index:s.index,v,stuck:r.stuck,points:r.points,credited,farming,warnFarm:misses===2,
+      hit:!hint,hint,clear:false,bonus:0,hearts:0};
     if(s.practice)return result;
     if(result.hit){
       const p=s.tally;
@@ -377,6 +497,7 @@ function createCampaign({world,bottle,run,records={}}){
       else if(v.capChain&&p.capChain&&p.count>v.need-v.capChain)result.capBroke=true;
       p.capChain=r.cap?p.capChain+1:0;
       mark(r).forEach((fraction,i)=>{s.marks[i]+=fraction});
+      markSkill(r);
     }else if(v.chain&&s.tally.count){
       clearTally();result.broke=true;
       result.hint='本关断连 · '+hint;
@@ -391,6 +512,7 @@ function createCampaign({world,bottle,run,records={}}){
       s.started=false;
       Object.assign(result,{clear:true,score,unlock,base:v.bonus,performance,bonus,hearts:v.hearts||0,slow,
         final:s.cleared===stages.length});
+      awardStars(result);
       s.history.push({score,bonus,performance,tally:{...s.tally}});
       if(s.ranked){
         keepCheckpoint(report(),s.cleared);
@@ -423,7 +545,7 @@ function createCampaign({world,bottle,run,records={}}){
   function guide(){
     const v=stage();
     if(s.expired)return status();
-    if(v.opening)return '直直上划半屏 · 白点进绿区时轻点';
+    if(v.opening)return '短划到 50% · 白点进绿区轻点';
     if(v.alternate)return wind()>0?'风往右吹 · 向左收一点':'风往左吹 · 向右斜划补偿';
     if(v.spring)return capNeeded()?'弹起后第 '+(v.second+.5)+' 圈点金区倒立':'瞄准紫色弹簧 · 弹起后再刹车';
     if(v.ice)return capNeeded()?'空中点金区倒立 · 落冰再点止滑':'先刹车立住 · 落冰后再点止滑';
@@ -438,6 +560,8 @@ function createCampaign({world,bottle,run,records={}}){
     if(!v)return '';
     if(s.practice)return r?.hit?'本投练习达标':r?.hint||objective();
     if(r?.clear)return '本投合计 +'+money(r.points+r.bonus)+' · 翻瓶 +'+money(r.points)+' · 闯关 +'+money(r.bonus);
+    if(r?.farming)return '只计基础分 +'+money(r.credited)+' · '+r.hint;
+    if(r?.warnFarm)return r.hint+' · 再偏只计基础分';
     if(s.expired)return '时间到 · 下投重新计时，已得总分保留';
     if(r?.hint)return r.hint;
     if(r?.capBroke)return '连续倒立中断 · 本关分数和连立保留';
@@ -533,7 +657,7 @@ function createCampaign({world,bottle,run,records={}}){
   }
   reset();
   return {s,stages,stage,number,money,progress,stageResult,resumeIndex,savedScore,keepCheckpoint,newThrowPoints,canBoost,unlocked,nextBoost,spinReward,report,reward,extraReward,wind,windLabel,hearts,weights,maxTurns,reset,study,sample,ready,accept,position,launch,step,resolve,
-    compact,targetText,scoreGoal,scoreLine,goalLine,requirements,fraction,capNeeded,aimCap,objective,liveObjective,guide,status,adjust,preview,xAfter,cross,rebound,timeToLand,scale,spring,gateX};
+    mastery,mergeMastery,starCount,grade,compact,targetText,scoreGoal,scoreLine,goalLine,requirements,fraction,capNeeded,aimCap,objective,liveObjective,guide,status,adjust,preview,xAfter,cross,rebound,timeToLand,scale,spring,gateX};
 }
 // Old score-only rows can anchor a continuation only at the number of
 // stages already confirmed for that same player by the server.

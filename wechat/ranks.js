@@ -31,7 +31,7 @@ function createRanks({data,run,course,bottle,save,request,origin='',notify=()=>{
     const rows=data.bestRuns[b.key]||[],best=data[b.field]||0;
     return best&&rows[0]?.value!==best?[{value:best,note:'历史最佳'},...rows]:rows;
   }
-  function record(shot){
+  function record(shot,card){
     if(!course.s.ranked||!shot.stuck)return [];
     const previous=bests(),{points,turns,cap,clutch}=shot;
     const candidate={total:run.score,single:points,spin:turns,streak:run.maxStreak,cleared:course.s.cleared};
@@ -65,7 +65,7 @@ function createRanks({data,run,course,bottle,save,request,origin='',notify=()=>{
     if(keys.includes('cleared'))data.progressPending=data.checkpoint;
     if(keys.length){
       data.rankPending=true;
-      if(enabled())submit({session:run.session,keys,cleared:candidate.cleared});
+      if(enabled())submit({session:run.session,keys,cleared:candidate.cleared,card});
     }
     return improved;
   }
@@ -128,7 +128,7 @@ function createRanks({data,run,course,bottle,save,request,origin='',notify=()=>{
     for(const key of first)if(!run.crowns.includes(key))run.crowns.push(key);
     if(!first.length)return;
     if(bottle.state==='celebrating')bottle.resetTimer=Math.max(bottle.resetTimer,2.1);
-    notify('first',first);
+    notify('first',first,ticket.card);
   }
   function link(on){
     revision++;queued=null;

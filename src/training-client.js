@@ -4,6 +4,7 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
   practice,repeat,sfx,metrics,core}){
   const rules=createTrainingCore(),clock=rules.createClock(records,saveRecords), c=clock.state;
   const data=records.trainingV1||={};
+  const learning=rules.createLearningLog(records);
   const stats=data.all||=rules.createStats();
   data.stats||={};data.last||={};data.drills||={};
   const show=(el,on)=>el.classList.toggle('hidden',!on);
@@ -22,11 +23,15 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
   const waiting=()=>bottle.state==='ready'||bottle.state==='celebrating';
   const canSlow=locked=>!locked&&!run.over&&clock.canUse(canBrake(),waiting());
   const earlyGuide=()=>stats.sticks<2||stats.shots<4;
+  const showScale=()=>!run.practice&&!!course.stage()?.opening&&(!stats.sticks||!stats.locked);
+  const lesson=()=>run.practice||course.s.expired?'':rules.lesson(stats,{stage:course.s.index,streak:run.streak,
+    aimCap:course.aimCap(),extra:state.extra,unlocked:course.unlocked()});
+  const missTip=()=>state.result&&!state.result.success&&!course.s.expired?state.caption:'';
   function enter(){
     if(!course.canBoost(state.extra))state.extra=0;
     state.lastMode=mode();
-    Object.assign(state,{hit:null,flight:false,caption:'',gain:'',result:null,landed:false,phase:0});
-    clock.reset(run.practice);
+    Object.assign(state,{hit:null,shot:null,flight:false,caption:'',gain:'',achievement:'',result:null,landed:false,phase:0});
+    clock.reset(run.practice);learning.pause();
     $('stageWrap').classList.toggle('training',run.practice);
     show(panel,false);show(rail,false);refresh();
   }
@@ -71,12 +76,15 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
   }
   function aimHint(power,aim,tip='松开出手'){
     const heading=aim===0?'直上':(aim>0?'右偏 ':'左偏 ')+Math.abs(aim)+'%';
+    if(showScale()&&!tip.startsWith('落点太')){
+      tip=power<44?'上划到 50%':power>56?'回收到 50%':'松手后看白点';
+    }
     return '力度 '+power+'% · '+heading+' · '+tip;
   }
   function start(params){
-    clock.start();
+    clock.start();if(!run.practice)learning.launch();
     state.flight=true;state.landed=false;state.hit=null;state.phase=0;
-    state.gain='';state.caption='';state.result=null;state.inZone=false;state.milestone=0;
+    state.gain='';state.achievement='';state.caption='';state.result=null;state.inZone=false;state.milestone=0;
     spins.classList.remove('milestone');
     state.aimCap=!!params.aimCap;
     state.shot={...params,gear:gear().slice(0,2)};
@@ -88,6 +96,7 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     refresh();
   }
   function speed(ms,toLand,available){
+    if(!run.practice&&!run.over)learning.tick(ms);
     const active=c.active;
     const value=clock.advance(ms,toLand,available&&canBrake());
     if(!active&&c.active)sfx.haptic(15);
@@ -98,15 +107,22 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
   spins.addEventListener('animationend',()=>spins.classList.remove('milestone'));
   function live(turns,hot,cap=false){
     if(!canBrake())return;
-    const capOnly=state.aimCap||cap;
+    const capOnly=state.aimCap||(!bottle.chased&&cap);
     const n=turns-(capOnly ? .5 : 0);
     const diff=(n-Math.round(n))*360;
-    const rising=!capOnly&&turns<.5;
     const previous=state.inZone;
-    const hit=capOnly?hot==='cap':hot==='upright';
+    const target=bottle.chased?bottle.chaseGoal:0;
+    const min=rules.minimum(course.stage(),bottle);
+    const lead=rules.cue(turns,bottle.omega,capOnly,c.active?c.rate:1,course.timeToLand(),target,min);
+    const hit=!lead.waiting&&(!target||Math.abs(turns-target)<.25)&&(capOnly?hot==='cap':hot==='upright');
+    // In a normal throw the two ends of the strip meet at a half-turn.
+    const dual=!capOnly&&!target&&!lead.waiting&&(run.practice||stats.locked>0);
+    const rising=!capOnly&&turns<.5&&!dual;
+    const gold=dual&&hot==='cap';
     state.inZone=hit;
     if(c.active&&hit&&!previous)sfx.haptic(8);
-    rail.className=(capOnly?'cap ':'')+(hit?'hot':'');
+    rail.className=(capOnly?'cap ':dual?'dual ':'')+(hit?'hot':gold?'gold':lead.ready?'prepare':'');
+    if(lead.ready)rail.style.setProperty('--approach',Math.round(7+17*(1-lead.progress))+'px');
     rail.style.setProperty('--goal',capOnly?'10.56%':'22.22%');
     pointer.style.left=(rising?0:50+diff/3.6)+'%';
     pointer.style.opacity=rising?'.5':'1';
@@ -116,7 +132,8 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
       const h=state.ghost.raw-(capOnly ? .5 : 0);
       ghost.style.left=(50+(h-Math.round(h))*100)+'%';
     }
-    const cue=hit?'现在点！':c.active&&diff<0&&diff>-110?'准备点':capOnly?'金区倒立':hot==='cap'?'金区可倒立':rising?'等转满一圈':'进绿区就点';
+    const cue=hit?'现在点！':gold?'倒立 ×3':lead.ready?'准备点':lead.waiting?'等 '+lead.center+' 圈':
+      capOnly?'金区倒立':rising?'等转满一圈':'进绿区就点';
     set(readout,(c.active&&cue.length<=4?(c.rate===.5?'半速 · ':'慢镜 · '):'')+cue);
     const shown=hot?Math.round(turns*2)/2:Math.floor(turns*2)/2;
     if(Math.floor(shown/4)>state.milestone){
@@ -126,12 +143,12 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     set(spins,shown+' 圈');
   }
   function brake(turns,lock){
-    state.hit=rules.timing(turns,course.aimCap(lock),lock);
+    state.hit=rules.timing(turns,bottle.chased?state.aimCap:course.aimCap(lock),lock);
     state.shot.brake={raw:turns,phase:state.phase};
     clock.stop();refresh();
     const h=state.hit;
     pointer.style.opacity='1';
-    set(readout,h.good?h.cap?'倒立锁定':'正立锁定':h.diff<-180?'太早了':(h.diff>0?'晚了 ':'早了 ')+Math.abs(h.diff)+'°');
+    set(readout,rules.readout(h));
     rail.style.setProperty('--goal',h.cap?'10.56%':'22.22%');
     rail.className=(h.cap?'cap ':'')+(h.good?'hot':'miss');
     pointer.style.left=Math.max(1,Math.min(99,50+h.diff/3.6))+'%';
@@ -141,10 +158,19 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
   function contact(){
     state.landed=true;clock.stop();show(rail,false);refresh();
   }
-  function bounce(){
-    state.phase=1;state.hit=null;state.landed=false;state.aimCap=course.aimCap();
+  function chase(){
+    if(!state.flight||!state.shot)return false;
+    state.hit=null;state.landed=false;state.inZone=false;
+    state.aimCap=bottle.chased?!!(bottle.chaseTier%2):course.aimCap();
     delete state.shot.brake;
+    rail.className=state.aimCap?'cap':'';
     show(rail,true);refresh();
+    return true;
+  }
+  function bounce(){state.phase=1;chase()}
+  function pickup(){
+    if(!clock.grant())return false;
+    refresh();return true;
   }
   function result(r){
     if(!state.flight)return;
@@ -152,17 +178,18 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
     const k=key(),saved=data.last[k]=state.shot;
     const onTarget=state.hit?.good;
     const error=r.success?'':r.error||state.hit?.error||'unstable';
-    clock.reward(r);
+    clock.reward(r);if(!run.practice)learning.land(r.success);
     const was=rules.unlocked(stats);
     const drill=run.practice?rules.drill(data.drills,k,saved,c,r.success&&onTarget):null;
-    const record={...r,error,lock:!!onTarget,aimCap:state.aimCap,mastered:drill?.mastered};
+    const record={...r,error,extra:saved.extra,lock:!!onTarget,aimCap:state.aimCap,mastered:drill?.mastered};
+    state.achievement=rules.milestone(stats,record);
     rules.count(stats,record);
     const group=run.practice?'practice':course.s.resuming||course.s.replay?'journey':mode();
     rules.count(data.stats[group]||=rules.createStats(),record);
     const newItems=rules.unlocked(stats).flatMap((yes,i)=>yes&&!was[i]?[rules.skins[i].name]:[]);
     if(newItems.length)data.newSkin=true;
     const unlock=newItems.length?'解锁 '+newItems.join('、'):'';
-    state.gain=unlock||(r.success&&run.practice?'练习成功':'');
+    state.gain=[state.achievement,unlock].filter(Boolean).join(' · ')||(r.success&&run.practice?'练习成功':'');
     state.caption=rules.correction(record,state.hit);
     if(run.practice&&state.hit&&state.ghost&&state.ghost.phase===state.phase){
       const before = rules.timing(state.ghost.raw,state.hit.cap,state.hit.cap?'cap':'upright');
@@ -184,20 +211,22 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
   }
   function feedback(){
     if(!state.result)return '';
-    if(!run.practice&&c.earned)return gain();
+    if(!run.practice&&(c.earned||state.achievement))return gain();
     if(run.practice&&state.gain&&/达标|特训/.test(state.gain))return state.gain;
     return state.gain&&state.result.success ? state.gain+' · '+(run.practice?'点「同投」再练':'在成长中换装') : state.caption;
   }
   function prompt(){
     if(run.over)return '';
     if(bottle.state==='ready'&&!state.result&&!run.practice){
-      if(earlyGuide()&&state.lastMode==='classic')return '直直上划半屏 · 松手出瓶';
+      if(state.lastMode==='classic')return lesson();
     }
     if(canBrake()&&clock.state.active)return state.aimCap?'慢镜 · 白点到金区就轻点':'慢镜 · 白点移到绿区就轻点';
     if(bottle.state==='celebrating'||bottle.state==='ready'){
       if(run.practice&&validLast()&&!state.result)return '点「同投」重放 · 点左下角切换速度';
       if(!state.result&&run.practice)return '练习不限次数 · 慢镜不限量';
-      if(state.result&&(!state.result.success||run.practice||c.earned||state.gain))return feedback();
+      if(missTip())return missTip();
+      if(state.result&&(run.practice||c.earned||state.gain))return feedback();
+      if(bottle.state==='ready')return lesson();
     }
     return '';
   }
@@ -271,12 +300,14 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
       const r=data.stats[name]||rules.createStats();
       return `<div class="growth-line"><span>${label}</span><span>${r.sticks} / ${r.shots}</span><b>${pct(r)}</b></div>`;
     }).join('');
-    const tip=stats.mastered?'你已完成同投三档训练，试试用原速刷新纪录。':stats.shots<2?'先练直上划，白点到绿区再轻点。':stats.early>stats.late?'刹车偏早，等白点靠近绿区中心再点。':
-      stats.late>stats.early?'刹车偏晚，试着在白点刚进绿区时点。':'试试同投练习，连续 2 次停在同一区域。';
+    const tip=stats.mastered?'你已完成同投三档训练，试试用原速刷新纪录。':stats.shots<2?'先练直上划到 50% 力度，白点到绿区再轻点。':stats.early>stats.late?'刹车偏早，等白点进目标区再点。':
+      stats.late>stats.early?'刹车偏晚，看见「准备点」就准备，刚进目标区时点。':'试试同投练习，连续 2 次停在同一区域。';
     data.newSkin=false;saveRecords();
     modal('我的成长',`<div class="growth-target"><b>${rules.goal(stats)}</b><small>${earned.filter(Boolean).length} / ${earned.length} 款瓶身</small></div>
       <div id="skinGrid">${rules.skins.map((v,i)=>`<button class="skin" data-skin="${i}" ${earned[i]?'':'disabled'} aria-pressed="${(data.skin||0)===i}">
         <i style="--paint:${v.color}"></i><b>${v.name}</b><small>${earned[i]?((data.skin||0)===i?'使用中':'点按换装'):v.goal}</small></button>`).join('')}</div>
+      <h3>闯关成长 · 本机</h3>
+      <p>${learning.lines().join('<br>')}<br>从新版首次出手计时，练习和回放不计。</p>
       <h3>最近 ${recent.length} 投 · 立住率 ${rate(recent)}</h3>
       <div class="growth-dots">${recent.map(n=>`<i class="${n?'made':''}"></i>`).join('')}</div>
       <p>${tip} 刹车偏早 ${stats.early} 次，偏晚 ${stats.late} 次。</p>
@@ -309,6 +340,7 @@ function createCoach({$,run,bottle,course,records,saveRecords,mode,gear,blocked,
   }
   function restore(shot){if(shot)state.extra=course.canBoost(shot.extra)?shot.extra:0;refresh()}
   return {enter,restoreStock:clock.restoreStock,start,aimHint,result,contact,bounce,speed,live,brake,feedback,prompt,refresh,close,dress,applySlow,restore,
+    lesson,missTip,showScale,chase,pickup,milestone:()=>state.achievement,getShot:()=>state.shot,slowUsed:()=>c.used,
     active:()=>c.active,earned:()=>c.earned,reserved:()=>!c.practice&&c.armed,practiceDialog,extra:()=>state.extra,earlyGuide,last:validLast,
     trainingGuide:()=>rules.progress(validLast()&&data.drills[key()]),
     goal:()=>rules.goal(stats),gain};

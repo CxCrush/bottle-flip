@@ -64,13 +64,35 @@
 }
 #coachRail.cap { --color:#ffd264; --glow:#fbaf3e61; }
 #coachRail.miss #rhythmNote { color:#ffb4a6; }
+#coachRail.prepare #rhythmNote { color:#e0efff; }
 #coachRail.hot { border-color:var(--color); }
 #coachRail.hot #rhythmNote { color:var(--color); }
 #coachRail .rhythm-line {
   height:9px; border-radius:6px; position:relative; background:#506580;
   box-shadow:0 0 0 1px #c0e0ff30;
 }
+#coachRail.dual .rhythm-line {
+  background:linear-gradient(to right,#ffd264 5.28%,#506580 5.28% 94.72%,#ffd264 94.72%);
+}
+#coachRail.gold #rhythmNote { color:#ffd264; }
 #coachRail .rhythm-line i { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); }
+/* Follow the simulated rotation, so the chevrons stay in time even at
+   half speed, after a spring bounce or when slow motion is interrupted. */
+#coachRail.prepare .rhythm-line::before,#coachRail.prepare .rhythm-line::after {
+  content:""; position:absolute; top:50%; width:6px; height:6px;
+  border-top:2px solid var(--color); border-right:2px solid var(--color);
+  box-shadow:1px -1px 5px var(--glow);
+}
+#coachRail.prepare .rhythm-line::before {
+  right:calc(50% + var(--goal) / 2 + var(--approach)); transform:translateY(-50%) rotate(45deg);
+}
+#coachRail.prepare .rhythm-line::after {
+  left:calc(50% + var(--goal) / 2 + var(--approach)); transform:translateY(-50%) rotate(225deg);
+}
+@media(prefers-reduced-motion:reduce) {
+  #coachRail.prepare .rhythm-line { --approach:9px; }
+}
+#rhythmDot,#lastTapDot { z-index:1; }
 #coachRail .zone {
   background:var(--color); border-radius:5px; width:var(--goal); height:13px;
   box-shadow:0 0 10px var(--glow);
@@ -190,9 +212,6 @@
 }
 
 
-#coachRail:not(.cap) .rhythm-line {
-  background:linear-gradient(to right,#ffd264 0 5.28%,#506580 5.28% 94.72%,#ffd264 94.72%);
-}
 @media(prefers-reduced-motion:no-preference) {
   #airTurns.milestone { animation:milestone .52s ease-out; }
   @keyframes milestone {

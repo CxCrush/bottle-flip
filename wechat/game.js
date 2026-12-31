@@ -1,6 +1,7 @@
 // WeChat mini game. The first canvas is the visible screen. Independent
 // offscreen caches keep the world transform out of the touch controls.
 const {createPlay,core,rules,vessels,MAX_HEARTS}=require('./play.js');
+const createHighlights=require('../src/highlights.js');
 const createArt=require('../src/bottle-art.js');
 const {createEffects,createFoley}=require('./effects.js');
 const {newName}=require('./ranks.js');
@@ -24,8 +25,9 @@ function save(data){
 function buzz(type){if(wx.vibrateShort&&!game.data.quiet)wx.vibrateShort({type,fail(){}})}
 const sound=createFoley(wx,()=>game.data.quiet);
 let crown=null;
-function notify(type,keys){
+function notify(type,keys,card){
   if(type==='first'){
+    if(card)highlights.crown(card);
     crown={session:run.session,keys:[...new Set([...(crown?.keys||[]),...keys])],age:0};
     sound.play('first');buzz('medium');
   }else if(type==='progress'&&!run.started&&!drag&&!panel&&s.ranked&&!focus.armed){
@@ -36,6 +38,12 @@ const game=createPlay({saved,save,buzz,request,origin,notify,canSync:privacy.all
   makeMetrics:data=>createActivity({wx,request,origin,data,save,canSync:privacy.allowed})});
 const {world,state,run,physics,bottle,data,focus,course,ranks,metrics}=game;
 const {s,stages}=course;
+const {arcade}=game;
+const highlights=createHighlights({records:data,world,bottle,run,makeCanvas:()=>wx.createCanvas(),
+  save:()=>save(data),share:wx.shareAppMessage?(code,title)=>wx.shareAppMessage({title,query:'duel='+encodeURIComponent(code)}):undefined,
+  onClose(){last=null;buttons=[];movieDrag=null}});
+game.bindHighlights(highlights);
+let chaseDrag=null,movieDrag=null;
 const view={},rect={};
 let W,H,dpr,header,top,bottom,safeBottom,compact,menuLeft,zoom=1;
 let slider=null,boardPage=0,boardTab=0,growthPage=0,selectedStage=0,pendingStart=null;
@@ -68,7 +76,7 @@ function resize(){
   for(const [canvas,w,h] of [[screen,W,H],[scene,view.w,view.h]]){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
-  drag=null;pressed=null;slider=null;zoom=1;
+  drag=null;pressed=null;slider=null;zoom=1;movieDrag=chaseDrag=null;
 }
 resize();
 const g=screen.getContext('2d'),ctx=scene.getContext('2d');
@@ -143,6 +151,7 @@ function gift(){
     query:'mode=classic&target='+best+'&stage='+course.progress()};
 }
 function incoming(query){
+  if(query?.duel&&!highlights.active())highlights.receive(query.duel);
   const n=Number(query?.target);
   if(query?.mode==='classic'&&Number.isSafeInteger(n)&&n>0)goal=n;
 }
@@ -159,6 +168,7 @@ function renderClassic(values,dt){
   zoom+=(target-zoom)*Math.min(1,dt*.008);
   ctx.translate(215,world.tableY+25);ctx.scale(zoom,zoom);ctx.translate(-215,-world.tableY-25);
   art.drawPlatform();
+  arcade.draw(ctx,now,data.quiet);
   const preview=game.preview(values);
   let rotation=bottle.angle,drawY=bottle.y;
   if(preview&&drag){
@@ -191,14 +201,20 @@ function renderClassic(values,dt){
 function renderArena(values,dt){
   renderClassic(values,dt);
   g.save();round(rect.x,rect.y,rect.w,rect.h,15);g.clip();
-  g.drawImage(scene,rect.x,rect.y,rect.w,rect.h);g.restore();
+  g.drawImage(scene,rect.x,rect.y,rect.w,rect.h);
+  if(drag&&course.stage()?.opening&&!state.practice&&(!data.stats.sticks||!data.stats.locked)){
+    g.translate(rect.x,rect.y);arcade.ruler(g,drag.sx-rect.x,drag.sy-rect.y,drag.sy-drag.y,rect.w,rect.h);
+  }
+  g.restore();
   round(rect.x,rect.y,rect.w,rect.h,15);
   g.strokeStyle=focus.active?mint:line;g.lineWidth=focus.active?2:1;g.stroke();
 }
 function timing(){
   const {angle,hot,braked}=game.pose(),hit=run.hit;
-  const cap=hit?.cap??course.aimCap(),color=cap?gold:mint;
-  const hotNow=cap?hot==='cap':hot==='upright';
+  const cap=hit?.cap??(bottle.chased?!!(bottle.chaseTier%2):course.aimCap()),color=cap?gold:mint;
+  const cue=rules.cue(angle,bottle.omega,cap,focus.active?focus.rate:1,course.timeToLand(),bottle.chaseGoal,rules.minimum(course.stage(),bottle));
+  const dual=!cap&&!bottle.chased&&!cue.waiting&&(state.practice||data.stats.locked>0);
+  const hotNow=!cue.waiting&&(cap?hot==='cap':hot==='upright')&&(!bottle.chased||Math.abs(angle-bottle.chaseGoal)<.25);
   const n=angle-(cap?.5:0),fraction=n-Math.round(n)+.5;
   const x=67,y=bottom-29,w=W-165;
   const target=w*(cap?physics.GOLD_ARC:physics.GREEN_ARC)/180;
@@ -208,16 +224,27 @@ function timing(){
   box(15,y-18,W-30,36,'#06142bef',active?color:line);
   text(shown+' 圈',41,y,12,tone,'center',46);
   box(x,y-3,w,6,'#41567c');box(x+(w-target)/2,y-6,target,12,color);
+  if(dual){
+    const edge=w*physics.GOLD_ARC/360;
+    box(x,y-4,edge,8,gold);box(x+w-edge,y-4,edge,8,gold);
+  }
   if(!braked&&run.ghost&&run.ghost.bounce===!!bottle.bounced){
     const h=run.ghost.raw-(cap?.5:0);
     g.beginPath();g.arc(x+w*(.5+h-Math.round(h)),y,9,0,core.TAU);g.strokeStyle=pale;g.lineWidth=1.4;g.stroke();
   }
-  const position=hit?core.clamp(.5+hit.diff/360,0,1):angle<.5&&!cap?0:fraction;
+  const position=hit?core.clamp(.5+hit.diff/360,0,1):angle<.5&&!cap&&!dual?0:fraction;
   fx.dot(x+w*position,y,7,'#0d2343');fx.dot(x+w*position,y,5.5,'#fff');
-  const label=hit?(hit.good?(cap?'倒立锁定':'正立锁定'):hit.diff< -180?'太早了':(hit.diff>0?'晚了 ':'早了 ')+Math.abs(hit.diff)+'°'):
-    hotNow?'现在点！':focus.active&&fraction>.19&&fraction<.5?'准备点':cap?'金区倒立':hot==='cap'?'金区可倒立':'绿区正立';
+  if(!braked&&cue.ready){
+    const d=target/2+6+14*(1-cue.progress);
+    for(const side of [-1,1])box(x+w/2+side*d-1,y-6,2,12,color);
+  }
+  const label=hit?rules.readout(hit):hotNow?'现在点！':dual&&hot==='cap'?'倒立 ×3':cue.ready?'准备点':cue.waiting?'等 '+cue.center+' 圈':cap?'金区倒立':'绿区正立';
   text(label,W-55,y,12,tone,'center',71);
-  if(!braked){
+  const invite=arcade.hint(chaseDrag?.tier);
+  if(invite){
+    box(34,y-48,W-68,27,'#08293bf2',mint);
+    text(invite,W/2,y-34,12,mint,'center',W-75);
+  }else if(!braked){
     const note=focus.active?(focus.rate===.5?'半速练习':'慢镜中'):game.clutchWindow()?'绝杀时刻 · 正立再加 50%':
       bottle.bounced?course.aimCap()?'弹起后第 '+(course.stage().second+.5)+' 圈点金区':'二次起飞 · 再刹一次':
       cap?'白点到金区时轻点倒立':run.streak>1?run.streak+' 连立 · 再立一瓶':'';
@@ -280,7 +307,11 @@ function status(values){
     const life=run.result?.life,lit=life&&i>=life.from&&i<run.hearts&&run.result.elapsed>=(i-life.from)*.13+.68;
     fx.heart(heartBar.x+i*step,heartBar.y,Math.min(7.5,step*.40),i<run.hearts,lit);
   }
-  if(!quick&&!state.practice&&run.streak>=2&&W-hearts-135>=51){
+  const retry=highlights.canRetry(),showMovie=!quick&&!state.practice&&waiting&&!values;
+  if(showMovie&&(retry||highlights.hasReplay())){
+    const w=Math.min(88,W-hearts-136);
+    button(retry?'练这一投':'精彩回放',hearts+20,top+9,w,31,()=>highlights.open(retry?'retry':'replay'),retry?'on':'',12);
+  }else if(!quick&&!state.practice&&run.streak>=2&&W-hearts-135>=51){
     text(run.streak+' 连立',hearts+22,top+25,12,gold,'left',W-hearts-138);
   }
   if(quick){
@@ -310,9 +341,12 @@ function status(values){
   if(air){timing();return}
   let tip=run.detail||'向上划出手，白点进绿区时轻点';
   if(v)tip=waiting&&!state.practice?course.guide():course.status();
+  if(!state.practice&&waiting&&!values&&!s.expired){
+    tip=rules.lesson(data.stats,{stage:s.index,streak:run.streak,extra:state.extra,unlocked:course.unlocked(),aimCap:course.aimCap()})||tip;
+    if(run.fire)tip='火焰就绪 · 这一投加分 25%';
+  }
   if(waiting&&run.detail&&!values&&!s.expired&&!state.practice&&run.attempts&&!run.lastStuck){
     tip=run.detail;
-    if(!data.stats.sticks&&run.attempts>=2)tip='点「练习」慢放上一投，不扣心';
   }
   if(waiting&&goal&&!run.started&&!values&&!s.intro&&!state.practice)tip='好友挑战 '+format(goal)+' 分 · 上划出手';
   if(run.result&&!run.result.stuck&&!r?.broke&&!s.expired)tip=run.result.correction;
@@ -322,7 +356,7 @@ function status(values){
   }
   if(bottle.state==='sliding')tip=physics.slidingOnPad(run)?'现在点停！':'轻点止滑，停在金垫上';
   if(bottle.state==='settling')tip='等待落稳…';
-  if(!state.practice&&waiting&&focus.armed&&!values&&!s.expired)tip='已预选落地慢镜 · 再点取消，生效才扣';
+  if(!state.practice&&waiting&&focus.armed&&!values&&!s.expired&&(!run.attempts||run.lastStuck))tip='已预选落地慢镜 · 再点取消，生效才扣';
   if(run.result&&state.practice)tip=run.detail;
   if(focus.earned&&bottle.state==='celebrating'&&!r?.clear)tip='慢镜 +1 · 已存 '+focus.stock+'/'+rules.slowCapacity+'　'+tip;
   if(state.practice&&waiting&&game.last()&&!values)tip='点「同投」复现上一投的轨迹';
@@ -337,18 +371,21 @@ function firstLabels(){
 function reward(r){
   const age=r.elapsed,stage=r.stage,win=stage?.clear,first=crown?.session===run.session&&crown.age<2.1;
   const improved=r.improved.length>0;
-  const caption=!r.stuck?run.message:r.style+' · '+r.turns+' 圈  +'+format(r.points);
+  const caption=!r.stuck?run.message:r.style+' · '+r.turns+' 圈  '+(stage?.farming?'翻瓶 ':'+')+format(r.points);
   const hot=r.life?.rebirth||first||win;
   const tone=hot?gold:improved?mint:r.stuck?theme:'#ff8e9c';
   const lines=[];
   if(first)lines.push(['No.1  '+firstLabels(),gold,16,true]);
+  if(r.title)lines.push([r.title,gold,17,true]);
+  if(stage?.farming)lines.push(['未达目标 · 总分只加基础分 '+format(stage.credited),gold,12]);
+  if(stage?.warnFarm)lines.push(['再偏离目标，只计基础分',gold,12]);
   if(improved){
     const [b]=r.improved;
     const metrics=r.improved.length===1&&b.previous?b.label+' '+format(b.previous)+' → '+format(b.value):
       r.improved.map(b=>b.label+' '+format(b.value)).join('   ');
     lines.push(['个人新高',mint,17,true],[metrics,pale,12]);
   }
-  if(win)lines.push([stage.v.name+' · '+stage.score.grade+' 级  '+stage.score.value+' / 100',gold,15],
+  if(win)lines.push(['★'.repeat(stage.stars)+'☆'.repeat(3-stage.stars)+'  大师星 '+course.starCount()+'/60',gold,14],[stage.v.name+' · '+stage.score.grade+' 级  '+stage.score.value+' / 100',gold,15],
     ['保底 +'+format(stage.base)+'   表现 +'+format(stage.performance),pale,12]);
   if(r.life)lines.push([r.life.title+'   ♥ +'+r.life.gain,r.life.rebirth?gold:'#ff96aa',16]);
   lines.push([caption,r.stuck?pale:'#ff9aaa',r.stuck?14:17]);
@@ -357,7 +394,7 @@ function reward(r){
     r.skins.length?'解锁 '+r.skins.join('、'):r.precision].filter(Boolean);
   if(extras.length)lines.push([extras.join(' · '),mint,12]);
   if(!r.stuck&&stage?.broke)lines.push(['本关断连 · 翻瓶得分保留',soft,12]);
-  if(!r.stuck&&!state.practice&&!data.stats.sticks&&run.attempts>=2)lines.push(['点「练习」重放这一投，慢一点找准时机',mint,12]);
+  if(!r.stuck&&highlights.canRetry()&&!data.stats.sticks&&run.attempts>=2)lines.push(['点「练这一投」慢放重试，原局保留',mint,12]);
   const w=Math.min(336,W-46),x=(W-w)/2;
   const stride=core.clamp((rect.h-111)/lines.length,15,25);
   const h=lines.length*stride+22,cy=top+Math.max(h/2+51,rect.h*.355);
@@ -531,9 +568,12 @@ function stageDetails({x,y,w,h,title,info,items,resume}){
   info(v.goal,gold,0);
   info(course.goalLine(v),pale,.96);
   info(course.reward(v),mint,1.98);
-  const lines=wrapText(v.tip,w-60,13);
+  const mastery=course.mastery(i);
+  const lines=wrapText(v.tip,w-60,12);
   box(x+14,y+139,w-28,108,'#0b1931',line,12);
-  lines.forEach((t,j)=>text(t,x+29,y+193+(j-(lines.length-1)/2)*20,13,pale,'left',w-55,false));
+  lines.forEach((t,j)=>text(t,x+29,y+150+j*15,12,pale,'left',w-55,false));
+  text('★'.repeat(mastery.stars)+'☆'.repeat(3-mastery.stars)+'  大师星 · 最高表现 '+mastery.best,W/2,y+197,12,gold);
+  mastery.goals.slice(1).forEach((goal,j)=>text((j?'三星  ':'二星  ')+goal,W/2,y+215+j*17,12,mint,'center',w-38));
   const parts=record?.score.parts,max=course.weights(v);
   info(record?record.score.grade+' 级　表现 '+record.score.value+' 分　奖励 +'+format(record.bonus):
     '满 '+course.maxTurns(i)+' 圈拿满圈数分，落点越靠垫心越好',theme,7.75);
@@ -548,7 +588,7 @@ function dialog(){
   buttons=[];
   g.fillStyle='#020c20bd';g.fillRect(0,0,W,H);
   const w=Math.min(W-30,380),x=(W-w)/2;
-  const heights={choose:course.progress()?445:232,map:463,growth:452,help:443,spin:275,confirm:200,restart:200,
+  const heights={choose:course.progress()?445:232,map:463,growth:512,help:443,spin:275,confirm:200,restart:200,
     privacy:310,pause:183,boards:466,network:353,details:403,usage:325};
   const h=heights[kind]||(end?399:338);
   if(kind==='final'){
@@ -598,7 +638,10 @@ function dialog(){
         const i=10*mapPage+j;
         if(i>=n)break;
         const bw=(w-34)/2,bx=x+14+(j%2)*(bw+6);
-        button(course.number(i)+'  '+stages[i].name,bx,y+182+Math.floor(j/2)*40,bw,35,()=>selectRun(i),'on',12);
+        const by=y+182+Math.floor(j/2)*40;
+        button('',bx,by,bw,35,()=>selectRun(i),'on',12);
+        text(course.number(i)+'  '+stages[i].name,bx+(bw-23)/2,by+17,12,pale,'center',bw-33);
+        text('★'+course.mastery(i).stars,bx+bw-17,by+17,11,gold,'center',26);
       }
     }
     const nav=[['返回本局',resume,'solid']];
@@ -612,7 +655,7 @@ function dialog(){
       info(current.goal+' · '+course.goalLine(current),gold,.88);
       info(course.reward(current),theme,1.7);
     }else info('翻瓶分照常计入总分，达成全部条件再领过关奖励。',pale,1.2);
-    text('点关卡查看技巧和评分',W/2,y+134,11,soft);
+    text('大师星 '+course.starCount()+'/60   ·   点关卡看星级目标和评分',W/2,y+134,12,gold);
     stages.slice(mapPage*10,mapPage*10+10).forEach((v,row)=>{
       const i=mapPage*10+row,r=course.stageResult(i);
       const status=r?r.score.grade+' 级 '+r.score.value+' 分　+'+format(r.bonus):i===s.index?'挑战中':s.ranked&&!s.resuming?format(v.at)+' 分解锁':i<course.progress()?'已通过':'待解锁';
@@ -620,7 +663,7 @@ function dialog(){
       const yy=y+155+row*24;
       if(i===s.index)box(x+13,yy-11,w-26,22,'#1a3d58');
       text(course.number(i)+'  '+v.name,x+22,yy,13,tone,'left',w*.4);
-      text(status+'  ›',x+w-22,yy,12,tone,'right',w*.48);
+      text('★'+course.mastery(i).stars+'　'+status+'  ›',x+w-22,yy,12,tone,'right',w*.49);
       buttons.push({x:x+14,y:yy-11,w:w-28,h:23,action:()=>{selectedStage=i;panel='details'}});
     });
     items([[mapPage?'第 1 – 10 关':'第 11 – 20 关',()=>{mapPage=1-mapPage}],['选关',choose],['继续游戏',resume,'solid']],h-56,12);
@@ -631,7 +674,7 @@ function dialog(){
     info((s.resuming?'接续 '+format(s.carry)+'　':'')+'翻瓶得分 '+format(course.newThrowPoints()),pale,3.4);
     info('过关保底　+'+format(s.bonus-s.performance),pale,4.5);
     info('表现加分　+'+format(s.performance),pale,5.6);
-    info('六心补满，连立保留。',mint,7);
+    info('六心补满，连立保留 · 大师星 '+course.starCount()+'/60',mint,7);
     items([[s.ranked?'继续冲榜':'继续游戏',accept,'solid']],h-56);
   }else if(panel==='pause'){
     title('已暂停');info('回到刚才的出手，计时也一起恢复。');back();
@@ -662,9 +705,11 @@ function dialog(){
       text(open[i]?i===data.skin?'使用中':'已解锁':skin.goal,xx+bw/2,yy+29,10,open[i]?mint:soft,'center',bw-6,false);
       box(xx+9,yy+37,bw-18,2,open[i]?skin.color:'#344660');
     });
-    if(storageError)info('无法写入本机存档，请检查可用空间',gold,11.48);
-    else if(metrics)button('匿名玩法统计 · '+(wantsStats()?'已开启':'已关闭'),x+14,y+355,w-28,32,()=>{panel='usage'},'',11);
-    else info('本机试玩 · 存档和统计保存在这里',soft,11.55);
+    const [first,compare]=game.learning.lines();
+    info('新版闯关 · '+first,mint,11.55);info(compare,pale,12.52);
+    if(storageError)info('无法写入本机存档，请检查可用空间',gold,13.82);
+    else if(metrics)button('匿名玩法统计 · '+(wantsStats()?'已开启':'已关闭'),x+14,y+410,w-28,32,()=>{panel='usage'},'',11);
+    else info('本机试玩 · 练习和回放不计入闯关成长',soft,13.82);
     back();
   }else if(panel==='usage'){
     title('匿名玩法统计');
@@ -679,17 +724,19 @@ function dialog(){
       else privacy.ask('玩法统计',apply);
     },wantsStats()?'':'solid']],h-58,12);
   }else if(panel==='help'){
-    title('经典 20 关 · 擦边版');
+    title('经典 20 关 · 极限追旋');
     ['直上划飞高，往右斜划飞得更远。','等白点到绿区点一下，金区可以倒立。',
       '首通第 1 关或单投达 1 万送慢镜，跨局存 3 个。','空中点立即用，出手前可预选或取消。',
       '超 3 万分 +1 心，剩 1 心时超 2 万可重生。','达 10 万 +2 心，20 万 +3 心，30 万补满 6 心。',
       '瓶底或倒立的瓶盖擦到金垫就有 1.5 倍翻瓶分。',
-      '翻瓶分、过关保底和表现奖励都计入总分。','表现每得 1 分，多拿保底的 1%。',
-      '练习中点「同投」重放，重新选刹车时机。','续关保留过关总分，重玩和练习不计榜。']
+      '绿区锁住后上划追旋，再点金区或绿区。',
+      '短中长追半圈、1 圈、1.5 圈，加 20%、40%、65%。',
+      '每两连出现奖励，飞经后立稳领取。','进度停滞时，偏离目标第 3 次起只加基础分。']
       .forEach((line,i)=>info(line,i===4||i===5?theme:pale,i));
     items([[data.light?'切换夜景':'切换白天',()=>{data.light=!data.light;save(data)}],
       [data.quiet?'开启声效':'关闭声效',()=>{data.quiet=!data.quiet;save(data);sound.unlock();sound.play('lock')}]],h-103,12);
-    back();
+    if(highlights.hasReplay())items([['精彩回放',()=>highlights.open('replay')],['继续游戏',resume,'solid']],h-56);
+    else back();
   }else{
     title(s.resuming?'续关 · 已通过 '+s.cleared+' 关':'本局结束 · 闯过 '+s.history.length+' 关');
     info(storageError?'无法写入本机存档':!s.ranked?'重玩不计榜':course.resumeIndex()!==null?'下次续关从 '+format(course.savedScore())+' 分开始':run.high?'刷新本机最佳！':'本机最佳 '+format(data.classic),mint);
@@ -701,7 +748,8 @@ function dialog(){
     const labels=keys=>ranks.boards.filter(b=>keys.includes(b.key)).map(b=>b.label).join(' · ');
     if(run.crowns.length)info('No.1　'+labels(run.crowns),gold,7.65);
     else if(run.newBests.length)info('个人新高　'+labels(run.newBests),mint,7.65);
-    const row=[['练习这一投',()=>enter(true)],['榜单',openBoards]];
+    const row=[['练习这一投',()=>highlights.canRetry()?highlights.open('retry'):enter(true)],['榜单',openBoards]];
+    if(highlights.hasReplay())row.push(['看回放',()=>highlights.open('replay')]);
     if(wx.shareAppMessage)row.push(['分享给朋友',shareNow]);
     else row.push(['我的成长',()=>{panel='growth'}]);
     items(row,h-104,12);
@@ -728,10 +776,14 @@ function point(e,id){
   return Array.from(list).find(t=>id===undefined||t.identifier===id);
 }
 wx.onTouchStart(e=>{
-  if(drag||pressed||slider!==null||hidden)return;
+  if(chaseDrag||movieDrag||drag||pressed||slider!==null||hidden)return;
   sound.unlock();
   const t=point(e);if(!t)return;
   const {clientX:x,clientY:y,identifier:id}=t;
+  if(highlights.active()){
+    if(!highlights.press(x,y))movieDrag={id,x,y};
+    return;
+  }
   const track=sliderBox();
   if(!panel&&!s.notice&&bottle.state==='ready'&&Math.abs(track.y-y)<15&&x>=track.x-15&&x<=track.x+track.w+15){
     slider=id;adjustWater(x);return;
@@ -740,11 +792,16 @@ wx.onTouchStart(e=>{
   if(target?.action===game.slow&&bottle.state==='air'){game.slow();return}
   if(target){pressed={id,target};return}
   if(panel||s.notice||run.over||!inside(x,y,rect))return;
+  if(physics.maxChase()){chaseDrag={id,x,y,tier:0};return}
   if(bottle.state==='air'||bottle.state==='sliding'){game.brake();return}
   if(bottle.state==='celebrating')game.ready();
   if(bottle.state==='ready'&&!s.notice)drag={id,x,y,sx:x,sy:y};
 });
 wx.onTouchMove(e=>{
+  if(chaseDrag){
+    const t=point(e,chaseDrag.id);if(t)chaseDrag.tier=arcade.tier(t.clientX-chaseDrag.x,t.clientY-chaseDrag.y);
+    return;
+  }
   if(slider!==null){
     const t=point(e,slider);if(t)adjustWater(t.clientX);return;
   }
@@ -753,6 +810,14 @@ wx.onTouchMove(e=>{
   if(t){drag.x=t.clientX;drag.y=t.clientY}
 });
 wx.onTouchEnd(e=>{
+  if(movieDrag||chaseDrag){
+    const start=movieDrag||chaseDrag,t=point(e,start.id);if(!t)return;
+    const dx=t.clientX-start.x,dy=t.clientY-start.y;
+    if(movieDrag){
+      if(!highlights.swipe(dx,dy))highlights.tap(t.clientX,t.clientY);
+    }else game.chase(arcade.tier(dx,dy));
+    movieDrag=chaseDrag=null;return;
+  }
   if(slider!==null){
     const t=point(e,slider);if(t){adjustWater(t.clientX);slider=null}return;
   }
@@ -768,8 +833,8 @@ wx.onTouchEnd(e=>{
   const values=gesture();drag=null;
   if(!panel)game.launch(values);
 });
-wx.onTouchCancel(()=>{drag=pressed=slider=null});
-wx.onHide(()=>{hidden=true;drag=pressed=slider=null;last=null;metrics?.flush(true)});
+wx.onTouchCancel(()=>{movieDrag=chaseDrag=drag=pressed=slider=null});
+wx.onHide(()=>{hidden=true;movieDrag=chaseDrag=drag=pressed=slider=null;last=null;metrics?.flush(true)});
 function restoreNetwork(){
   if(!network)return;
   const boards=wantsBoards(),usage=wantsStats();
@@ -782,7 +847,7 @@ function restoreNetwork(){
   });
 }
 wx.onShow(options=>{
-  if(hidden&&!panel&&!s.notice&&run.started&&!run.over)panel='pause';
+  if(hidden&&!highlights.active()&&!panel&&!s.notice&&run.started&&!run.over)panel='pause';
   const returning=hidden;
   hidden=false;last=null;
   incoming(options?.query);
@@ -796,7 +861,9 @@ wx.onNetworkStatusChange?.(event=>{if(event.isConnected)restoreNetwork()});
 function frame(timestamp){
   now=Number.isFinite(timestamp)?timestamp:Date.now();
   const dt=last===null?0:core.clamp(now-last,0,80);last=now;
-  if(!hidden){
+  if(!hidden&&highlights.active()){
+    g.save();g.scale(dpr,dpr);highlights.frame(g,{w:W,h:H,top:header,bottom:safeBottom},dt);g.restore();
+  }else if(!hidden){
     if(!panel)game.tick(dt);
     paint(panel||s.notice?0:dt);
   }
